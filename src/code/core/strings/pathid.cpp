@@ -1,18 +1,8 @@
 #include "code/core/strings/pathid.h"
 #include "code/core/basic/crc.h"
+#include "code/core/containers/stringutils.h"
+#include "code/core/file/filemanager.h"
 #include "code/core/strings/extensionconfig.h"
-
-class CFileManager {
-public:
-    void FormatPath(const char* path, char* out, int size) const;
-
-protected:
-    FC4_EXTERN_MEMBER CFileManager* ms_instance;
-    friend class CPathID;
-};
-namespace ndStringUtils {
-const char* FindFullExtension(const char* path);
-}
 
 // 1818541A0  code/core/strings/pathid.cpp:46
 CPathID::CPathID() : m_value(~0ull) {}

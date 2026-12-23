@@ -1,3 +1,4 @@
+#include "code/core/mem/dunianew.h"
 #include "code/graphicstoolbox/shadercache/shaderloadingstrategy.h"
 
 class IFile {  // partial

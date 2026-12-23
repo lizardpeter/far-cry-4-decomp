@@ -28,6 +28,7 @@ public:
 template <class T, class Lock = NoLock, class Tracker = ndVectorTracker<32, 5, 26>, int Tag = 0>
 class ndVector : public ndVectorBase<T, Lock, Tracker> {
 public:
+    using value_type = T;
     class CodeNative;  // the growth code's view of the vector: elements that are plain bytes, or objects
     class CodeObject;
 

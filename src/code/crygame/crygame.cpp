@@ -1,4 +1,5 @@
 // The frame loop of code/crygame/crygame.cpp. Start-up, worlds, menus, LoadingUpdate (181450160) and UpdateSpeed
+#include "code/core/mem/memmng.h"
 // (1814741D0) aren't here yet.
 #include "code/crygame/crygame.h"
 #include "code/engine/engine.h"
@@ -25,10 +26,6 @@ class CPerfProfiler {  // empty in this build
     void Capture(CPerfProfilerCaptureType type);
     void CaptureEnd(CPerfProfilerCaptureType type);
     void Flush(bool unk_0, int unk_1);
-};
-class CMemMng {
-public:
-    static void NewFrame(uint32 unk_0);
 };
 class CFCXBenchmarkModeHelpers {
 public:

@@ -44,7 +44,10 @@ public:
         }
     };
 
-    virtual ~CDynamicType() {}
+    // The empty statement keeps clang from leaving out the vtable pointer that the original writes here.
+    virtual ~CDynamicType() {
+        ;
+    }
     virtual const SHierarchyInfo* GetHierarchyInfo() const { return nullptr; }
 
     // The original also has these out of line.

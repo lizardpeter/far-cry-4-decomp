@@ -1,6 +1,6 @@
 #include "code/engineservices/timer/timer.h"
 #include "code/core/basic/timer.h"
-#include "code/core/mem/memmng.h"
+#include "code/core/mem/dunianew.h"
 
 FC4_CRT float fmodf(float x, float y);
 

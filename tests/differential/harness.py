@@ -355,6 +355,8 @@ class Machine:
 
     # --- memory
     def read(self, va, n):
+        if n > HEAP_SIZE:  # a wild length: it would fault, but not before taking all the memory there is
+            raise CallFailed(f"{n:X} bytes read at {va:X}")
         return bytes(self.mu.mem_read(va, n))
 
     def u64(self, va):
