@@ -8,10 +8,11 @@ using uint64 = unsigned long long;
 // An array's bounds are the third argument.
 #define FC4_STATIC(type, name, ...) extern type name __VA_ARGS__ __asm__(#name); type name __VA_ARGS__
 
-// A global of the original that isn't reconstructed yet: `FC4_EXTERN CMemMng* g_mem;` (declare it with its original type
-// and name, inside its class or namespace if it has one). For a file static, whose symbol is its plain name, use
+// A global of the original that isn't reconstructed yet, with its original type and name: `FC4_EXTERN CFoo* g_foo;` in
+// its namespace, `FC4_EXTERN_MEMBER CFoo* ms_instance;` for a static member, in its class with its original access. For a file static, whose symbol is its plain name, use
 // FC4_EXTERN_STATIC(type, name). When a file under src/ defines the variable, its definition is used instead.
 #define FC4_EXTERN extern __declspec(dllimport)
+#define FC4_EXTERN_MEMBER static __declspec(dllimport)
 #define FC4_EXTERN_STATIC(type, name, ...) extern __declspec(dllimport) type name __VA_ARGS__ __asm__(#name)
 
 // Checks a member's offset against the original's PC code.
@@ -23,3 +24,16 @@ using uint64 = unsigned long long;
 
 FC4_CRT int tolower(int c);
 FC4_CRT long long _time64(long long* t);
+FC4_CRT char* _ui64toa(uint64 value, char* string, int radix);
+extern "C" void* memcpy(void* to, const void* from, uint64 size);  // the original links a thunk
+FC4_CRT void* memmove(void* to, const void* from, uint64 size);
+extern "C" void* memset(void* to, int value, uint64 size);
+extern "C" int memcmp(const void* a, const void* b, uint64 size);
+FC4_CRT uint64 strlen(const char* s);
+FC4_CRT int strcmp(const char* a, const char* b);
+FC4_CRT int strncmp(const char* a, const char* b, uint64 n);
+FC4_CRT int _stricmp(const char* a, const char* b);
+FC4_CRT int _strnicmp(const char* a, const char* b, uint64 n);
+FC4_CRT const char* strchr(const char* s, int c);
+FC4_CRT const char* strrchr(const char* s, int c);
+FC4_CRT const char* strstr(const char* s, const char* what);

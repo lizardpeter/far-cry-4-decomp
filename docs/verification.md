@@ -7,14 +7,16 @@ A function is `matches` when it behaves as the original's machine code on the sa
     python3 tests/differential/run.py --check-records
 
 `tests/differential/harness.py` maps `FC64.dll` and `recon.dll` into one x64 emulator (Unicorn) and calls both. It
-compares the result, every buffer passed by pointer and every global written; a write to a global the case doesn't
-name fails it, as does a clobbered callee-saved register. `.github/workflows/differential.yml` runs it on every change,
-and fails if `records/functions.tsv` claims a match that didn't pass or a function has no case.
+compares the result, the whole heap (so every object and buffer), every global written, and the allocations asked for.
+A clobbered callee-saved register fails the case. `.github/workflows/differential.yml` runs it on every change, and fails
+if `records/functions.tsv` isn't what the tests show: `matches` for what passed, `compiles` for the rest of `src/`.
 
 - **Pairing is by decorated name.** clang mangles as MSVC does, so a reconstructed function has the original's symbol
   only if its parameter types are right, and the MAP gives the original's address.
 - **Hybrid link.** What `src/` uses and doesn't define is the original's own function, so files can be done in any
   order.
+- **One state.** A global that both images have is mirrored, so original and reconstructed code can call each other.
+  Pointers into the reconstruction (functions, vtables, globals) compare equal to the original's.
 - **File statics** use `FC4_STATIC` to get the original's plain name. Such names can repeat (`CRCtable64` does); the
   test then gives the address.
 - **Floats.** The original is compiled with fast floating point. Operation order is taken from its code and results

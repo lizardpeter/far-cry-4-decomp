@@ -11,9 +11,29 @@ pc_proto	180001280	matches	src/code/core/basic/crc.cpp
 pc_proto	180001CF0	matches	src/code/core/basic/random.cpp	
 pc_proto	180001D00	matches	src/code/core/basic/random.cpp	
 pc_proto	180001D20	matches	src/code/core/basic/random.cpp	
+pc_proto	180002460	matches	src/code/core/containers/vector.cpp	
+pc_proto	180002490	matches	src/code/core/containers/vector.cpp	
+pc_proto	1800024C0	matches	src/code/core/containers/vector.cpp	
+pc_proto	180002500	matches	src/code/core/containers/vector.cpp	
+pc_proto	180002530	matches	src/code/core/containers/vector.cpp	
+pc_proto	180002560	matches	src/code/core/containers/vector.cpp	
 pc_proto	180003E90	matches	src/code/core/basic/random.cpp	
 pc_proto	180003EC0	matches	src/code/core/basic/random.cpp	
+pc_proto	180004750	matches	src/code/core/containers/vector.cpp	
+pc_proto	1800047D0	matches	src/code/core/containers/vector.cpp	
+pc_proto	1800048C0	matches	src/code/core/containers/vector.cpp	
+pc_proto	1800066D0	matches	src/code/core/containers/vector.cpp	
+pc_proto	1800068C0	matches	src/code/core/containers/vector.cpp	
+pc_proto	180006970	matches	src/code/core/containers/vector.cpp	
 pc_proto	18001D1D0	matches	src/code/core/math/math.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	18001E870	matches	src/code/core/math/math.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	180025590	matches	src/code/core/math/math.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	180027780	matches	src/code/core/math/math.cpp	finite inputs; NaN behaviour is fast-math dependent
+pc_proto	180062530	matches	src/code/core/strings/pathid.cpp	
+pc_proto	180068530	matches	src/code/core/strings/pathid.cpp	
+pc_proto	180068550	matches	src/code/core/strings/pathid.cpp	
+pc_proto	18006AD40	matches	src/code/core/strings/pathid.cpp	
+pc_proto	1800725B0	matches	src/code/core/strings/pathid.cpp	
+pc_proto	18143B2A0	matches	src/code/core/strings/pathid.cpp	
+pc_proto	1814F19E0	matches	src/code/core/containers/vector.cpp	
+pc_proto	1818541A0	matches	src/code/core/strings/pathid.cpp	

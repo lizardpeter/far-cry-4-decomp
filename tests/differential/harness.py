@@ -104,6 +104,15 @@ def _strstr(r):
     return r.arg(0) + i if i >= 0 else 0
 
 
+def _ui64toa(r):
+    v, radix, out = r.arg(0), r.arg(2) & 0xFFFFFFFF, ""
+    while v or not out:
+        v, d = divmod(v, radix)
+        out = "0123456789abcdefghijklmnopqrstuvwxyz"[d] + out
+    r.write(r.arg(1), out.encode() + b"\0")
+    return r.arg(1)
+
+
 def _double(fn):
     return lambda r: ("d", fn(*(r.f64(i) for i in range(fn.__code__.co_argcount))))
 
@@ -126,6 +135,7 @@ MODELS = {
     "strncmp": lambda r: _cmp(r.cstr(0)[:r.arg(2)], r.cstr(1)[:r.arg(2)]),
     "_stricmp": lambda r: _cmp(r.cstr(0).lower(), r.cstr(1).lower()),
     "_strnicmp": lambda r: _cmp(r.cstr(0)[:r.arg(2)].lower(), r.cstr(1)[:r.arg(2)].lower()),
+    "_ui64toa": _ui64toa,
     "strchr": _find, "strrchr": lambda r: _find(r, True), "strstr": _strstr,
     "sin": _double(lambda x: math.sin(x)), "cos": _double(lambda x: math.cos(x)),
     "tan": _double(lambda x: math.tan(x)), "atan": _double(lambda x: math.atan(x)),
@@ -139,13 +149,22 @@ MODELS = {
     "InitializeCriticalSection": lambda r: 0, "DeleteCriticalSection": lambda r: 0,
     "GetCurrentThreadId": lambda r: 0x1234,
 }
-# The engine's allocator, by its MAP names: a bump allocator, the same for both runs. Freed blocks are filled, so using
-# one afterwards shows.
+
+
+def _allocator(kind, count, fn):
+    def model(r):
+        r.m.calls.append((kind, *(r.arg(i) & 0xFFFFFFFF for i in range(count))))
+        return fn(r)
+    return model
+
+
+# The engine's allocator, by its MAP names: a bump allocator, the same for both runs. Which heap, size and alignment were
+# asked for is compared. Freed blocks are filled, so using one afterwards shows.
 ALLOCATORS = {
-    "?NMalloc@CMemMng@@SAPEAXKK@Z": lambda r: r.alloc(r.arg(0) & 0xFFFFFFFF),
-    "?FrameAlloc@CMemMng@@SAPEAXI@Z": lambda r: r.alloc(r.arg(0) & 0xFFFFFFFF),
-    "?FrameFree@CMemMng@@SAXPEAX@Z": lambda r: r.m.free(r.arg(0)),
-    "?NFree@CMemMng@@SAXPEAX@Z": lambda r: r.m.free(r.arg(0)),
+    "?NMalloc@CMemMng@@SAPEAXKK@Z": _allocator("NMalloc", 2, lambda r: r.alloc(r.arg(0) & 0xFFFFFFFF)),
+    "?FrameAlloc@CMemMng@@SAPEAXI@Z": _allocator("FrameAlloc", 1, lambda r: r.alloc(r.arg(0) & 0xFFFFFFFF)),
+    "?FrameFree@CMemMng@@SAXPEAX@Z": _allocator("FrameFree", 0, lambda r: r.m.free(r.arg(0))),
+    "?NFree@CMemMng@@SAXPEAX@Z": _allocator("NFree", 0, lambda r: r.m.free(r.arg(0))),
 }
 
 
@@ -187,6 +206,20 @@ class World:
             raise KeyError(f"{name} has {len(v)} addresses: use the address")
         return v[0]
 
+    def string(self, s):
+        """An ndStringBase<char>'s one pointer: a string block holding `s` with one reference, or 0 for None."""
+        if s is None:
+            return 0
+        s = s.encode("latin1") if isinstance(s, str) else s
+        return self.alloc(struct.pack("<QQQ", 1, len(s), len(s) + 1) + s + b"\0")
+
+    def vector(self, items, capacity=None):
+        """An ndVector's 16 bytes, over a new buffer holding `items` (each the bytes of one element)."""
+        n = len(items) if capacity is None else capacity
+        size = len(items[0]) if items else 8
+        data = self.alloc(b"".join(items) + bytes(size * (n - len(items)))) if n else 0
+        return struct.pack("<QII", data, len(items), n << 6)
+
     def write(self, va, data):
         """Any memory. A global both images have is written in both."""
         self.m.write(va, bytes(data))
@@ -227,6 +260,7 @@ class Machine:
         for va, size in ((STACK, STACK_SIZE), (HEAP, HEAP_SIZE), (SENTINEL, 0x1000), (TEB, 0x20000)):
             mu.mem_map(va, size)
         # thread block: self pointer, PEB, TLS array whose slot 0 is the original's zeroed template
+        mu.mem_write(TEB + 8, struct.pack("<QQ", STACK + STACK_SIZE, STACK))
         mu.mem_write(TEB + 0x30, struct.pack("<Q", TEB))
         mu.mem_write(TEB + 0x48, struct.pack("<Q", 0x1234))
         mu.mem_write(TEB + 0x58, struct.pack("<Q", TLS))

@@ -14,6 +14,7 @@ This is the `compiles` gate, not byte matching: that needs the original compiler
 import argparse
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +29,22 @@ CFLAGS = ["--target=x86_64-pc-windows-msvc", "-std=c++17", "-O1", "-ffp-contract
 
 
 def run(*cmd):
-    subprocess.run([str(c) for c in cmd], check=True)
+    if subprocess.run([str(c) for c in cmd]).returncode:
+        sys.exit(f"{cmd[0]} failed")
+
+
+def compile_one(job):
+    """Compile a file unless its object is newer than everything it was made from. True if it is up to date."""
+    src, obj = job
+    dep = obj.with_suffix(".d")
+    if obj.exists() and dep.exists():
+        made = obj.stat().st_mtime
+        used = [Path(p) for p in dep.read_text().replace("\\\n", " ").split()[1:]] + [Path(__file__)]
+        if all(p.exists() and p.stat().st_mtime < made for p in used):
+            return True
+    obj.unlink(missing_ok=True)
+    cmd = ["clang++", *CFLAGS, "-MD", "-MF", dep, "-c", src, "-o", obj]
+    return subprocess.run([str(c) for c in cmd]).returncode == 0
 
 
 def nm(obj, flag):
@@ -85,10 +101,13 @@ def main():
     for r in read_tsv(ROOT / "analysis" / build / "map" / "publics.tsv"):
         original.setdefault(r["name"], []).append(r)
     objs, defined, undefined = [], {}, set()
-    for src in sorted((ROOT / "src").rglob("*.cpp")):
+    sources = sorted((ROOT / "src").rglob("*.cpp"))
+    jobs = [(s, out / "obj" / ("_".join(s.relative_to(ROOT).with_suffix("").parts) + ".obj")) for s in sources]
+    with ThreadPoolExecutor(2) as pool:
+        if not all(list(pool.map(compile_one, jobs))):
+            sys.exit(1)
+    for src, obj in jobs:
         rel = src.relative_to(ROOT)
-        obj = out / "obj" / ("_".join(rel.with_suffix("").parts) + ".obj")
-        run("clang++", *CFLAGS, "-c", src, "-o", obj)
         objs.append(obj)
         for name, kind in nm(obj, "--defined-only"):
             if kind in "TDRB" and not name.startswith((".", "__real@", "__xmm@", "??_C@", "@feat")):

@@ -40,6 +40,8 @@ passing differential test against that build's original code (`tools/check_recor
 that). `STATUS.md` and the `re_fc4` graph import set are computed (`tools/status.py`, `tools/graph/sync.py`). Don't
 track progress anywhere else.
 
+How to reconstruct and test a module: `docs/module-work.md`. What the enhanced build will be: `docs/roadmap.md`.
+
 ## Identifications
 
 Every cross-build identification records its method, evidence and confidence. Never match on address position, nor on

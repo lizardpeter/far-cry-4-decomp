@@ -73,14 +73,14 @@ Function inventory pending.
 | status | functions | reached |
 |---|---:|---|
 | located | 0 | ████████████████████ 100.00% |
-| named | 173,010 | ████████████████████ 100.00% |
-| typed | 0 | ░░░░░░░░░░░░░░░░░░░░ 0.01% |
-| decompiled | 0 | ░░░░░░░░░░░░░░░░░░░░ 0.01% |
-| compiles | 0 | ░░░░░░░░░░░░░░░░░░░░ 0.01% |
-| matches | 18 | ░░░░░░░░░░░░░░░░░░░░ 0.01% |
+| named | 172,990 | ████████████████████ 100.00% |
+| typed | 0 | ░░░░░░░░░░░░░░░░░░░░ 0.02% |
+| decompiled | 0 | ░░░░░░░░░░░░░░░░░░░░ 0.02% |
+| compiles | 0 | ░░░░░░░░░░░░░░░░░░░░ 0.02% |
+| matches | 38 | ░░░░░░░░░░░░░░░░░░░░ 0.02% |
 | integrated | 0 | ░░░░░░░░░░░░░░░░░░░░ 0.00% |
 
-173,028 functions known. Reconstructed (decompiled or better): 18.
+173,028 functions known. Reconstructed (decompiled or better): 38.
 
 ## pc_proto_profile
 

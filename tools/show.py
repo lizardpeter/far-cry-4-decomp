@@ -7,6 +7,8 @@
     python3 tools/show.py find 'SwapChain'                     PC functions whose decorated name or source contains a text
     python3 tools/show.py type CNomadArchive [...]             a class, struct or enum with offsets and sizes
     python3 tools/show.py callers 180062530                    who calls it
+    python3 tools/show.py sym '@CPathID@@'                     MAP symbols (globals, vtables too) by text or by address
+    python3 tools/show.py vtable CNomadArchive                 a class's vtables, slot by slot
     python3 tools/show.py data 1825b1600 256                   bytes of the original, as hex, floats and text
 
     --x360   for `fn`: also the Xbox 360 Release pseudocode, which has the original type and member names
@@ -15,6 +17,7 @@ Type layouts are Xbox 360's (4-byte pointers): x64 offsets differ after the firs
 The first `fn` unpacks the disassembly into build/disasm (500 MB).
 """
 import re
+import signal
 import struct
 import subprocess
 import sys
@@ -22,6 +25,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+signal.signal(signal.SIGPIPE, signal.SIG_DFL)
 sys.path.insert(0, str(ROOT / "tools"))
 from tables import read_tsv  # noqa: E402
 
@@ -150,6 +154,27 @@ def main():
                     n += 1
             if not n:
                 print(f"no definition of {w}")
+    elif cmd == "sym":
+        for r in read_tsv(PC / "map/publics.tsv"):
+            if any(w.upper() == r["va"] or w in r["name"] for w in what):
+                print(r["va"], r["name"][:240], r["flags"])
+    elif cmd == "vtable":
+        import pefile
+        pe = pefile.PE(str(ROOT / "originals/pc_proto.exe"), fast_load=True)
+        base = pe.OPTIONAL_HEADER.ImageBase
+        at, starts = {}, {}
+        for r in read_tsv(PC / "map/publics.tsv"):
+            at.setdefault(int(r["va"], 16), []).append((r["name"], "f" in r["flags"]))
+            if r["name"].startswith(tuple("??_7" + "@".join(reversed(w.split("::"))) + "@@" for w in what)):
+                starts[int(r["va"], 16)] = r["name"]
+        for va, name in sorted(starts.items()):
+            print(f"{va:09X}  {name}")
+            for i in range(2000):
+                target = struct.unpack("<Q", pe.get_data(va + 8 * i - base, 8))[0]
+                names = [n for n, f in at.get(target, []) if f]
+                if not names or i and va + 8 * i in starts:
+                    break
+                print(f"  +{8 * i:03X}  {target:09X}  " + " | ".join(names[:3])[:200] + (" ..." if len(names) > 3 else ""))
     elif cmd == "callers":
         f, _ = functions()
         want = {w.upper() for w in what}
