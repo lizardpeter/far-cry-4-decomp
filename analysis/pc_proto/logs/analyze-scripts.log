@@ -1,20 +1,55 @@
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> JVM max heap: 13312 MB, processors: 4  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer = true  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> option: Stack.Max Threads = 2  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Min absolute reference = 4  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Function parameter/return Pointer analysis = true  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Create Data from pointer = false  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> option: Stack.Create Local Variables = true  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> option: Decompiler Switch Analysis.Analysis Decompiler Timeout (sec) = 60  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Trust values read from writable memory = true  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Require pointer param data type = false  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Stored Value Pointer analysis = true  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> option: Stack = true  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Speculative reference max = 256  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Max Threads = 2  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> set x86 Constant Reference Analyzer.Max Threads = 1  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> option: Decompiler Switch Analysis = true  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Speculative reference min = 1024  
-2026-12-23 16:13:07 INFO  PrepAnalysis.java> option: Stack.Create Param Variables = false  
-2026-12-23 16:13:08 INFO  ApplySymbols.java> Non-Returning Functions - Discovered turned off  
-2026-12-23 16:13:59 INFO  ApplySymbols.java> ApplySymbols: 173028 addresses, 47645 functions created, 173028 named, 0 failed, 0 save/restore helpers  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> JVM max heap: 13312 MB, processors: 4  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer = true  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> option: Stack.Max Threads = 2  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Min absolute reference = 4  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Function parameter/return Pointer analysis = true  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Create Data from pointer = false  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> option: Stack.Create Local Variables = true  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> option: Decompiler Switch Analysis.Analysis Decompiler Timeout (sec) = 60  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Trust values read from writable memory = true  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Require pointer param data type = false  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Stored Value Pointer analysis = true  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> option: Stack = true  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Speculative reference max = 256  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Max Threads = 2  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> set x86 Constant Reference Analyzer.Max Threads = 1  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> option: Decompiler Switch Analysis = true  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> option: x86 Constant Reference Analyzer.Speculative reference min = 1024  
+2026-12-23 16:59:35 INFO  PrepAnalysis.java> option: Stack.Create Param Variables = false  
+2026-12-23 16:59:36 INFO  ApplySymbols.java> Non-Returning Functions - Discovered turned off  
+2026-12-23 17:00:21 INFO  ApplySymbols.java> ApplySymbols: 173028 addresses, 47645 functions created, 173028 named, 0 failed, 0 save/restore helpers  
+2026-12-23 17:18:38 INFO  ExportAll.java> exported 5000 functions  
+2026-12-23 17:18:41 INFO  ExportAll.java> exported 10000 functions  
+2026-12-23 17:18:46 INFO  ExportAll.java> exported 15000 functions  
+2026-12-23 17:18:49 INFO  ExportAll.java> exported 20000 functions  
+2026-12-23 17:18:51 INFO  ExportAll.java> exported 25000 functions  
+2026-12-23 17:18:54 INFO  ExportAll.java> exported 30000 functions  
+2026-12-23 17:18:57 INFO  ExportAll.java> exported 35000 functions  
+2026-12-23 17:19:00 INFO  ExportAll.java> exported 40000 functions  
+2026-12-23 17:19:03 INFO  ExportAll.java> exported 45000 functions  
+2026-12-23 17:19:06 INFO  ExportAll.java> exported 50000 functions  
+2026-12-23 17:19:09 INFO  ExportAll.java> exported 55000 functions  
+2026-12-23 17:19:12 INFO  ExportAll.java> exported 60000 functions  
+2026-12-23 17:19:15 INFO  ExportAll.java> exported 65000 functions  
+2026-12-23 17:19:18 INFO  ExportAll.java> exported 70000 functions  
+2026-12-23 17:19:21 INFO  ExportAll.java> exported 75000 functions  
+2026-12-23 17:19:25 INFO  ExportAll.java> exported 80000 functions  
+2026-12-23 17:19:29 INFO  ExportAll.java> exported 85000 functions  
+2026-12-23 17:19:32 INFO  ExportAll.java> exported 90000 functions  
+2026-12-23 17:19:35 INFO  ExportAll.java> exported 95000 functions  
+2026-12-23 17:19:38 INFO  ExportAll.java> exported 100000 functions  
+2026-12-23 17:19:41 INFO  ExportAll.java> exported 105000 functions  
+2026-12-23 17:19:45 INFO  ExportAll.java> exported 110000 functions  
+2026-12-23 17:19:48 INFO  ExportAll.java> exported 115000 functions  
+2026-12-23 17:19:51 INFO  ExportAll.java> exported 120000 functions  
+2026-12-23 17:19:54 INFO  ExportAll.java> exported 125000 functions  
+2026-12-23 17:19:57 INFO  ExportAll.java> exported 130000 functions  
+2026-12-23 17:20:00 INFO  ExportAll.java> exported 135000 functions  
+2026-12-23 17:20:04 INFO  ExportAll.java> exported 140000 functions  
+2026-12-23 17:20:08 INFO  ExportAll.java> exported 145000 functions  
+2026-12-23 17:20:13 INFO  ExportAll.java> exported 150000 functions  
+2026-12-23 17:20:17 INFO  ExportAll.java> exported 155000 functions  
+2026-12-23 17:20:18 INFO  ExportAll.java> exported 160000 functions  
+2026-12-23 17:20:18 INFO  ExportAll.java> exported 165000 functions  
+2026-12-23 17:20:19 INFO  ExportAll.java> exported 170000 functions  
+2026-12-23 17:20:19 INFO  ExportAll.java> functions: 173028  

@@ -1,0 +1,112 @@
+17:02:03
+3075:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:        602483       40818368  [B (java.base@25.0.5.1)
+   2:        805123       19322952  db.LongField
+   3:        645099       15482376  java.util.HashMap$Node (java.base@25.0.5.1)
+   4:        399300        9583200  java.lang.String (java.base@25.0.5.1)
+   5:         18316        8969648  [Ljava.util.HashMap$Node; (java.base@25.0.5.1)
+   6:        264104        8451328  ghidra.app.plugin.processors.sleigh.template.ConstTpl
+   7:        186536        8020616  [Ldb.Field;
+   8:        326185        7828440  db.StringField
+   9:        133646        7484176  db.buffers.BufferNode
+  10:        216211        6918752  generic.cache.WeakReferenceCache$KeyedReference
+  11:        186290        5961280  db.DBRecord
+Total       6473649      215846536
+17:05:04
+3075:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:       1512949       36310776  java.util.HashMap$Node (java.base@25.0.5.1)
+   2:       1090826       34906432  generic.cache.WeakReferenceCache$KeyedReference
+   3:        592596       34688624  [B (java.base@25.0.5.1)
+   4:         19169       33458152  [Ljava.util.HashMap$Node; (java.base@25.0.5.1)
+   5:        804988       19319712  db.LongField
+   6:        754812       18115488  ghidra.program.model.address.GenericAddress
+   7:       1092365       17477840  java.lang.Long (java.base@25.0.5.1)
+   8:        345185       11045920  ghidra.util.datastruct.RedBlackEntry
+   9:        401014        9624336  java.lang.String (java.base@25.0.5.1)
+  10:        264104        8451328  ghidra.app.plugin.processors.sleigh.template.ConstTpl
+  11:        335986        8063664  java.util.LinkedList$Node (java.base@25.0.5.1)
+Total      10081917      323470624
+17:08:06
+3075:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:        592695       34597304  [B (java.base@25.0.5.1)
+   2:         19107       33437088  [Ljava.util.HashMap$Node; (java.base@25.0.5.1)
+   3:       1026895       24645480  ghidra.program.model.address.GenericAddress
+   4:        805096       19322304  db.LongField
+   5:        480950       15390400  ghidra.util.datastruct.RedBlackEntry
+   6:        580162       13923888  java.util.HashMap$Node (java.base@25.0.5.1)
+   7:        401157        9627768  java.lang.String (java.base@25.0.5.1)
+   8:        264104        8451328  ghidra.app.plugin.processors.sleigh.template.ConstTpl
+   9:        186562        8021040  [Ldb.Field;
+  10:        142946        8004976  db.buffers.BufferNode
+  11:        326136        7827264  db.StringField
+Total       7422241      260708136
+17:11:06
+3075:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:       4410843      105860232  ghidra.program.model.address.GenericAddress
+   2:       2543775       81400800  ghidra.util.datastruct.RedBlackEntry
+   3:        605251       34980520  [B (java.base@25.0.5.1)
+   4:         18125       32288576  [Ljava.util.HashMap$Node; (java.base@25.0.5.1)
+   5:        805486       19331664  db.LongField
+   6:        581407       13953768  java.util.HashMap$Node (java.base@25.0.5.1)
+   7:        401823       12858336  generic.cache.WeakReferenceCache$KeyedReference
+   8:        413529        9924696  java.lang.String (java.base@25.0.5.1)
+   9:        264104        8451328  ghidra.app.plugin.processors.sleigh.template.ConstTpl
+  10:        148922        8339632  db.buffers.BufferNode
+  11:        509168        8146688  java.lang.Long (java.base@25.0.5.1)
+Total      13555182      423718384
+17:14:07
+3075:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:        717895       41689496  [B (java.base@25.0.5.1)
+   2:         19464       34907184  [Ljava.util.HashMap$Node; (java.base@25.0.5.1)
+   3:       1035198       24844752  java.util.HashMap$Node (java.base@25.0.5.1)
+   4:        773233       24743456  generic.cache.WeakReferenceCache$KeyedReference
+   5:       1028271       24678504  db.LongField
+   6:        775130       12402080  java.lang.Long (java.base@25.0.5.1)
+   7:        214765       12026840  db.buffers.BufferNode
+   8:        466259       11190216  java.lang.String (java.base@25.0.5.1)
+   9:        230911       10291440  [Ldb.Field;
+  10:        391363        9392712  db.StringField
+  11:        264104        8451328  ghidra.app.plugin.processors.sleigh.template.ConstTpl
+Total       9218242      316609304
+17:17:08
+3075:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:        715782       41666192  [B (java.base@25.0.5.1)
+   2:         19318       34902128  [Ljava.util.HashMap$Node; (java.base@25.0.5.1)
+   3:       1024483       24587592  db.LongField
+   4:        243220       13620320  db.buffers.BufferNode
+   5:        464839       11156136  java.lang.String (java.base@25.0.5.1)
+   6:        230152       10242712  [Ldb.Field;
+   7:        415900        9981600  java.util.HashMap$Node (java.base@25.0.5.1)
+   8:        388248        9317952  db.StringField
+   9:        264104        8451328  ghidra.app.plugin.processors.sleigh.template.ConstTpl
+  10:        229818        7354176  db.DBRecord
+  11:        293856        7052544  ghidra.program.model.address.GenericAddress
+Total       7231985      269600576
+17:20:09
+3075:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:       1518432       48589824  generic.cache.WeakReferenceCache$KeyedReference
+   2:       1795658       43095792  java.util.HashMap$Node (java.base@25.0.5.1)
+   3:        728956       42140432  [B (java.base@25.0.5.1)
+   4:         19251       39114272  [Ljava.util.HashMap$Node; (java.base@25.0.5.1)
+   5:       1711668       27386688  java.lang.Long (java.base@25.0.5.1)
+   6:       1026635       24639240  db.LongField
+   7:         16648       17306472  [D (java.base@25.0.5.1)
+   8:        244934       13716304  db.buffers.BufferNode
+   9:        477657       11463768  java.lang.String (java.base@25.0.5.1)
+  10:        230485       10257608  [Ldb.Field;
+  11:        388791        9330984  db.StringField
+Total      11395467      386637784
