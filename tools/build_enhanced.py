@@ -127,7 +127,10 @@ def main():
             errors.append(f"{where}: its first instructions can't be moved, so its original can't be called")
         if va not in patches:
             errors.append(f"{where}: not in records/patches.tsv")
-        redirects.append((name, va, n if name in wants_original else 0, code[:16].ljust(16, b"\0"), patches.get(va, "")))
+        # The runtime compares the 16 bytes at the address, so they are read from the image even when the function is
+        # shorter (an import thunk is 6 bytes and is followed by the next one).
+        first = pe.get_data(va - base, 16).ljust(16, b"\0")
+        redirects.append((name, va, n if name in wants_original else 0, first, patches.get(va, "")))
     replaced = {r[1] for r in redirects}
     errors += [f"records/patches.tsv: {p} lists {va:09X}, which nothing replaces" for va, p in patches.items()
                if va not in replaced]

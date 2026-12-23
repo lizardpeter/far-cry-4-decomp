@@ -15,7 +15,10 @@ game, currently the prototype. With any other `FC64.dll` it replaces nothing and
 `FC64.dll` imports `XINPUT9_1_0.dll`, and Windows looks in the exe's folder first. So its `DllMain` runs once `FC64.dll`
 is mapped and relocated, before any of its code. It forwards the four XInput functions to the system's DLL, checks that
 this is the right `FC64.dll` (time stamp, size, the first 16 bytes of every function it will replace), and writes a jump
-at the start of each. If any check fails, it replaces nothing. Uplay and Steam are not touched.
+at the start of each. If any check fails, it replaces nothing. The Uplay and Steam ownership checks are patched out
+(`P0003`–`P0005`): `VerifyUplayDll` is a no-op, `CSteamClient::IsSteamVersion` is false, and the 35 `UPLAY_*` import
+thunks go to in-process stubs, so no client and no `distribution.steam` is needed and the shipped Uplay loader is never
+called.
 
 | File in the game's `bin` | |
 |---|---|
@@ -36,6 +39,8 @@ those with a branch into their first 5. A function the compiler inlined has to b
 
 ## Checked
 
-In the prototype's `FarCry464.exe` under Wine, with `FC64.dll` relocated: 4 functions replaced, one of them called 2,786
-times, and the game reaches the same point as without the DLL (docs/boot.md). CI repeats this on Windows, with the same
-result. Nothing has been checked in play yet: the game stops at its Uplay check on both.
+With the prototype's `FarCry464.exe` on Windows, `FC64.dll` relocated: 41 functions replaced by the five patches, and
+the game no longer stops at `InitializeUplayAndSteam` — with neither a Uplay nor a Steam client it enters
+`InitDuniaEngine` and reaches `CEngine::InitializeCore` (where a `bin` without `systemdetection64.dll` faults, since
+that library is loaded by name). Nothing has been checked in play yet, and the run stops at that check without the
+enhanced DLL on both Windows and Wine (docs/boot.md). CI repeats the Windows start.

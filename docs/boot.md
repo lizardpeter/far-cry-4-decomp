@@ -14,9 +14,11 @@ Tried with the PC prototype under Wine 9 on a software renderer.
 
 `RunGame` (`fclaunch/main.cpp:330`) returns when that function fails, without a message. With `bin/distribution.steam` and
 `steam_api64.dll` present it wants a running Steam client; otherwise `UPLAY_Startup` must succeed, which needs the Uplay
-client. That is the store's ownership check. It isn't patched or imitated here: running the whole game needs a machine
-with the client signed in. The prototype's own log of a good run (`Output/x86-x64/nomad_d3d11_log.txt`) shows what
-follows it.
+client. That is the store's ownership check. In the enhanced build it is patched out (`P0003`–`P0005`: `VerifyUplayDll`
+no-op, `CSteamClient::IsSteamVersion` false, the 35 `UPLAY_*` import thunks replaced by in-process stubs), so the
+prototype enters `InitDuniaEngine` with neither client running and no `distribution.steam`; on Windows it was followed
+as far as `CEngine::InitializeCore` (with `systemdetection64.dll` beside the exe). The prototype's own log of a good run
+(`Output/x86-x64/nomad_d3d11_log.txt`) shows what follows it.
 
 ## Start-up order
 

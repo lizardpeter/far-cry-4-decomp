@@ -17,4 +17,5 @@ The enhanced build is the faithful code plus deliberate changes in `enhanced/`, 
 | Display | Native resolution and refresh rate, exclusive full screen, borderless, field of view | window and settings code |
 | Fixes | Every row of `records/bugs.tsv` marked `planned` | the function it names |
 
-Uplay, Steam and other ownership checks are left alone.
+Uplay, Steam and other ownership checks are removed by the enhanced build (`P0003`–`P0005`): no client or store file is
+needed, and the shipped Uplay loader's entry points are never called.
