@@ -40,4 +40,4 @@ function's source. The PDBs' line tables do: they name 13,462 files. The origina
 
 Xbox 360: linker 10.10 (VS2010 for Xenon), PowerPC. PC prototype: linker 12.0. Its Rich header counts
 1,371 C++ objects from VS2010 SP1 (build 40219) and 240 from VS2012 Update 4 (build 61030); which of them the game's own
-code is has not been established.
+code is has not been established. The game imports the VS2010 C runtime (`MSVCR100.dll`).

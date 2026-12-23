@@ -1,1 +1,19 @@
 build	va	status	src	note
+pc_proto	180001000	matches	src/code/core/basic/crc.cpp	
+pc_proto	180001040	matches	src/code/core/basic/crc.cpp	
+pc_proto	180001090	matches	src/code/core/basic/crc.cpp	
+pc_proto	1800010D0	matches	src/code/core/basic/crc.cpp	
+pc_proto	180001140	matches	src/code/core/basic/crc.cpp	
+pc_proto	1800011A0	matches	src/code/core/basic/crc.cpp	
+pc_proto	1800011E0	matches	src/code/core/basic/crc.cpp	
+pc_proto	180001230	matches	src/code/core/basic/crc.cpp	
+pc_proto	180001280	matches	src/code/core/basic/crc.cpp	
+pc_proto	180001CF0	matches	src/code/core/basic/random.cpp	
+pc_proto	180001D00	matches	src/code/core/basic/random.cpp	
+pc_proto	180001D20	matches	src/code/core/basic/random.cpp	
+pc_proto	180003E90	matches	src/code/core/basic/random.cpp	
+pc_proto	180003EC0	matches	src/code/core/basic/random.cpp	
+pc_proto	18001D1D0	matches	src/code/core/math/math.cpp	finite inputs; NaN behaviour is fast-math dependent
+pc_proto	18001E870	matches	src/code/core/math/math.cpp	finite inputs; NaN behaviour is fast-math dependent
+pc_proto	180025590	matches	src/code/core/math/math.cpp	finite inputs; NaN behaviour is fast-math dependent
+pc_proto	180027780	matches	src/code/core/math/math.cpp	finite inputs; NaN behaviour is fast-math dependent

@@ -17,9 +17,9 @@ If a generated file is wrong, fix the script that wrote it and re-run. Don't pat
 |---|---|
 | `target.toml` | Every original build: kind, architecture, R2 keys, SHA-256, PDB identity, Ghidra settings, `analyze` flag |
 | `analysis/<build>/` | PE inventory (`pe.json`, `pdata.tsv`), PDB/MAP tables (`pdb/`, `map/`), `match/`, `functions.tsv`, `pseudocode/`, `disasm.tar.xz.part-*`, `ghidra/`, `logs/` |
-| `src/`, `include/` | (with the first reconstructed file) faithful behaviour, original quirks included, mirroring the original tree (`code/engine/...`) |
+| `src/`, `include/` | Faithful behaviour, original quirks included, mirroring the original tree (`code/engine/...`) |
 | `enhanced/` | (with the first enhancement) overrides for intentional changes, same layout as `src/` |
-| `tests/differential/` | (with the first reconstructed file) reconstructions against the original code |
+| `tests/differential/` | Reconstructions against the original code, in an emulator (docs/verification.md) |
 | `records/` | `functions.tsv` (status), `names.tsv` (reviewed identifications), `bugs.tsv`, later `patches.tsv` |
 | `tools/` | Fetching, inventory, PDB/MAP extraction, Ghidra scripts, matching, records check, status, graph |
 

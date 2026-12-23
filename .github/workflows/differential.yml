@@ -1,0 +1,31 @@
+# The reconstruction builds, and every function in it behaves as the original's code does (docs/verification.md).
+name: differential
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [src/**, include/**, tests/**, records/functions.tsv, tools/build_recon.py, tools/tables.py, target.toml, .github/workflows/differential.yml]
+
+jobs:
+  pc_proto:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /src
+            /include
+            /tests
+            /tools
+            /records
+            /target.toml
+            /analysis/pc_proto/map
+      - name: Install clang, lld and the emulator
+        run: |
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q clang lld llvm >/dev/null
+          python3 -m pip install -q --break-system-packages pefile unicorn
+      - run: python3 tools/fetch_originals.py pc_proto originals --only exe
+      - run: python3 tools/build_recon.py --build pc_proto
+      - run: python3 tests/differential/run.py --build pc_proto --check-records

@@ -8,6 +8,7 @@ Xbox 360 builds of October 2014 (full PDBs) and the PC prototype of September 20
 - [docs/builds.md](docs/builds.md): the builds and what each one gives
 - [docs/symbols.md](docs/symbols.md): what is extracted from the PDBs and the MAP, and how
 - [docs/matching.md](docs/matching.md): how functions are identified across builds
+- [docs/verification.md](docs/verification.md): how a reconstructed function is tested
 - [docs/ghidra.md](docs/ghidra.md): the analysis pipeline
 
 No game files are in this repository.

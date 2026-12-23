@@ -7,8 +7,8 @@ manual run: extract PDB/MAP tables if they aren't committed, analyse, export, de
 `ghidra_symbols` in `target.toml` chooses what Ghidra is told:
 
 - `names`: `ApplySymbols.java` creates and names every function known from the PDB, MAP and `.pdata`.
-- `full`: the same, and Ghidra's own analyzer reads the PDB (types, parameters, locals). At this size it may exceed the
-  runner's memory or time.
+- `full`: the same, and Ghidra's own analyzer reads the PDB (types, parameters, locals): 59 minutes and 2.8 GB of heap
+  for `x360_master`.
 - `blind`: only what the exe gives, to score the matcher.
 
 `tools/ghidra/install.sh` adds to the release:
@@ -25,7 +25,12 @@ functions lie outside code, and `tools/ghidra/check_export.py` fails the run if 
 short. `logs/heap.log` records what fills the Java heap.
 
 With symbols, "Create Address Tables" is off: every function is known, and that analyzer exhausted a 13 GB heap on
-`pc_proto`. The target will have no symbols, so that has to be solved, not switched off, before it is analysed.
+`pc_proto`. Without it the same analysis stays under 0.5 GB. The target will have no symbols, so that has to be solved, not switched off, before it is analysed.
+
+| Build | Symbols | Analysis | Functions | Known ones found | Not decompiled |
+|---|---|---:|---:|---:|---:|
+| `pc_proto` | names | 23 min | 173,028 | 173,028 of 173,028 | 2 |
+| `x360_master` | full PDB | 59 min | 176,838 | 175,999 of 176,000 | |
 
 Differences from the sibling repos, because these programs are ten times their size:
 
