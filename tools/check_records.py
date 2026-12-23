@@ -14,7 +14,8 @@ import sys
 
 from model import LADDER, ROOT, config, load, read_tsv
 
-KINDS = {"security", "crash", "hang", "logic", "ub", "robustness", "limit", "precision", "performance", "quality"}
+KINDS = {"security", "crash", "hang", "logic", "ub", "robustness", "limit", "precision", "performance", "quality",
+         "latency"}
 
 
 def main():
@@ -30,7 +31,9 @@ def main():
         if r["status"] not in LADDER:
             errors.append(f"{where}: unknown status {r['status']}")
             continue
-        inv = inventories.setdefault(r["build"], load(r["build"]))
+        if r["build"] not in inventories:
+            inventories[r["build"]] = load(r["build"])
+        inv = inventories[r["build"]]
         if inv and r["va"] not in inv:
             errors.append(f"{where}: {r['va']} is not a known function of {r['build']}")
         level = LADDER.index(r["status"])
