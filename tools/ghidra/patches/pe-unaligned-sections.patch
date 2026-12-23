@@ -1,0 +1,41 @@
+diff --git a/Ghidra/Features/Base/src/main/java/ghidra/app/util/bin/format/pe/FileHeader.java b/Ghidra/Features/Base/src/main/java/ghidra/app/util/bin/format/pe/FileHeader.java
+index 04d0dcf..264469f 100644
+--- a/Ghidra/Features/Base/src/main/java/ghidra/app/util/bin/format/pe/FileHeader.java
++++ b/Ghidra/Features/Base/src/main/java/ghidra/app/util/bin/format/pe/FileHeader.java
+@@ -337,6 +337,14 @@ public class FileHeader implements StructConverter {
+ 				sectionHeaders.add(new SectionHeader(reader, tmpIndex, stringTableOffset, i));
+ 				tmpIndex += SectionHeader.IMAGE_SIZEOF_SECTION_HEADER;
+ 			}
++
++			// Xbox 360 images declare a 64 KB section alignment that their section addresses don't
++			// follow: rounding them would move sections and make them overlap
++			int alignment = optHeader.getSectionAlignment();
++			if (alignment != 0 && sectionHeaders.stream()
++					.anyMatch(e -> Integer.remainderUnsigned(e.getVirtualAddress(), alignment) != 0)) {
++				sectionHeaders.forEach(SectionHeader::ignoreSectionAlignment);
++			}
+ 		}
+ 
+ 		reader.setPointerIndex(oldIndex);
+diff --git a/Ghidra/Features/Base/src/main/java/ghidra/app/util/bin/format/pe/SectionHeader.java b/Ghidra/Features/Base/src/main/java/ghidra/app/util/bin/format/pe/SectionHeader.java
+index cc7bf2d..b0b861b 100644
+--- a/Ghidra/Features/Base/src/main/java/ghidra/app/util/bin/format/pe/SectionHeader.java
++++ b/Ghidra/Features/Base/src/main/java/ghidra/app/util/bin/format/pe/SectionHeader.java
+@@ -321,6 +321,17 @@ public class SectionHeader implements StructConverter, ByteArrayConverter {
+ 		return alignedVirtualAddress;
+ 	}
+ 
++	/**
++	 * Uses the section's address and size as written, for an image whose sections don't follow its
++	 * declared section alignment.
++	 */
++	void ignoreSectionAlignment() {
++		alignedVirtualAddress = virtualAddress;
++		if (virtualSize != 0) {
++			alignedVirtualSize = virtualSize;
++		}
++	}
++
+ 	/**
+ 	 * {@return the original, unaligned size of the section in memory}
+ 	 */

@@ -1,5 +1,6 @@
 # The Xbox 360 Ghidra language (tools/ghidra/xenon/build_language.py) on the pinned Ghidra: it must decode every Xenon
-# vector instruction in Xenia's table as Xenia decodes it, registers included.
+# vector instruction in Xenia's table as Xenia decodes it, registers included; and the patched importer must load an
+# Xbox 360 image at its own addresses.
 name: xenon-language
 
 on:
@@ -7,6 +8,7 @@ on:
   push:
     branches: [main]
     paths:
+      - tools/ghidra/ApplySymbols.java
       - tools/ghidra/xenon/**
       - tools/ghidra/patches/**
       - tools/ghidra/*.sh
@@ -18,9 +20,11 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      GHIDRA_HEADLESS_MAXMEM: 12G
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: "tools\ntarget.toml", sparse-checkout-cone-mode: false }
+        with: { sparse-checkout: "tools\ntarget.toml\nanalysis/x360_master/pdb\nanalysis/x360_master/*.tsv", sparse-checkout-cone-mode: false }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "25" }
       - name: Install Ghidra
@@ -35,3 +39,12 @@ jobs:
             -loader BinaryLoader -loader-baseAddr 0x82000000 -processor PowerPC:BE:64:Xenon-32addr \
             -noanalysis -deleteProject -scriptPath tools/ghidra/xenon -postScript TestXenon.java /tmp/xt/ghidra.tsv
           python3 tools/ghidra/xenon/test_words.py check /tmp/xt/expected.tsv /tmp/xt/ghidra.tsv
+      - name: An Xbox 360 image loads at its own addresses, with every known function in code
+        run: |
+          python3 tools/fetch_originals.py x360_master /tmp/in --only exe
+          /opt/ghidra/support/analyzeHeadless /tmp/proj x -import /tmp/in/x360_master.exe \
+            -processor PowerPC:BE:64:Xenon-32addr -noanalysis -deleteProject -scriptPath tools/ghidra \
+            -preScript ApplySymbols.java "$GITHUB_WORKSPACE/analysis/x360_master" -postScript ExportAll.java /tmp/x 2>&1 \
+            | tee /tmp/x.log | grep -E 'Conflict|overlay|ApplySymbols|functions:' || true
+          ! grep -qE 'in new overlay|ApplySymbols: FAILED' /tmp/x.log
+          python3 tools/ghidra/check_export.py x360_master /tmp/x/functions.tsv

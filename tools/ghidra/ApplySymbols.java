@@ -26,14 +26,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.script.GhidraScript;
+import ghidra.app.util.headless.HeadlessScript;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.SourceType;
 import java.util.regex.Pattern;
 
-public class ApplySymbols extends GhidraScript {
+public class ApplySymbols extends HeadlessScript {
 
 	/** Columns of a TSV with a header row, as maps; empty when the file doesn't exist. */
 	private Iterable<Map<String, String>> rows(File f) throws Exception {
@@ -122,7 +122,13 @@ public class ApplySymbols extends GhidraScript {
 		setAnalysisOption(currentProgram, "Non-Returning Functions - Discovered", "false");
 		println("Non-Returning Functions - Discovered turned off" +
 			(fixup ? "; PowerPC save/restore call fixup " + SAVE_RESTORE_FIXUP : ""));
-		int created = 0, named = 0, failed = 0, helpers = 0;
+		if (!blind) {
+			// "Create Address Tables" looks for tables of pointers to find more code. With a PDB or MAP every function is
+			// known already, and after each table it finds it copies the set of all remaining addresses: on pc_proto
+			// (19,776 vtables) it ran out of a 13 GB heap after ten minutes.
+			setAnalysisOption(currentProgram, "Create Address Tables", "false");
+		}
+		int created = 0, named = 0, failed = 0, helpers = 0, outside = 0;
 		for (Map.Entry<Long, String> e : names.entrySet()) {
 			if (monitor.isCancelled()) {
 				break;
@@ -130,6 +136,7 @@ public class ApplySymbols extends GhidraScript {
 			Address a = toAddr(e.getKey());
 			MemoryBlock block = currentProgram.getMemory().getBlock(a);
 			if (block == null || !block.isExecute()) {
+				outside++;
 				continue;
 			}
 			String name = e.getValue() != null ? e.getValue() : fallback.get(e.getKey());
@@ -171,5 +178,12 @@ public class ApplySymbols extends GhidraScript {
 		}
 		println(String.format("ApplySymbols: %d addresses, %d functions created, %d named, %d failed, %d save/restore helpers",
 			names.size(), created, named, failed, helpers));
+		// every known function lies in code: if not, the image was loaded at wrong addresses, and everything after
+		// this would be wrong too, without an error (Ghidra 12.2 did that to the Xbox 360 images, docs/ghidra.md)
+		if (outside * 100L > names.size()) {
+			printerr(String.format("ApplySymbols: FAILED, %d of %d known functions are outside executable memory",
+				outside, names.size()));
+			setHeadlessContinuationOption(HeadlessContinuationOption.ABORT_AND_DELETE);
+		}
 	}
 }

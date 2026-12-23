@@ -13,9 +13,19 @@ manual run: extract PDB/MAP tables if they aren't committed, analyse, export, de
 
 `tools/ghidra/install.sh` adds to the release:
 
+- a fix to its PE importer (`pe-unaligned-sections.patch`). Ghidra 12.2 rounds section addresses up to the header's
+  section alignment; Xbox 360 images declare 64 KB but place sections off it, so `.text` landed at another address and
+  only 209 of 231,004 functions got their names, with no error. 12.1.4 used the addresses as written;
 - three fixes to its PDB reader (`tools/ghidra/patches`): big-endian bit-fields, enum base types, an alignment check;
 - the language `PowerPC:BE:64:Xenon-32addr` (AltiVec and VMX128; `tools/ghidra/xenon`), checked against Xenia's
   instruction table by `.github/workflows/xenon-language.yml`.
+
+An analysis that ends normally can still be wrong, so the result is checked: `ApplySymbols.java` aborts if known
+functions lie outside code, and `tools/ghidra/check_export.py` fails the run if known functions are missing or cut
+short. `logs/heap.log` records what fills the Java heap.
+
+With symbols, "Create Address Tables" is off: every function is known, and that analyzer exhausted a 13 GB heap on
+`pc_proto`. The target will have no symbols, so that has to be solved, not switched off, before it is analysed.
 
 Differences from the sibling repos, because these programs are ten times their size:
 

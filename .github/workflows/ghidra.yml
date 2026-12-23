@@ -156,11 +156,14 @@ jobs:
             *) echo "::error::ghidra_symbols = $mode"; exit 1 ;;
           esac
           if [ "$(cfg architecture x64)" = ppc ]; then args+=(-postScript SeedCodeRefs.java "$a"); fi
+          # what fills the heap, every three minutes, for when it runs out
+          ( while sleep 180; do p=$(pgrep -x java | head -1); [ -n "$p" ] && { date -u +%T; jcmd $p GC.class_histogram | sed -n '1,14p;$p'; } >> /tmp/raw/heap.log 2>&1; done ) &
           /opt/ghidra/support/analyzeHeadless /tmp/proj fc4 -import /tmp/in/$b.exe \
             -scriptPath tools/ghidra -preScript PrepAnalysis.java "${args[@]}" \
             -postScript ExportAll.java /tmp/raw \
             -analysisTimeoutPerFile 16500 -log /tmp/raw/analyze.log -scriptlog /tmp/raw/analyze-scripts.log
           test -s /tmp/raw/export.complete || { echo "::error::Ghidra produced no complete export; see analyze.log"; exit 1; }
+          python3 tools/ghidra/check_export.py $b /tmp/raw/functions.tsv
           tar -C /tmp/proj -cf - . | zstd -q -T0 -12 -o /tmp/raw/project.tar.zst
           ls -la /tmp/raw; df -h /
       - uses: actions/upload-artifact@v4
