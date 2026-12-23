@@ -10,7 +10,7 @@ Tried with the PC prototype under Wine 9 on a software renderer.
 | Direct3D 11 device | feature level 11_0, BC6H/BC7 and the depth formats supported |
 | `InitializeUplayAndSteam` | **stops here**, in all three |
 | Engine start-up, renderer, menu | not reached |
-| `Editor_r64.exe` | needs the VS2010 MFC runtime (`mfc100.dll`, `mfcm100.dll`) and .NET; not tried further |
+| `Editor_r64.exe` | runs, engine and renderer included, with patched copies of some files: [editor.md](editor.md) |
 
 `RunGame` (`fclaunch/main.cpp:330`) returns when that function fails, without a message. With `bin/distribution.steam` and
 `steam_api64.dll` present it wants a running Steam client; otherwise `UPLAY_Startup` must succeed, which needs the Uplay
