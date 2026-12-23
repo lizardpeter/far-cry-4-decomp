@@ -81,3 +81,11 @@ Function inventory pending.
 | integrated | 0 | ░░░░░░░░░░░░░░░░░░░░ 0.00% |
 
 173,028 functions known. Reconstructed (decompiled or better): 0.
+
+## pc_proto_profile
+
+Function inventory pending.
+
+## pc_proto_rt
+
+Function inventory pending.

@@ -28,7 +28,7 @@ architecture = "ppc"
 image_base = 0x82000000
 ghidra_language = "PowerPC:BE:64:Xenon-32addr"
 ghidra_symbols = "names"
-analyze = true
+analyze = false  # set true only to redo it
 timestamp = "2014-10-17T23:05:51Z"
 pdb_path = 'R:\fcc-rockies\tmp2\X360\Release\FCLaunch\fcx_r.pdb'
 pdb_guid = "A5BEA17A-2781-4E05-ADFE-D99CED876604"
@@ -45,7 +45,7 @@ architecture = "ppc"
 image_base = 0x82000000
 ghidra_language = "PowerPC:BE:64:Xenon-32addr"
 ghidra_symbols = "full"
-analyze = true
+analyze = false  # set true only to redo it
 timestamp = "2014-10-17T23:05:43Z"
 pdb_path = 'R:\fcc-rockies\tmp2\X360\Master\FCLaunch\default.pdb'
 pdb_guid = "E282903D-A461-48D1-8C68-39899925E188"
@@ -87,17 +87,46 @@ pdb_file_age = 2
 exe = { key = "fc4/exes/[X360] Far Cry 4 [2014-10-17] (PDB)/fcx_p.exe", sha256 = "b7b0cc3ac197198114a957d1e00de6988976df23d4085b5f5795a4b5d8aa7728" }
 pdb = { key = "fc4/exes/[X360] Far Cry 4 [2014-10-17] (PDB)/fcx_p.pdb", sha256 = "fe6d7f1903f5c97d0bcbc46da974e1fc0ccc3837a89fc323d1c06742bea95bb7" }
 
-# PC x64 prototype (build KIV-FCC-PC-138.0, code changelist 559359), linked 2014-09-20: the game is FC64.dll, loaded
-# by FarCry4.exe. Same platform and compiler family as the target, with every decorated name in its MAP, so it is the
-# bridge from the Xbox 360 types and sources to the target's code. FC64.dll itself is still uploading: when it is in R2
-# add `exe = { key = "fc4/exes/Far Cry 4 (Sep 23, 2014 prototype)/bin/FC64.dll", sha256 = "..." }`,
-# `timestamp` and `analyze = true`.
+# PC x64 prototype (build KIV-FCC-PC-138.0, code changelist 559359), linked 2014-09-20: the game is FC64.dll, loaded by
+# FarCry464.exe. Same platform and compiler family as the target, unprotected, and every decorated name is in its MAP
+# (same link: the timestamps agree), so it is the bridge from the Xbox 360 types and sources to the target's code.
 [[build]]
 id = "pc_proto"
 kind = "reference"
 architecture = "x64"
 image_base = 0x180000000
 ghidra_symbols = "names"
-analyze = false
+analyze = true
 timestamp = "2014-09-20T20:29:19Z"
+pdb_path = 'R:\kiv-fcc-pc-version\bin\FC64.pdb'
+pdb_guid = "59F55DF3-A3AC-4D4E-8B21-C279DF045374"
+pdb_age = 1
+exe = { key = "fc4/exes/Far Cry 4 (Sep 23, 2014 prototype)/bin/FC64.dll", sha256 = "6a41a909f6f6ffeee67d1ee4badb0ad046c79f79be9158e74f2ee2ac708ea77b" }
 map = { key = "fc4/exes/Far Cry 4 (Sep 23, 2014 prototype)/bin/FC64.map", sha256 = "636987a65fbf8dceae19086580872268ff73364c087a815c0ba3487edba5bec3" }
+
+# The same version's other single-DLL configurations, linked 90 minutes later. No symbols; pinned, not analysed.
+[[build]]
+id = "pc_proto_profile"
+kind = "reference"
+architecture = "x64"
+image_base = 0x180000000
+ghidra_symbols = "names"
+analyze = false
+timestamp = "2014-09-20T21:52:46Z"
+pdb_path = 'R:\kiv-fcc-pc-version\bin\FC_p64.pdb'
+pdb_guid = "C0D68B44-8029-48B4-9CCD-D7271D896A22"
+pdb_age = 1
+exe = { key = "fc4/exes/Far Cry 4 (Sep 23, 2014 prototype)/bin/FC_p64.dll", sha256 = "026fa1a538d53dcf6cba3f17381a75ba42a4c3c2882966ae2d8c77fef4eff37f" }
+
+[[build]]
+id = "pc_proto_rt"
+kind = "reference"
+architecture = "x64"
+image_base = 0x180000000
+ghidra_symbols = "names"
+analyze = false
+timestamp = "2014-09-20T22:00:11Z"
+pdb_path = 'R:\kiv-fcc-pc-version\bin\FC_rt64.pdb'
+pdb_guid = "F21FCB7E-282D-488F-9C96-235997D4561C"
+pdb_age = 1
+exe = { key = "fc4/exes/Far Cry 4 (Sep 23, 2014 prototype)/bin/FC_rt64.dll", sha256 = "4360d68c9c9c7f0a31f172bd81a8a9d310f97cd39f041485109b136d0d4bc7e3" }

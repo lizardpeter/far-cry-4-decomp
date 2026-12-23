@@ -21,8 +21,10 @@ on:
       - tools/ghidra/**
       - .github/workflows/ghidra.yml
 
+# runs for different builds may overlap: each job commits only its own analysis/<build>/. Don't start a second run for
+# a build whose run is still going.
 concurrency:
-  group: ghidra
+  group: ghidra-${{ github.sha }}-${{ github.event.inputs.builds }}
   cancel-in-progress: false
 
 env:
@@ -237,7 +239,7 @@ jobs:
           git add -A analysis/$b STATUS.md
           git diff --cached --quiet && { echo "nothing to commit"; exit 0; }
           git commit -q -m "Ghidra analysis of $b (${{ github.sha }})"
-          # analysis/$b is this job's alone (generated, one run at a time), so replaying the commit on a newer main
+          # analysis/$b is this job's alone (generated), so replaying the commit on a newer main
           # can only conflict in STATUS.md, which is regenerated
           for i in 1 2 3 4 5; do
             git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0
