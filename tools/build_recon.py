@@ -23,7 +23,7 @@ from tables import read_tsv, write_tsv  # noqa: E402
 
 # -ffp-contract=off and no fast math: the operations are done as written, which is how the original's order is stated
 CFLAGS = ["--target=x86_64-pc-windows-msvc", "-std=c++17", "-O1", "-ffp-contract=off", "-fno-math-errno",
-          "-fno-exceptions", "-fno-rtti",
+          "-fno-exceptions", "-fno-rtti", "-fno-sized-deallocation",
           "-fno-stack-protector", "-ffreestanding", "-fno-builtin", "-fms-extensions", "-fms-compatibility-version=16.00",
           "-Wall", "-Wextra", "-Werror", "-Wno-invalid-offsetof", "-Wno-unused-private-field", f"-I{ROOT / 'include'}"]
 
