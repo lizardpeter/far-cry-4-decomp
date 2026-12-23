@@ -12,5 +12,10 @@ Xbox 360 builds of October 2014 (full PDBs) and the PC prototype of September 20
 - [docs/archives.md](docs/archives.md): the archive format
 - [docs/verification.md](docs/verification.md): how a reconstructed function is tested
 - [docs/ghidra.md](docs/ghidra.md): the analysis pipeline
+- [docs/module-work.md](docs/module-work.md): how to reconstruct and test a module
+- [docs/enhanced-build.md](docs/enhanced-build.md), [docs/roadmap.md](docs/roadmap.md): the enhanced build and what goes in it
+- How the engine works: [frame loop](docs/frame-loop.md), [input](docs/input.md), [camera](docs/camera.md),
+  [threads](docs/threads.md), [D3D11 device](docs/device3d.md), [shaders](docs/shaders.md),
+  [objects and data](docs/nomad-objects.md), [serialization](docs/serialization.md)
 
 No game files are in this repository.
