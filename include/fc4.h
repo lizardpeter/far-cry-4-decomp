@@ -29,7 +29,12 @@ extern "C" void* memcpy(void* to, const void* from, uint64 size);  // the origin
 FC4_CRT void* memmove(void* to, const void* from, uint64 size);
 extern "C" void* memset(void* to, int value, uint64 size);
 extern "C" int memcmp(const void* a, const void* b, uint64 size);
-FC4_CRT uint64 strlen(const char* s);
+extern "C" __forceinline uint64 strlen(const char* s) {  // the original's compiler expands it in place
+    const char* p = s;
+    while (*p)
+        p++;
+    return p - s;
+}
 FC4_CRT int strcmp(const char* a, const char* b);
 FC4_CRT int strncmp(const char* a, const char* b, uint64 n);
 FC4_CRT int _stricmp(const char* a, const char* b);

@@ -1,6 +1,7 @@
 // ndVector: data pointer, then size and capacity. Functions the original has out of line for an instantiation are only
 // declared; one it hasn't doesn't link, and its body has to be written where it was inlined.
 #pragma once
+#include "code/core/mem/dunianew.h"
 #include "fc4.h"
 
 class NoLock {};
@@ -22,9 +23,23 @@ public:
     Tracker m_properties;
 };
 
+// How ResizeInternal takes the value of the new elements: numbers by value (our name).
+template <class T> struct ndVectorFill { typedef const T& Type; };
+template <> struct ndVectorFill<float> { typedef float Type; };
+template <> struct ndVectorFill<unsigned long> { typedef unsigned long Type; };
+
 template <class T, class Lock = NoLock, class Tracker = ndVectorTracker<32, 5, 26>, int Tag = 0>
 class ndVector : public ndVectorBase<T, Lock, Tracker> {
 public:
+    class CodeNative;  // the growth code's view of the vector: elements that are plain bytes, or objects
+    class CodeObject;
+
+    __forceinline ndVector() {
+        this->m_data = nullptr;
+        this->m_properties = Tracker();
+    }
+    __forceinline ~ndVector() { ClearAndFree(); }
+
     __forceinline uint32 Size() const { return this->m_properties.m_size; }
     __forceinline T* Begin() { return this->m_data; }
     __forceinline const T* Begin() const { return this->m_data; }
@@ -33,16 +48,28 @@ public:
     __forceinline T& operator[](uint64 i) { return this->m_data[i]; }
     __forceinline const T& operator[](uint64 i) const { return this->m_data[i]; }
 
-    T& PushBack(const T& value);
+    __forceinline T& PushBack(const T& value) {
+        T* i = MoreItems(End(), 1);
+        new (i) T(value);
+        return *i;
+    }
     void Resize(uint64 n);
     void Reserve(uint64 n);
+    T* Erase(uint64 i);
     void Clear();
     void ClearAndFree();
 
 protected:
     T* MoreItems(T* i, uint64 n);
+    void ResizeInternal(uint64 n, typename ndVectorFill<T>::Type value);
 };
 FC4_SIZE(ndVector<int>, 0x10);
+
+// These the original has inline, around ResizeInternal.
+template <> __forceinline void ndVector<float>::Resize(uint64 n) {
+    if (n != Size())
+        ResizeInternal(n, 0);
+}
 
 // Type-erased growth, code/core/containers/vector.cpp.
 class ndVectorHelper {
@@ -70,6 +97,34 @@ public:
     uint64 m_size;  // of one element
 };
 FC4_SIZE(ndVectorHelper, 0x30);
+
+template <class T, class Lock, class Tracker, int Tag>
+class ndVector<T, Lock, Tracker, Tag>::CodeNative : public ndVectorHelper {
+public:
+    __forceinline CodeNative(ndVector& v) {
+        m_data = (unsigned char**)&v.m_data;
+        m_container = &v;
+        m_smallVectorProperties = nullptr;
+        m_bigVectorProperties = &v.m_properties;
+        m_size = sizeof(T);
+    }
+};
+
+template <class T, class Lock, class Tracker, int Tag>
+class ndVector<T, Lock, Tracker, Tag>::CodeObject : public ndVectorHelper {
+public:
+    __forceinline CodeObject(ndVector& v) {
+        m_data = (unsigned char**)&v.m_data;
+        m_container = &v;
+        m_smallVectorProperties = nullptr;
+        m_bigVectorProperties = &v.m_properties;
+        m_size = sizeof(T);
+    }
+    virtual void CallDestructRange(void* begin, void* end);
+    virtual void* CallMoveToNewRange(void* begin, void* end, void* to);
+    virtual void* CallMoveToNewRangeBackward(void* begin, void* end, void* to);
+    virtual void* CallMoveToRange(void* begin, void* end, void* to);
+};
 
 class Memory {
 public:

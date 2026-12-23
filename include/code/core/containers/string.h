@@ -12,6 +12,7 @@ public:
     __forceinline ndStringBase(const T* s, uint64 length) { m_container.AssignFromCharType(s, length); }
     __forceinline ndStringBase(const ndStringBase& s) : m_container(s.m_container) {}
     __forceinline ndStringBase& operator=(const T* s) { m_container.AssignFromCharType(s); return *this; }
+    __forceinline void Assign(const T* s, uint64 length) { m_container.AssignFromCharType(s, length); }  // our name
 
     uint32 Length() const;
     uint32 Size() const;

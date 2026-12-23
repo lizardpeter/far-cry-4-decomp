@@ -297,6 +297,7 @@ class Machine:
         self.base_fakes = {self.vas[n][0]: (n, fn) for n, fn in ALLOCATORS.items() if n in self.vas}
 
     def set_pairs(self, pairs):
+        self.literals = {}
         self.pairs = sorted(pairs)
         self.pair_keys = [p[0] for p in self.pairs]
         self.all_exports = sorted(self.recon.exports.values())
@@ -308,6 +309,8 @@ class Machine:
         """An address in the reconstruction as the original's, when it lies in something the original has."""
         if not self.recon.base <= v < self.recon.base + self.recon.size:
             return v
+        if (literal := self.literal(v)) is not None:
+            return literal
         i = bisect_right(self.all_exports, v) - 1
         if i < 0:
             return v
@@ -316,6 +319,18 @@ class Machine:
         while j >= 0 and self.pair_keys[j] == start:
             return self.pairs[j][1] + (v - start)
         return v
+
+    def literal(self, v):
+        """The original's address of the string literal at `v` in the reconstruction: neither linker names them, and
+        the original keeps one copy of each."""
+        if v not in self.literals:
+            data, at = self.recon.data, v - self.recon.base
+            text = data[at:data.find(b"\0", at)]
+            found = -1
+            if len(text) > 3 and all(32 <= c < 127 for c in text) and at and data[at - 1] == 0:
+                found = self.original.data.find(b"\0" + text + b"\0")
+            self.literals[v] = self.original.base + found + 1 if found >= 0 else None
+        return self.literals[v]
 
     def canon_bytes(self, va, data):
         """Memory with every aligned pointer into the reconstruction turned into the original's."""
