@@ -1,0 +1,288 @@
+17:02:22
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:        327748       33661248  [B (java.base@25.0.5.1)
+   2:       1003578       32114496  ghidra.util.datastruct.RedBlackEntry
+   3:        312952        7510848  java.lang.String (java.base@25.0.5.1)
+   4:        267998        6431952  ghidra.program.model.address.GenericAddress
+   5:        187320        5994240  java.util.LinkedHashMap$Entry (java.base@25.0.5.1)
+   6:         85629        4795224  db.buffers.BufferNode
+   7:        111519        3568608  ghidra.app.plugin.processors.sleigh.template.ConstTpl
+   8:         14202        3511808  [Ljava.util.HashMap$Node; (java.base@25.0.5.1)
+   9:        215398        3446368  java.lang.Long (java.base@25.0.5.1)
+  10:        122100        2930400  java.util.HashMap$Node (java.base@25.0.5.1)
+  11:         17245        1534864  [Ljava.lang.Object; (java.base@25.0.5.1)
+Total       3357256      128645672
+17:05:22
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:       1325001      286323824  [B (java.base@25.0.5.1)
+   2:       1513424       36322176  db.LongField
+   3:       1830020       29280320  ghidra.app.util.bin.format.pdb2.pdbreader.TypeProgramInterface$OffLen
+   4:       1207446       28978704  java.util.HashMap$Node (java.base@25.0.5.1)
+   5:       1141718       27401232  db.StringField
+   6:        983152       23595648  java.lang.String (java.base@25.0.5.1)
+   7:        391041       21898296  ghidra.app.util.bin.format.pdb2.pdbreader.SectionContribution600
+   8:        309764       18295312  [Ldb.Field;
+   9:         82728       18121640  [Ljava.lang.Object; (java.base@25.0.5.1)
+  10:        721172       11538752  db.IntField
+  11:        176477       11294528  ghidra.program.database.symbol.FunctionSymbol
+Total      13772733      644412432
+17:08:23
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:       1356505      274880336  [B (java.base@25.0.5.1)
+   2:       1678208       40276992  db.LongField
+   3:       1250590       30014160  db.StringField
+   4:       1830020       29280320  ghidra.app.util.bin.format.pdb2.pdbreader.TypeProgramInterface$OffLen
+   5:       1207939       28990536  java.util.HashMap$Node (java.base@25.0.5.1)
+   6:        984223       23621352  java.lang.String (java.base@25.0.5.1)
+   7:        391041       21898296  ghidra.app.util.bin.format.pdb2.pdbreader.SectionContribution600
+   8:        364257       20480120  [Ldb.Field;
+   9:         82813       18616608  [Ljava.lang.Object; (java.base@25.0.5.1)
+  10:        883444       14135104  db.IntField
+  11:        176477       11294528  ghidra.program.database.symbol.FunctionSymbol
+Total      14619535      656667048
+17:11:24
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:       5227263      450196544  [B (java.base@25.0.5.1)
+   2:      10061435      241474440  db.LongField
+   3:       4881286      117150864  db.StringField
+   4:       2238160      106447728  [Ldb.Field;
+   5:       3626459       87035016  java.lang.String (java.base@25.0.5.1)
+   6:       3349502       80388048  java.util.HashMap$Node (java.base@25.0.5.1)
+   7:       2061280       65960960  db.DBRecord
+   8:       3888384       62214144  db.IntField
+   9:        782678       60554832  [Ljava.lang.Object; (java.base@25.0.5.1)
+  10:       2235249       53645976  java.util.ArrayList (java.base@25.0.5.1)
+  11:        597172       42996384  ghidra.program.database.data.FunctionDefinitionDB
+Total      56296014     1901083240
+17:14:26
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:       5264526      451207568  [B (java.base@25.0.5.1)
+   2:      10168845      244052280  db.LongField
+   3:       4951808      118843392  db.StringField
+   4:       2273468      107865816  [Ldb.Field;
+   5:       3628694       87088656  java.lang.String (java.base@25.0.5.1)
+   6:       3352452       80458848  java.util.HashMap$Node (java.base@25.0.5.1)
+   7:       2096588       67090816  db.DBRecord
+   8:       3992975       63887600  db.IntField
+   9:        783213       61172024  [Ljava.lang.Object; (java.base@25.0.5.1)
+  10:       2325672       55816128  java.util.ArrayList (java.base@25.0.5.1)
+  11:        597509       43020648  ghidra.program.database.data.FunctionDefinitionDB
+Total      57109332     1926800360
+17:17:29
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:       5715047      467794912  [B (java.base@25.0.5.1)
+   2:      11196593      268718232  db.LongField
+   3:       5475640      131415360  db.StringField
+   4:       2540670      119485752  [Ldb.Field;
+   5:       3878264       93078336  java.lang.String (java.base@25.0.5.1)
+   6:       3528341       84680184  java.util.HashMap$Node (java.base@25.0.5.1)
+   7:       2363790       75641280  db.DBRecord
+   8:       4577186       73234976  db.IntField
+   9:        843012       65718896  [Ljava.lang.Object; (java.base@25.0.5.1)
+  10:       2571224       61709376  java.util.ArrayList (java.base@25.0.5.1)
+  11:        645715       46491480  ghidra.program.database.data.FunctionDefinitionDB
+Total      62216333     2074556680
+17:20:31
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:       5770140      469117960  [B (java.base@25.0.5.1)
+   2:      11361679      272680296  db.LongField
+   3:       5585652      134055648  db.StringField
+   4:       2595678      121686312  [Ldb.Field;
+   5:       3878366       93080784  java.lang.String (java.base@25.0.5.1)
+   6:       3528327       84679848  java.util.HashMap$Node (java.base@25.0.5.1)
+   7:       2418798       77401536  db.DBRecord
+   8:       4742149       75874384  db.IntField
+   9:        843033       66289280  [Ljava.lang.Object; (java.base@25.0.5.1)
+  10:       2618719       62849256  java.util.ArrayList (java.base@25.0.5.1)
+  11:        645729       46492488  ghidra.program.database.data.FunctionDefinitionDB
+Total      63066364     2098900240
+17:23:34
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:       5770140      469117960  [B (java.base@25.0.5.1)
+   2:      11361679      272680296  db.LongField
+   3:       5585652      134055648  db.StringField
+   4:       2595678      121686312  [Ldb.Field;
+   5:       3878366       93080784  java.lang.String (java.base@25.0.5.1)
+   6:       3528334       84680016  java.util.HashMap$Node (java.base@25.0.5.1)
+   7:       2418798       77401536  db.DBRecord
+   8:       4742149       75874384  db.IntField
+   9:        843060       66291784  [Ljava.lang.Object; (java.base@25.0.5.1)
+  10:       2626233       63029592  java.util.ArrayList (java.base@25.0.5.1)
+  11:        645729       46492488  ghidra.program.database.data.FunctionDefinitionDB
+Total      63148424     2102287320
+17:26:36
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:       5825158      470438840  [B (java.base@25.0.5.1)
+   2:      11526692      276640608  db.LongField
+   3:       5695638      136695312  db.StringField
+   4:       2650672      123886192  [Ldb.Field;
+   5:       3878400       93081600  java.lang.String (java.base@25.0.5.1)
+   6:       3528351       84680424  java.util.HashMap$Node (java.base@25.0.5.1)
+   7:       2473792       79161344  db.DBRecord
+   8:       4907099       78513584  db.IntField
+   9:        843051       67001880  [Ljava.lang.Object; (java.base@25.0.5.1)
+  10:       2719591       65270184  java.util.ArrayList (java.base@25.0.5.1)
+  11:        645736       46492992  ghidra.program.database.data.FunctionDefinitionDB
+Total      64155924     2132707864
+17:29:38
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:       5825158      470438840  [B (java.base@25.0.5.1)
+   2:      11526692      276640608  db.LongField
+   3:       5695638      136695312  db.StringField
+   4:       2650672      123886192  [Ldb.Field;
+   5:       3878400       93081600  java.lang.String (java.base@25.0.5.1)
+   6:       3528351       84680424  java.util.HashMap$Node (java.base@25.0.5.1)
+   7:       2473792       79161344  db.DBRecord
+   8:       4907099       78513584  db.IntField
+   9:        843051       67001880  [Ljava.lang.Object; (java.base@25.0.5.1)
+  10:       2719591       65270184  java.util.ArrayList (java.base@25.0.5.1)
+  11:        645736       46492992  ghidra.program.database.data.FunctionDefinitionDB
+Total      64186922     2133947768
+17:32:41
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:       5825158      470438840  [B (java.base@25.0.5.1)
+   2:      11526692      276640608  db.LongField
+   3:       5695638      136695312  db.StringField
+   4:       2650672      123886192  [Ldb.Field;
+   5:       3878400       93081600  java.lang.String (java.base@25.0.5.1)
+   6:       3528351       84680424  java.util.HashMap$Node (java.base@25.0.5.1)
+   7:       2473792       79161344  db.DBRecord
+   8:       4907099       78513584  db.IntField
+   9:        843051       67001880  [Ljava.lang.Object; (java.base@25.0.5.1)
+  10:       2719591       65270184  java.util.ArrayList (java.base@25.0.5.1)
+  11:        645736       46492992  ghidra.program.database.data.FunctionDefinitionDB
+Total      64218850     2135224888
+17:35:43
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:       6151928      570986296  [B (java.base@25.0.5.1)
+   2:      12399154      297579696  db.LongField
+   3:       6002179      144052296  db.StringField
+   4:       2839715      132114816  [Ldb.Field;
+   5:       4023321       96559704  java.lang.String (java.base@25.0.5.1)
+   6:       3904844       93716256  java.util.HashMap$Node (java.base@25.0.5.1)
+   7:       2662735       85207520  db.DBRecord
+   8:       5240603       83849648  db.IntField
+   9:        852236       73700200  [Ljava.lang.Object; (java.base@25.0.5.1)
+  10:       2739276       65742624  java.util.ArrayList (java.base@25.0.5.1)
+  11:        650745       46853640  ghidra.program.database.data.FunctionDefinitionDB
+Total      68763368     2370611936
+17:38:46
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:      13475511      323412264  db.LongField
+   2:       6486358      300068048  [B (java.base@25.0.5.1)
+   3:       6478712      155489088  db.StringField
+   4:       3029215      142647584  [Ldb.Field;
+   5:       4279231      102701544  java.lang.String (java.base@25.0.5.1)
+   6:       4270404      102489696  java.util.HashMap$Node (java.base@25.0.5.1)
+   7:       2780477       88975264  db.DBRecord
+   8:       5491164       87858624  db.IntField
+   9:       1018791       83746424  [Ljava.lang.Object; (java.base@25.0.5.1)
+  10:       2973264       71358336  java.util.ArrayList (java.base@25.0.5.1)
+  11:         55451       64908592  [Ljava.util.HashMap$Node; (java.base@25.0.5.1)
+Total      74685791     2290637224
+17:41:48
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:      13642227      327413448  db.LongField
+   2:       6612869      303344016  [B (java.base@25.0.5.1)
+   3:       6607319      158575656  db.StringField
+   4:       3067122      144887776  [Ldb.Field;
+   5:       4621807      110923368  java.util.HashMap$Node (java.base@25.0.5.1)
+   6:       4405218      105725232  java.lang.String (java.base@25.0.5.1)
+   7:       2795716       89462912  db.DBRecord
+   8:       5581623       89305968  db.IntField
+   9:       1072995       86721816  [Ljava.lang.Object; (java.base@25.0.5.1)
+  10:       3057736       73385664  java.util.ArrayList (java.base@25.0.5.1)
+  11:         64363       66176784  [Ljava.util.HashMap$Node; (java.base@25.0.5.1)
+Total      76800574     2351919584
+17:44:52
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:      14255485      342131640  db.LongField
+   2:       6790989      307674312  [B (java.base@25.0.5.1)
+   3:       7034453      168826872  db.StringField
+   4:       3253243      154260712  [Ldb.Field;
+   5:       4640081      111361944  java.util.HashMap$Node (java.base@25.0.5.1)
+   6:       4584365      110024760  java.lang.String (java.base@25.0.5.1)
+   7:       6079732       97275712  db.IntField
+   8:       1251833       97068024  [Ljava.lang.Object; (java.base@25.0.5.1)
+   9:       2921583       93490656  db.DBRecord
+  10:       3304409       79305816  java.util.ArrayList (java.base@25.0.5.1)
+  11:        100687       69607568  [Ljava.util.HashMap$Node; (java.base@25.0.5.1)
+Total      81003329     2476363560
+17:47:55
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:      13774406      330585744  db.LongField
+   2:       6764657      313010016  [B (java.base@25.0.5.1)
+   3:       6408519      153804456  db.StringField
+   4:       3106965      144020992  [Ldb.Field;
+   5:       5333529      128004696  java.util.HashMap$Node (java.base@25.0.5.1)
+   6:       4393235      105437640  java.lang.String (java.base@25.0.5.1)
+   7:       2929757       93752224  db.DBRecord
+   8:       5494323       87909168  db.IntField
+   9:       2492836       79770752  generic.cache.WeakReferenceCache$KeyedReference
+  10:        888228       75794408  [Ljava.lang.Object; (java.base@25.0.5.1)
+  11:         39887       69338384  [Ljava.util.HashMap$Node; (java.base@25.0.5.1)
+Total      78126776     2375790872
+17:50:58
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:      13801716      331241184  db.LongField
+   2:       6781367      312243128  [B (java.base@25.0.5.1)
+   3:       6417493      154019832  db.StringField
+   4:       3112412      144305520  [Ldb.Field;
+   5:       4455925      106942200  java.util.HashMap$Node (java.base@25.0.5.1)
+   6:       4402599      105662376  java.lang.String (java.base@25.0.5.1)
+   7:       2934833       93914656  db.DBRecord
+   8:       5511986       88191776  db.IntField
+   9:        888986       75865240  [Ljava.lang.Object; (java.base@25.0.5.1)
+  10:         32363       69020816  [Ljava.util.HashMap$Node; (java.base@25.0.5.1)
+  11:       2780819       66739656  java.util.ArrayList (java.base@25.0.5.1)
+Total      75777025     2321024016
+17:54:01
+2614:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:       7165015      696320944  [B (java.base@25.0.5.1)
+   2:      13799493      331187832  db.LongField
+   3:       6414428      153946272  db.StringField
+   4:       3111682      144260888  [Ldb.Field;
+   5:       4780540      114732960  java.lang.String (java.base@25.0.5.1)
+   6:       4777569      114661656  java.util.HashMap$Node (java.base@25.0.5.1)
+   7:       2934687       93909984  db.DBRecord
+   8:        913278       89362472  [Ljava.lang.Object; (java.base@25.0.5.1)
+   9:       5510415       88166640  db.IntField
+  10:         34562       72119328  [Ljava.util.HashMap$Node; (java.base@25.0.5.1)
+  11:       2823281       67758744  java.util.ArrayList (java.base@25.0.5.1)
+Total      79820458     2811832904

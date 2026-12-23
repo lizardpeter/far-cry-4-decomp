@@ -1,0 +1,70 @@
+2026-12-23 18:00:47 INFO  (LoggingInitialization) Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml  
+2026-12-23 18:00:47 INFO  (LoggingInitialization) Using log file: /tmp/out/decompile-7.log  
+2026-12-23 18:00:47 DEBUG (GhidraObjectInputFilter) Including serial input filter: FileSystem/data/client.rmi.serial.filter  
+2026-12-23 18:00:47 INFO  (Preferences) Loading user preferences: /home/runner/.config/ghidra/ghidra_12.2_PUBLIC/preferences  
+2026-12-23 18:00:47 INFO  (ClassSearcher) Searching for classes...  
+2026-12-23 18:00:48 INFO  (ClassSearcher) Class search complete (791 ms)  
+2026-12-23 18:00:48 INFO  (DefaultSSLContextInitializer) Initializing SSL Context  
+2026-12-23 18:00:48 INFO  (SecureRandomFactory) Initializing Random Number Generator...  
+2026-12-23 18:00:48 INFO  (SecureRandomFactory) Random Number Generator initialization complete: NativePRNGNonBlocking  
+2026-12-23 18:00:49 INFO  (UnixSystemTrustKeyStoreUtil) Loaded 112 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt  
+2026-12-23 18:00:49 INFO  (DefaultTrustManagerFactory) Loaded 112 trusted CA certificates from the OS trust store.  
+2026-12-23 18:00:49 INFO  (DefaultTrustManagerFactory) Loaded 112 trusted CA certificates from the Java default trust store.  
+2026-12-23 18:00:49 INFO  (FileCacheMaintenanceDaemon) Starting cache cleanup: /var/tmp/runner-ghidra/fscache2  
+2026-12-23 18:00:49 INFO  (FileCacheMaintenanceDaemon) Finished cache cleanup, estimated storage used: 0  
+2026-12-23 18:00:49 INFO  (AnalyzeHeadless) Headless startup complete (2728 ms)  
+2026-12-23 18:00:49 INFO  (ClassSearcher) Class searcher loaded 60 extension points (19 false positives)  
+2026-12-23 18:00:49 INFO  (HeadlessAnalyzer) HEADLESS Script Paths:
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /home/runner/work/far-cry-4-decomp/far-cry-4-decomp/tools/ghidra
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts  
+2026-12-23 18:00:49 INFO  (HeadlessAnalyzer) HEADLESS: execution starts  
+2026-12-23 18:00:49 INFO  (HeadlessAnalyzer) Opening existing project: /tmp/proj/fc4  
+2026-12-23 18:00:49 DEBUG (DefaultProjectManager) No tools found; Installing default tools  
+2026-12-23 18:00:49 DEBUG (DefaultProjectManager) 	no recent project directories found  
+2026-12-23 18:00:50 INFO  (HeadlessProject) Opening project: /tmp/proj/fc4  
+2026-12-23 18:00:50 DEBUG (SleighLanguage) Took 310ms (78ms inside lock) to initialize language /opt/ghidra/Ghidra/Processors/PowerPC/data/languages/ppc_xenon_be.slaspec -> /opt/ghidra/Ghidra/Processors/PowerPC/data/languages/ppc_xenon_be.sla  
+2026-12-23 18:00:51 INFO  (HeadlessAnalyzer) REPORT: Processing read-only project file: /x360_master.exe  
+2026-12-23 18:00:51 INFO  (HeadlessAnalyzer) REPORT: Execute script: Decompile.java '/tmp/out/decomp-7.jsonl' '7' '10' '90'   
+2026-12-23 18:00:52 INFO  (HeadlessAnalyzer) SCRIPT: /home/runner/work/far-cry-4-decomp/far-cry-4-decomp/tools/ghidra/Decompile.java  
+2026-12-23 18:00:53 WARN  (DecompileCallback) Decompiling 821b9bc0, pcode error at 821b9bc8: Unable to resolve constructor at 821b9bc8  
+2026-12-23 18:00:53 WARN  (DecompileCallback) Decompiling 821ba108, pcode error at 821ba128: Unable to resolve constructor at 821ba128  
+2026-12-23 18:01:19 INFO  (GhidraScript) Decompile.java> shard 7: 1000 ok, 0 failed, 26s  
+2026-12-23 18:01:25 INFO  (GhidraScript) Decompile.java> shard 7: 2000 ok, 0 failed, 32s  
+2026-12-23 18:01:32 INFO  (GhidraScript) Decompile.java> shard 7: 3000 ok, 0 failed, 39s  
+2026-12-23 18:01:40 INFO  (GhidraScript) Decompile.java> shard 7: 4000 ok, 0 failed, 47s  
+2026-12-23 18:01:49 INFO  (GhidraScript) Decompile.java> shard 7: 5000 ok, 0 failed, 56s  
+2026-12-23 18:02:03 INFO  (GhidraScript) Decompile.java> shard 7: 6000 ok, 0 failed, 70s  
+2026-12-23 18:02:15 INFO  (GhidraScript) Decompile.java> shard 7: 7000 ok, 0 failed, 82s  
+2026-12-23 18:02:31 INFO  (GhidraScript) Decompile.java> shard 7: 8000 ok, 0 failed, 98s  
+2026-12-23 18:02:42 INFO  (GhidraScript) Decompile.java> shard 7: 9000 ok, 0 failed, 109s  
+2026-12-23 18:02:53 INFO  (GhidraScript) Decompile.java> shard 7: 10000 ok, 0 failed, 120s  
+2026-12-23 18:03:03 INFO  (GhidraScript) Decompile.java> shard 7: 11000 ok, 0 failed, 130s  
+2026-12-23 18:03:15 INFO  (GhidraScript) Decompile.java> shard 7: 12000 ok, 0 failed, 142s  
+2026-12-23 18:03:26 INFO  (GhidraScript) Decompile.java> shard 7: 13000 ok, 0 failed, 153s  
+2026-12-23 18:03:40 INFO  (GhidraScript) Decompile.java> shard 7: 14000 ok, 0 failed, 167s  
+2026-12-23 18:03:46 INFO  (GhidraScript) Decompile.java> shard 7: 15000 ok, 0 failed, 173s  
+2026-12-23 18:03:53 WARN  (DecompileCallback) Decompiling 83fdcef8, pcode error at 83fdcf2c: Unable to resolve constructor at 83fdcf2c  
+2026-12-23 18:03:54 INFO  (GhidraScript) Decompile.java> shard 7: 16000 ok, 0 failed, 181s  
+2026-12-23 18:03:57 INFO  (GhidraScript) Decompile.java> shard 7: 17000 ok, 0 failed, 184s  
+2026-12-23 18:03:58 INFO  (GhidraScript) Decompile.java> shard 7 done: 17118 ok, 0 failed  
