@@ -25,7 +25,7 @@ from tables import read_tsv, write_tsv  # noqa: E402
 CFLAGS = ["--target=x86_64-pc-windows-msvc", "-std=c++17", "-O1", "-ffp-contract=off", "-fno-math-errno",
           "-fno-exceptions", "-fno-rtti",
           "-fno-stack-protector", "-ffreestanding", "-fno-builtin", "-fms-extensions", "-fms-compatibility-version=16.00",
-          "-Wall", "-Wextra", "-Werror", f"-I{ROOT / 'include'}"]
+          "-Wall", "-Wextra", "-Werror", "-Wno-invalid-offsetof", "-Wno-unused-private-field", f"-I{ROOT / 'include'}"]
 
 
 def run(*cmd):
