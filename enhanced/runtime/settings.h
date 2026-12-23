@@ -5,9 +5,9 @@
 
 //  type   name                default  lowest  highest  description
 #define ENHANCED_SETTINGS(X)                                                                                            \
-    X(float, sensitivity,      1.5f,    0.01f,  100.0f,  "Mouse sensitivity in Modern Warfare 2019's unit: degrees a count = 0.0066 x this. 1.5 at 3200 DPI is 28.9 cm for a full turn") \
-    X(float, ads_sensitivity,  1.0f,    0.01f,  10.0f,   "Multiplies sensitivity while aiming down sights. 1 keeps the same cm for a full turn at every zoom") \
-    X(float, fov,              120.0f,  60.0f,  120.0f,  "Field of view in Modern Warfare 2019's unit: degrees, horizontal, of a 16:9 picture") \
+    X(float, sensitivity,      1.5,    0.01,  100.0,  "Mouse sensitivity in Modern Warfare 2019's unit: degrees a count = 0.0066 x this. 1.5 at 3200 DPI is 28.9 cm for a full turn") \
+    X(float, ads_sensitivity,  1.0,    0.01,  10.0,   "Multiplies sensitivity while aiming down sights. 1 keeps the same cm for a full turn at every zoom") \
+    X(float, fov,              120.0,  60.0,  120.0,  "Field of view in Modern Warfare 2019's unit: degrees, horizontal, of a 16:9 picture") \
     X(int,   ads_fov_affected, 1,       0,      1,       "1: aiming down sights widens with fov, as MW2019's Affected. 0: the game's own zooms") \
     X(int,   max_fps,          0,       0,      1000,    "Frame rate limit. 0 is none") \
     X(int,   refresh_rate,     0,       0,      1000,    "Refresh rate in exclusive full screen, in Hz. 0 is the highest the monitor offers at the chosen resolution") \
