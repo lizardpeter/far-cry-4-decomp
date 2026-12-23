@@ -346,6 +346,12 @@ class Machine:
                 return out + chunk[:chunk.index(b"\0")]
             out += chunk
 
+    def wstr(self, va):
+        out = b""
+        while (c := self.read(va + len(out), 2)) != b"\0\0":
+            out += c
+        return out.decode("utf-16-le", "surrogatepass")
+
     def write(self, va, data):
         """A write by Python (a model, a setup): journaled as an emulated one is."""
         if not data:
@@ -519,6 +525,8 @@ class Machine:
         if self.problem:
             raise CallFailed(f"{va:X}: {self.problem}")
         rax, xmm = mu.reg_read(X.UC_X86_REG_RAX), mu.reg_read(XMM[0])
+        if ret == "wstr":  # the text a wide string pointer returns, for literals: their addresses differ
+            return self.wstr(rax)
         return {"void": None, "u8": rax & 0xFF, "bool": rax & 0xFF, "u16": rax & 0xFFFF, "u32": rax & 0xFFFFFFFF,
                 "u64": rax, "ptr": self.canon(rax), "float": xmm & 0xFFFFFFFF, "double": xmm & MASK}[ret]
 

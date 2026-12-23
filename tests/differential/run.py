@@ -11,7 +11,7 @@ Cases are the CASES lists of tests/differential/test_*.py:
      "fakes": {...}, "observe": {...}, "imports": {...}}
 
 An input is a list of arguments, or a function that builds memory in a World (harness.py) and returns the arguments.
-`ret`: void, bool, u8, u16, u32, u64, ptr, float, double. `fakes`, `observe`, `imports`: Machine.use.
+`ret`: void, bool, u8, u16, u32, u64, ptr, float, double, wstr. `fakes`, `observe`, `imports`: Machine.use.
 
 A case passes when, for every input, both give the same result (floats bit for bit), leave the same bytes on the heap
 (so in every object and buffer), write the same values to the same globals and make the same observed calls. An input
