@@ -29,7 +29,22 @@ extern "C" void* memcpy(void* to, const void* from, uint64 size);  // the origin
 FC4_CRT void* memmove(void* to, const void* from, uint64 size);
 extern "C" void* memset(void* to, int value, uint64 size);
 extern "C" int memcmp(const void* a, const void* b, uint64 size);
-FC4_CRT uint64 strlen(const char* s);
+extern "C" __forceinline uint64 strlen(const char* s) {  // this and the next two: expanded in place by the original's compiler
+    const char* p = s;
+    while (*p)
+        p++;
+    return p - s;
+}
+extern "C" __forceinline char* strcpy(char* to, const char* from) {
+    char* p = to;
+    while ((*p++ = *from++)) {
+    }
+    return to;
+}
+extern "C" __forceinline char* strcat(char* to, const char* from) {
+    strcpy(to + strlen(to), from);
+    return to;
+}
 FC4_CRT int strcmp(const char* a, const char* b);
 FC4_CRT int strncmp(const char* a, const char* b, uint64 n);
 FC4_CRT int _stricmp(const char* a, const char* b);
@@ -37,3 +52,9 @@ FC4_CRT int _strnicmp(const char* a, const char* b, uint64 n);
 FC4_CRT const char* strchr(const char* s, int c);
 FC4_CRT const char* strrchr(const char* s, int c);
 FC4_CRT const char* strstr(const char* s, const char* what);
+FC4_CRT int toupper(int c);
+FC4_CRT int sprintf(char* out, const char* format, ...);
+FC4_CRT int sscanf(const char* s, const char* format, ...);
+FC4_CRT int _vsnprintf(char* out, uint64 size, const char* format, char* args);
+FC4_CRT int _vsnwprintf(unsigned short* out, uint64 size, const unsigned short* format, char* args);
+extern "C" int swprintf(unsigned short* out, uint64 size, const unsigned short* format, ...);  // the original's own copy
