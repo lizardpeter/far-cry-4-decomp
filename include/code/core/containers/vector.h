@@ -25,6 +25,11 @@ public:
     Tracker m_properties;
 };
 
+// How ResizeInternal takes the value of the new elements: numbers by value (our name).
+template <class T> struct ndVectorFill { typedef const T& Type; };
+template <> struct ndVectorFill<float> { typedef float Type; };
+template <> struct ndVectorFill<unsigned long> { typedef unsigned long Type; };
+
 template <class T, class Lock = NoLock, class Tracker = ndVectorTracker<32, 5, 26>, int Tag = 0>
 class ndVector : public ndVectorBase<T, Lock, Tracker> {
 public:
@@ -56,6 +61,7 @@ public:
     void Reserve(uint64 n);
     void Clear();
     void ClearAndFree();
+    T* Erase(uint64 i);
     __forceinline T& PushBackEmpty();
     __forceinline T* LessItemsCopy(T* i, uint64 n);
     __forceinline T* Insert(T* i, const T& value) { return new (MoreItems(i, 1)) T(value); }
@@ -68,11 +74,12 @@ public:
     // For callers into which the original inlined PushBack or Erase (our names).
     __forceinline T* InlineMoreItems(T* i, uint64 n) { return MoreItemsInline<CodeObject>(i, n); }
     __forceinline T& Add(const T& value) { return *MoreItems(End(), 1) = value; }
+    __forceinline T& InlinePushBack(const T& value) { return *new (MoreItems(End(), 1)) T(value); }
     __forceinline T* AddUninitialized() { return MoreItems(End(), 1); }
 
 protected:
     T* MoreItems(T* i, uint64 n);
-    void ResizeInternal(uint64 n, const T& value);
+    void ResizeInternal(uint64 n, typename ndVectorFill<T>::Type value);
 
     // MoreItems where the original has it inline, for the headers that specialize it. Code: CodeNative or CodeObject.
     template <class Code> __forceinline T* MoreItemsInline(T* i, uint64 n) {
@@ -86,6 +93,12 @@ protected:
     }
 };
 FC4_SIZE(ndVector<int>, 0x10);
+
+// The original has this one inline, around ResizeInternal.
+template <> __forceinline void ndVector<float>::Resize(uint64 n) {
+    if (n != Size())
+        ResizeInternal(n, 0);
+}
 
 // A vector that starts in a buffer of its own, for N elements.
 template <class T, int N, class Lock = NoLock, int Tag = 0> class ndVectorOnStack : public ndVector<T, Lock> {

@@ -1,6 +1,7 @@
 // IXmlNode, the XML tree's interface, and its counted references (partial: the typed attribute functions are declared as
 // far as the nomad objects use them).
 #pragma once
+#include "code/core/mem/dunianew.h"
 #include "code/core/containers/string.h"
 
 class IFile;
@@ -15,6 +16,7 @@ public:
     ~XmlNodeRef();
     XmlNodeRef& operator=(const XmlNodeRef& other);
 
+    XmlNodeRef& operator=(IXmlNode* node);
     __forceinline operator IXmlNode*() const { return p; }
     __forceinline IXmlNode* operator->() const { return p; }
     __forceinline IXmlNode* GetNode() const { return p; }
@@ -32,6 +34,8 @@ public:
     ~XmlConstNodeRef();
     XmlConstNodeRef& operator=(const XmlConstNodeRef& other);
 
+    XmlConstNodeRef& operator=(const IXmlNode* node);
+    XmlConstNodeRef& operator=(const XmlNodeRef& other);
     __forceinline operator const IXmlNode*() const { return p; }
     __forceinline const IXmlNode* operator->() const { return p; }
     __forceinline const IXmlNode* GetNode() const { return p; }
@@ -43,7 +47,7 @@ FC4_SIZE(XmlConstNodeRef, 8);
 // Overloads are in the reverse of their vtable order, as MSVC lays them out.
 class __declspec(novtable) IXmlNode {
 public:
-    virtual ~IXmlNode() = 0;
+    virtual ~IXmlNode() {}
     virtual uint32 SizeOf() const = 0;
     virtual void AddRef() const = 0;
     virtual void Release() const = 0;

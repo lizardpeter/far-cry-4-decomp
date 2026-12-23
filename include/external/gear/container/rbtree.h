@@ -18,6 +18,8 @@ template <class Pair> struct Select1st {
 };
 template <class First, class Second> class SacPair {
 public:
+    __forceinline SacPair() {}
+    __forceinline SacPair(const First& a, const Second& b) : first(a), second(b) {}
     First first;
     Second second;
 };
@@ -51,7 +53,8 @@ public:
     struct TreeNode : TreeNodeBase {
         Value m_value;
     };
-    struct Iterator {  // partial
+    class Iterator {  // partial
+    public:
         TreeNodeBase* m_node;
         __forceinline Value& operator*() const { return static_cast<TreeNode*>(m_node)->m_value; }
         __forceinline Value* operator->() const { return &static_cast<TreeNode*>(m_node)->m_value; }
@@ -60,6 +63,7 @@ public:
         __forceinline bool operator!=(const Iterator& i) const { return m_node != i.m_node; }
     };
 
+    __forceinline SacRBTree() { Init(); }
     __forceinline ~SacRBTree() { Clear(); }
     __forceinline Iterator Begin() { return Iterator{m_header.m_left}; }
     __forceinline Iterator End() { return Iterator{&m_header}; }
@@ -91,6 +95,7 @@ public:
     }
 
 protected:
+    SacPair<Iterator, bool> InsertUnique(const Value& value);
     void InternalClear(TreeNodeBase* node);
 
     Compare m_compare;
@@ -101,6 +106,13 @@ class SacMap : public SacRBTree<SacPair<const Key, Value>, Key, Interface, Tag, 
 public:
     __forceinline ~SacMap() { this->Clear(); }
     __forceinline Value& operator[](const Key& key) { return Reference(key).second; }
+    // For callers into which the original inlined operator[] down to InsertUnique (our name).
+    __forceinline Value& InlineReference(const Key& key) {
+        auto i = this->Find(key);
+        if (i != this->End())
+            return i->second;
+        return this->InsertUnique(SacPair<const Key, Value>(key, Value())).first->second;
+    }
 
 protected:
     SacPair<const Key, Value>& Reference(const Key& key);

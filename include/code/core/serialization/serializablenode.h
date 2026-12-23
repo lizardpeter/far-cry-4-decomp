@@ -8,6 +8,15 @@
 #include "code/core/serialization/serializationid.h"
 #include "code/core/strings/pathid.h"
 
+template <> __forceinline void ndVector<ndVec_tpl<float, 2>>::Resize(uint64 n) {
+    if (n != Size())
+        ResizeInternal(n, ndVec_tpl<float, 2>());
+}
+template <> __forceinline void ndVector<ndVec_tpl<int, 2>>::Resize(uint64 n) {
+    if (n != Size())
+        ResizeInternal(n, ndVec_tpl<int, 2>());
+}
+
 namespace Gear {
 template <class F> class Quaternion4;
 }
@@ -92,21 +101,37 @@ class XmlNodeRef;
     virtual void setAttrPrecise(const CSerializationID& keyID, const __VA_ARGS__& value);                              \
     virtual bool getAttrPrecise(const CSerializationID& keyID, __VA_ARGS__& value) const;
 
-// The attribute members of a node class.
-#define SERIALIZABLE_NODE_DECLARE_ATTRIBUTES                                                                           \
+// The attribute members a node class overrides: SERIALIZABLE_NODE_TYPED_ATTRIBUTES, then
+// SERIALIZABLE_NODE_ENCODED_ATTRIBUTES.
+#define SERIALIZABLE_NODE_TYPED_ATTRIBUTES                                                                             \
     SERIALIZABLE_NODE_ATTRIBUTES_1(SERIALIZABLE_BOTH_VALUE, SERIALIZABLE_BOTH_REF)                                     \
     virtual const void* getAttrVectorRawDataPtr(const CSerializationID& keyID, const uint32 sizeOfElement,             \
                                                 uint32& vectorSize) const;                                             \
     SERIALIZABLE_NODE_ATTRIBUTES_2(SERIALIZABLE_BOTH_VALUE, SERIALIZABLE_BOTH_REF)                                     \
-    SERIALIZABLE_GET(XmlNodeRef)                                                                                       \
-    virtual void setAttr_Hex(const CSerializationID& keyID, const uint32& value);                                      \
-    virtual bool getAttr_Hex(const CSerializationID& keyID, uint32& value) const;                                      \
-    virtual void setAttr_Hex(const CSerializationID& keyID, const uint64& value);                                      \
-    virtual bool getAttr_Hex(const CSerializationID& keyID, uint64& value) const;                                      \
+    SERIALIZABLE_GET(XmlNodeRef)
+#define SERIALIZABLE_NODE_ENCODED_ATTRIBUTES                                                                           \
     SERIALIZABLE_NODE_ENCODE64(SERIALIZABLE_BOTH_ENCODE64)                                                             \
     virtual void setAttrEncode64(const CSerializationID& keyID, const unsigned char* data, const uint32 size);         \
     virtual bool getAttrEncode64(const CSerializationID& keyID, unsigned char*& data, uint32& size) const;             \
     SERIALIZABLE_NODE_PRECISE(SERIALIZABLE_BOTH_PRECISE)
+
+// All of them declared, for a class that defines each out of line.
+#define SERIALIZABLE_NODE_DECLARE_ATTRIBUTES                                                                           \
+    SERIALIZABLE_NODE_TYPED_ATTRIBUTES                                                                                 \
+    virtual void setAttr_Hex(const CSerializationID& keyID, const uint32& value);                                      \
+    virtual bool getAttr_Hex(const CSerializationID& keyID, uint32& value) const;                                      \
+    virtual void setAttr_Hex(const CSerializationID& keyID, const uint64& value);                                      \
+    virtual bool getAttr_Hex(const CSerializationID& keyID, uint64& value) const;                                      \
+    SERIALIZABLE_NODE_ENCODED_ATTRIBUTES
+
+// An attribute of N floats or integers, for the code that only copies them (our name: the original has the types).
+template <int N> struct RawAttribute {
+    uint32 m_values[N];
+};
+template <class T> struct IntrinsicAttribute;  // the types a node stores with setAttrIntrinsic (our name)
+template <> struct IntrinsicAttribute<ndVec_tpl<float, 4>> { typedef RawAttribute<4> Raw; };
+template <> struct IntrinsicAttribute<Gear::Quaternion4<float>> { typedef RawAttribute<4> Raw; };
+template <> struct IntrinsicAttribute<Matrix44_tpl<float>> { typedef RawAttribute<16> Raw; };
 
 // A counted reference to a node.
 class SerializableNodeRef {
@@ -148,7 +173,13 @@ public:
     virtual bool LoadFromFile(const char* fileName);
     virtual bool LoadFromFile(IFile* file);
     virtual uint32 GetMemUsage() const;
-    SERIALIZABLE_NODE_DECLARE_ATTRIBUTES
+    SERIALIZABLE_NODE_TYPED_ATTRIBUTES
+    // Hexadecimal in a text node, plain numbers elsewhere.
+    virtual void setAttr_Hex(const CSerializationID& keyID, const uint32& value) { setAttr(keyID, value); }
+    virtual bool getAttr_Hex(const CSerializationID& keyID, uint32& value) const { return getAttr(keyID, value); }
+    virtual void setAttr_Hex(const CSerializationID& keyID, const uint64& value) { setAttr(keyID, value); }
+    virtual bool getAttr_Hex(const CSerializationID& keyID, uint64& value) const { return getAttr(keyID, value); }
+    SERIALIZABLE_NODE_ENCODED_ATTRIBUTES
     virtual void addChild(const CSerializationID& tag, const ISerializableNode* node);
 };
 
@@ -164,3 +195,41 @@ __forceinline SerializableNodeRef::~SerializableNodeRef() {
     if (m_pNode)
         m_pNode->Release();
 }
+
+// A node that can't be edited: the setters do nothing.
+class __declspec(novtable) CReadOnlySerializableNode : public ISerializableNode {
+public:
+#define SERIALIZABLE_IGNORE_VALUE(...) virtual void setAttr(const CSerializationID&, __VA_ARGS__) {}
+#define SERIALIZABLE_IGNORE_REF(...) virtual void setAttr(const CSerializationID&, const __VA_ARGS__&) {}
+#define SERIALIZABLE_IGNORE_ENCODE64(...) virtual void setAttrEncode64(const CSerializationID&, const __VA_ARGS__&) {}
+#define SERIALIZABLE_IGNORE_PRECISE(...) virtual void setAttrPrecise(const CSerializationID&, const __VA_ARGS__&) {}
+    virtual XmlNodeRef GetLegacyXML();
+    virtual ISerializableNode* getChild(uint32) { return nullptr; }
+    virtual ISerializableNode* findChild(const CSerializationID&) { return nullptr; }
+    virtual ISerializableNode* newChild(const CSerializationID&) { return nullptr; }
+    virtual void removeChild(ISerializableNode*) {}
+    virtual void removeAllChildren() {}
+    virtual void removeAttr(const CSerializationID&) {}
+    virtual void removeAllAttributes() {}
+    SERIALIZABLE_NODE_ATTRIBUTES_1(SERIALIZABLE_IGNORE_VALUE, SERIALIZABLE_IGNORE_REF)
+    SERIALIZABLE_NODE_ATTRIBUTES_2(SERIALIZABLE_IGNORE_VALUE, SERIALIZABLE_IGNORE_REF)
+    SERIALIZABLE_NODE_ENCODE64(SERIALIZABLE_IGNORE_ENCODE64)
+    virtual void setAttrEncode64(const CSerializationID&, const unsigned char*, const uint32) {}
+    SERIALIZABLE_NODE_PRECISE(SERIALIZABLE_IGNORE_PRECISE)
+    virtual void addChild(const CSerializationID&, const ISerializableNode*) {}
+};
+
+// The attribute members such a node overrides.
+#define SERIALIZABLE_GET_ENCODE64(...)                                                                                 \
+    virtual bool getAttrEncode64(const CSerializationID& keyID, __VA_ARGS__& value) const;
+#define SERIALIZABLE_GET_PRECISE(...)                                                                                  \
+    virtual bool getAttrPrecise(const CSerializationID& keyID, __VA_ARGS__& value) const;
+#define SERIALIZABLE_NODE_GETTERS                                                                                      \
+    SERIALIZABLE_NODE_ATTRIBUTES_1(SERIALIZABLE_GET, SERIALIZABLE_GET)                                                 \
+    virtual const void* getAttrVectorRawDataPtr(const CSerializationID& keyID, const uint32 sizeOfElement,             \
+                                                uint32& vectorSize) const;                                             \
+    SERIALIZABLE_NODE_ATTRIBUTES_2(SERIALIZABLE_GET, SERIALIZABLE_GET)                                                 \
+    SERIALIZABLE_GET(XmlNodeRef)                                                                                       \
+    SERIALIZABLE_NODE_ENCODE64(SERIALIZABLE_GET_ENCODE64)                                                              \
+    virtual bool getAttrEncode64(const CSerializationID& keyID, unsigned char*& data, uint32& size) const;             \
+    SERIALIZABLE_NODE_PRECISE(SERIALIZABLE_GET_PRECISE)

@@ -7,6 +7,7 @@ public:
 
     CPathID();
     CPathID(uint64 id);
+    __forceinline uint64 GetUniqueID() const { return m_value; }
     CPathID(const char* path);
     CPathID(const char* path, EFormat format);
     void SetContent(const char* path);
