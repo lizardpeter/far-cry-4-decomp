@@ -15,7 +15,7 @@ source_roots = ['r:\fcc-rockies', 'r:\fcc-branches\rockies', 'r:\fcc\main']
 # `analyze = true` puts a build in the next Ghidra pipeline run (.github/workflows/ghidra.yml); a manual run can name
 # any builds instead. Set it back to false once analysis/<build>/ is committed.
 # `ghidra_symbols`: "names" creates and names every function from the PDB/MAP tables (tools/ghidra/ApplySymbols.java);
-#       "full" also gives Ghidra the PDB itself (types, locals; memory and hours at this size); "blind" uses only the
+#       "full" also gives Ghidra the PDB itself (types, locals; about an hour and 3 GB at this size); "blind" uses only the
 #       exe, so the build's own symbols can score tools/match.
 # `pdb_age` is the exe's CodeView age, `pdb_file_age` the PDB's own (a later write of the same link).
 
@@ -27,7 +27,7 @@ kind = "reference"
 architecture = "ppc"
 image_base = 0x82000000
 ghidra_language = "PowerPC:BE:64:Xenon-32addr"
-ghidra_symbols = "names"
+ghidra_symbols = "full"
 analyze = false
 timestamp = "2014-10-17T23:05:51Z"
 pdb_path = 'R:\fcc-rockies\tmp2\X360\Release\FCLaunch\fcx_r.pdb'
