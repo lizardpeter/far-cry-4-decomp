@@ -30,7 +30,7 @@ With symbols, "Create Address Tables" is off: every function is known, and that 
 | Build | Symbols | Analysis | Functions | Known ones found | Not decompiled |
 |---|---|---:|---:|---:|---:|
 | `pc_proto` | names | 23 min | 173,028 | 173,028 of 173,028 | 2 |
-| `x360_master` | full PDB | 59 min | 176,838 | 175,999 of 176,000 | |
+| `x360_master` | full PDB | 59 min | 176,838 | 175,999 of 176,000 | 3 |
 
 Differences from the sibling repos, because these programs are ten times their size:
 
