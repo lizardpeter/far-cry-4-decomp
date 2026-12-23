@@ -9,7 +9,9 @@ public:
 
     __forceinline CRefCounted() : m_nRefCounter(0) {}
     __forceinline CRefCounted(const CRefCounted&) : m_nRefCounter(0) {}
-    virtual __forceinline ~CRefCounted() {}
+    virtual __forceinline ~CRefCounted() {
+        __asm__ volatile("" : : "r"(this) : "memory");  // clang leaves out the vtable store of an empty destructor
+    }
 
     __forceinline void AddRef() { m_nRefCounter++; }
     __forceinline void Release() {

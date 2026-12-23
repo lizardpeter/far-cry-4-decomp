@@ -61,7 +61,7 @@ def run_case(m, case):
     m.reset()
 
     def one(func, item):
-        args = item(World(m)) if callable(item) else item
+        args = item(World(m, func == ours)) if callable(item) else item
         result = m.call(func, args, case["ret"])
         return (result, *m.effects())
 

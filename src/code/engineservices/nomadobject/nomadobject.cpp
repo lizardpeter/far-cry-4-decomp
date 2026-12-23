@@ -4,7 +4,8 @@
 #include "fc4_tls.h"
 
 // The original's `thread_local ndVector<CMemberBase*>* g_activeContainer`.
-#define g_activeContainer FC4_THREAD(ndVector<CMemberBase*>*, 0x18)
+FC4_THREAD(ndVector<CMemberBase*>*, ActiveContainer, 0x18)
+#define g_activeContainer ActiveContainer()
 
 // 1800C0640  code/engineservices/nomadobject/nomadobject.cpp:12
 void CNomadObjectDescriptor::Load(CNomadObject* parent, const ISerializableNode* node) const {

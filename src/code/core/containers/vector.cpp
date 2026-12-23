@@ -1,4 +1,5 @@
 #include "code/core/containers/vector.h"
+#include "code/core/mem/bucketallocator/memmngbucketallocator.h"
 #include "code/core/mem/memmng.h"
 
 // 180002460  code/core/containers/vector.cpp:33
@@ -42,15 +43,7 @@ void* ndVectorHelper::CallMoveToNewRangeBackward(void* first, void* last, void* 
 // 180002530  code/core/containers/vector.cpp (folded with CallMoveToNewRange)
 void* ndVectorHelper::CallMoveToRange(void* first, void* last, void* i) { return Memory::Move(first, last, i); }
 
-// The bucket allocator's size classes: growth fills the block that would be allocated anyway.
-class MemMngBucketAllocator {
-    FC4_EXTERN_MEMBER const uint32 BucketSizeList[];
-    FC4_EXTERN_MEMBER unsigned char BucketSizeListLookUp[];
-    FC4_EXTERN_MEMBER bool s_initialized;
-    friend class ndVectorHelper;
-};
-
-// 180004750  code/core/containers/vector.cpp:502
+// 180004750  code/core/containers/vector.cpp:502  growth fills the bucket block that would be allocated anyway
 uint64 ndVectorHelper::CallExpandBy(uint64 count, uint64 n) {
     uint64 total = count + (count < 16 ? count / 2 : count * 3 / 8);
     if (total < count + n)
