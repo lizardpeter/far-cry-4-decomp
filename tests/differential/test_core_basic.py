@@ -1,6 +1,5 @@
 """code/core/basic: crc.cpp and random.cpp."""
 import random
-import struct
 
 rng = random.Random(4)
 
@@ -17,8 +16,16 @@ CHAIN64 = [[rng.choice((0, (1 << 64) - 1, rng.getrandbits(64))), b + b"#", len(b
 
 SEEDS = [0, 1, 2, 0x7FFF, 0xFFFF, 0x10000, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF] + \
         [rng.getrandbits(32) for _ in range(300)]
-STATE = {"globalRandom": 4}
-STATES = [[{"globalRandom": struct.pack("<I", s)}] for s in SEEDS]
+
+
+def state(seed):
+    def setup(w):
+        w.u32(w.va("globalRandom"), seed)
+        return []
+    return setup
+
+
+STATES = [state(s) for s in SEEDS]
 
 DATA = [{"name": "CRCtable32", "size": 1024}, {"name": "CRCtable64", "size": 2048, "va": 0x1825B1600}]
 CASES = [
@@ -31,9 +38,9 @@ CASES = [
     {"name": "?CreateCRC64@@YA_KPEBD@Z", "ret": "u64", "inputs": STRINGS},
     {"name": "?CreateCRC64@@YA_KPEBDK@Z", "ret": "u64", "inputs": SIZED},
     {"name": "?CreateCRC64NoCase@@YA_KPEBD@Z", "ret": "u64", "inputs": STRINGS},
-    {"name": "?ndRandSeed@@YAXK@Z", "ret": "void", "globals": STATE, "inputs": [[s] for s in SEEDS]},
-    {"name": "?ndRandGetSeed@@YAKXZ", "ret": "u32", "globals": STATE, "inputs": STATES},
-    {"name": "?ndRandUInt@@YAKXZ", "ret": "u32", "globals": STATE, "inputs": STATES},
-    {"name": "?ndRandU32@@YAKXZ", "ret": "u32", "globals": STATE, "inputs": STATES},
-    {"name": "?ndRandFloat@@YAMXZ", "ret": "float", "globals": STATE, "inputs": STATES},
+    {"name": "?ndRandSeed@@YAXK@Z", "ret": "void", "inputs": [[s] for s in SEEDS]},
+    {"name": "?ndRandGetSeed@@YAKXZ", "ret": "u32", "inputs": STATES},
+    {"name": "?ndRandUInt@@YAKXZ", "ret": "u32", "inputs": STATES},
+    {"name": "?ndRandU32@@YAKXZ", "ret": "u32", "inputs": STATES},
+    {"name": "?ndRandFloat@@YAMXZ", "ret": "float", "inputs": STATES},
 ]

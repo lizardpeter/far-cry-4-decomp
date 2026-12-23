@@ -7,7 +7,7 @@ Every .cpp under src/ is compiled with clang for x64 Windows, MSVC's calling con
 function and variable is exported under its decorated name, which is how the tests pair it with the original's (the
 build's MAP; a file static's plain name can occur more than once). Hybrid link: whatever src/ uses but doesn't define yet goes through a slot, exported as `slot$<name>` and
 filled in by whoever loads the DLL: a function with the original's address (it must be in the MAP), an import with the
-original's import. So a function can be reconstructed and tested before anything it calls is.
+original's import, FC4_EXTERN data with the original's address. So a function can be reconstructed and tested before anything it calls is.
 
 This is the `compiles` gate, not byte matching: that needs the original compiler.
 """
@@ -36,6 +36,45 @@ def nm(obj, flag):
     return [line.split()[:2] for line in out.stdout.splitlines() if line.strip()]
 
 
+def scope(names):
+    """{decorated name: qualified name without parameters}"""
+    names = sorted(n for n in names if n.startswith("?") and not n.startswith("??"))
+    out = subprocess.run(["llvm-undname", "--no-calling-convention", "--no-return-type", "--no-access-specifier",
+                          "--no-member-type", "--no-variable-type"], input="\n".join(names) + "\n",
+                         capture_output=True, text=True).stdout.split("\n")
+    res, i, known = {}, 0, set(names)
+    while i < len(out) - 1:
+        if out[i] in known:
+            res[out[i]] = out[i + 1].split("(")[0]
+            i += 2
+        else:
+            i += 1
+    return res
+
+
+def check_prototypes(defined, original):
+    """A function whose qualified name is the original's but whose decorated name isn't has a wrong parameter, return
+    type, constness or access. It would silently drop out of the tests, so it stops the build. tools/recon_allow.txt
+    lists the exceptions, one decorated name a line, with the reason after a tab (e.g. an overload only the Xbox 360
+    builds have)."""
+    allow = ROOT / "tools" / "recon_allow.txt"
+    allowed = {l.split("\t")[0] for l in allow.read_text().splitlines()} if allow.exists() else set()
+    ours = [n for n, (k, _) in defined.items() if k == "function" and n not in original and n not in allowed]
+    if not ours:
+        return
+    mine = scope(ours)
+    tails = {t.split("::")[-1] for t in mine.values()}
+    theirs = {}
+    for n, q in scope(n for n, r in original.items() if "f" in r[0]["flags"]
+                      and any(n.startswith(f"?{t}@") for t in tails)).items():
+        theirs.setdefault(q, []).append(n)
+    bad = [(n, theirs[q]) for n, q in mine.items() if q in theirs]
+    for n, t in bad:
+        print(f"prototype differs from the original's: {n}\n    in {defined[n][1]}; the original has: " + ", ".join(t[:6]))
+    if bad:
+        sys.exit(1)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build", default="pc_proto")
@@ -53,16 +92,22 @@ def main():
         objs.append(obj)
         for name, kind in nm(obj, "--defined-only"):
             if kind in "TDRB" and not name.startswith((".", "__real@", "__xmm@", "??_C@", "@feat")):
-                if name in defined:
-                    sys.exit(f"{name}: defined in {defined[name][1]} and {rel}")
-                defined[name] = ("function" if kind == "T" else "data", str(rel))
+                # an inline or template function is emitted by every file that uses it; the linker keeps one, and
+                # refuses real duplicates
+                defined.setdefault(name, ("function" if kind == "T" else "data", str(rel)))
         undefined |= {name for name, _ in nm(obj, "--undefined-only")}
-    undefined -= set(defined) | {"_fltused"}
+    undefined -= set(defined) | {"_fltused"} | {"__imp_" + n for n in defined}
+    check_prototypes(defined, original)
 
     asm, slots = ["\t.globl _fltused", "\t.data", "_fltused: .long 0"], []
     for name in sorted(undefined):
         if name.startswith("__imp_"):
-            slots.append((name, "import"))
+            plain = name.removeprefix("__imp_")
+            rows = original.get(plain, [])
+            data = any("f" not in r["flags"] for r in rows)
+            if data and len(rows) > 1:
+                sys.exit(f"{plain}: FC4_EXTERN of a name with {len(rows)} addresses")
+            slots.append((name, "data" if data else "import"))
             asm += [f'\t.globl "{name}"', "\t.p2align 3", f'"{name}": .quad 0']
         elif len(original.get(name, [])) == 1 and "f" in original[name][0]["flags"]:
             slots.append((name, "function"))
@@ -73,7 +118,7 @@ def main():
     (out / "slots.s").write_text("\n".join(asm) + "\n")
     run("clang", "--target=x86_64-pc-windows-msvc", "-c", out / "slots.s", "-o", out / "slots.obj")
     exports = [f"{n}" + (",DATA" if k == "data" else "") for n, (k, _) in sorted(defined.items())]
-    exports += [(n if k == "import" else f"slot${n}") + ",DATA" for n, k in slots]
+    exports += [(f"slot${n}" if k == "function" else n) + ",DATA" for n, k in slots]
     (out / "exports.def").write_text("LIBRARY recon\nEXPORTS\n" + "".join(
         f'  "{e.split(",")[0]}"{" DATA" if e.endswith(",DATA") else ""}\n' for e in exports))
     run("lld-link", "/dll", "/noentry", "/nodefaultlib", "/base:0x200000000", f"/def:{out / 'exports.def'}",

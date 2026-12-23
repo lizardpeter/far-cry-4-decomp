@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Everything known about a source file, a function or a type.
+
+    python3 tools/show.py file code/core/file/archive.cpp      its functions: PC address, Xbox 360 address, size, callees
+    python3 tools/show.py fn 180062530 [...]                   one function: names, parameters, pseudocode, disassembly
+    python3 tools/show.py fn 'CPathID::SetContentPrivate'      the same by qualified name (every overload)
+    python3 tools/show.py find 'SwapChain'                     PC functions whose decorated name or source contains a text
+    python3 tools/show.py type CNomadArchive [...]             a class, struct or enum with offsets and sizes
+    python3 tools/show.py callers 180062530                    who calls it
+    python3 tools/show.py data 1825b1600 256                   bytes of the original, as hex, floats and text
+
+    --x360   for `fn`: also the Xbox 360 Release pseudocode, which has the original type and member names
+
+Type layouts are Xbox 360's (4-byte pointers): x64 offsets differ after the first pointer. Take them from the PC code.
+The first `fn` unpacks the disassembly into build/disasm (500 MB).
+"""
+import re
+import struct
+import subprocess
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from tables import read_tsv  # noqa: E402
+
+PC, X360 = ROOT / "analysis/pc_proto", ROOT / "analysis/x360_release"
+DISASM = ROOT / "build/disasm"
+
+
+def functions():
+    f = {r["va"]: r for r in read_tsv(PC / "functions.tsv")}
+    link = {}
+    for r in read_tsv(PC / "match/symbols.tsv"):
+        link.setdefault(r["va"], r)
+    return f, link
+
+
+def unpack():
+    if not (DISASM / "done").exists():
+        DISASM.mkdir(parents=True, exist_ok=True)
+        cat = subprocess.Popen(["cat", *sorted(map(str, PC.glob("disasm.tar.xz.part-*")))], stdout=subprocess.PIPE)
+        subprocess.run(["tar", "-xJ", "-C", str(DISASM)], stdin=cat.stdout, check=True)
+        (DISASM / "done").write_text("")
+
+
+def block(path, mark, va):
+    """One function's part of a pseudocode or disassembly file."""
+    for p in sorted([path] if path.exists() else path.parent.glob(path.name + ".part-*")):
+        text = p.read_text(errors="replace")
+        i = text.find(f"{mark} {va}  ")
+        if i >= 0:
+            m = re.compile(rf"\n{re.escape(mark)} [0-9A-F]{{8,9}}  ").search(text, i + 1)
+            return text[i:m.start() if m else len(text)]
+    return ""
+
+
+def group(row, link):
+    sys.path.insert(0, str(ROOT / "tools/ghidra"))
+    from publish import safe
+    src = row["source"] or link.get("source", "")
+    if src:
+        return safe(src)
+    for r in read_tsv(PC / "map/publics.tsv"):
+        if r["va"] == row["va"] and "f" in r["flags"] and r["lib"]:
+            return safe(f"_lib/{r['lib']}/{Path(r['obj']).stem}".lower())
+    return f"_unattributed/{row['va'][:-4]}0000"
+
+
+def show_fn(what, x360):
+    f, link = functions()
+    if re.fullmatch(r"[0-9A-Fa-f]{8,9}", what):
+        vas = [what.upper()]
+    else:
+        vas = [va for va, r in link.items() if r["ref_name"] == what]
+        parts = what.split("::")
+        head = "?" + "@".join(reversed(parts)) + "@"
+        vas += [va for va, r in f.items() if r["name"].startswith(head) and va not in vas]
+    if not vas:
+        sys.exit(f"no PC function {what}")
+    params = {r["va"]: r["params"] for r in read_tsv(X360 / "pdb/params.tsv")}
+    unpack()
+    for va in vas:
+        r, l = f.get(va), link.get(va, {})
+        if not r:
+            print(f"{va}: not a function start")
+            continue
+        g = group(r, l)
+        print(f"=== {va}  {r['name']}\n    {l.get('ref_name', '')}  {r['source']}:{r['line']}  size {r['size']}")
+        if l:
+            print(f"    x360_release {l['ref_va']}  params: {params.get(l['ref_va'], '(not recorded)')}")
+        print("--- pseudocode\n" + block(PC / "pseudocode" / f"{g}.c", "//", va))
+        print("--- disassembly\n" + re.sub(r"(?m)^(  [0-9A-F]{9})  [0-9A-F]+ +", r"\1  ", block(DISASM / f"{g}.asm", ";", va)))
+        if x360 and l:
+            for build in ("x360_release", "x360_master"):
+                src = ROOT / "analysis" / build / "pseudocode"
+                sys.path.insert(0, str(ROOT / "tools/ghidra"))
+                from publish import safe
+                if build == "x360_release" and src.exists():
+                    text = block(src / f"{safe(l['source'])}.c", "//", l["ref_va"])
+                else:
+                    text = ""
+                    path = src / f"{safe(l['source'])}.c"
+                    if path.exists():
+                        for b in re.split(r"\n(?=// [0-9A-F]{8}  )", path.read_text(errors="replace")):
+                            if re.match(rf"// [0-9A-F]{{8}}  {re.escape(l['ref_name'])}  ", b):
+                                text += b
+                if text:
+                    print(f"--- {build}\n{text}")
+                    break
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--x360"]
+    if len(args) < 2:
+        sys.exit(__doc__)
+    cmd, what = args[0], args[1:]
+    if cmd == "file":
+        f, link = functions()
+        calls = defaultdict(set)
+        for r in read_tsv(PC / "ghidra/callgraph.tsv"):
+            calls[r["caller"]].add(r["callee"])
+        for src in what:
+            rows = [(int(l["line"] or 0), va, l) for va, l in link.items() if l["source"] == src]
+            have = {l["ref_va"] for _, _, l in rows}
+            print(f"== {src}: {len(rows)} functions in the PC prototype")
+            for line, va, l in sorted(rows, key=lambda r: r[:2]):
+                out = [f[c]["name"][:60] for c in sorted(calls[va]) if c != va and c in f]
+                print(f"{line:>5}  {va}  x360 {l['ref_va']}  {f[va]['size'] if va in f else '?':>5} B  {l['ref_name']}"
+                      f"  ->  {', '.join(out[:6])}{' ...' if len(out) > 6 else ''}")
+            for r in read_tsv(X360 / "pdb/functions.tsv"):
+                if r["source"] == src and r["va"] not in have and r["line"]:
+                    print(f"{r['line']:>5}  (Xbox 360 only)  x360 {r['va']}  {r['size']:>5} B  {r['name']}")
+    elif cmd == "fn":
+        for w in what:
+            show_fn(w, "--x360" in sys.argv)
+    elif cmd == "find":
+        f, link = functions()
+        for va, r in f.items():
+            if any(w.lower() in (r["name"] + " " + r["source"]).lower() for w in what):
+                print(va, r["size"], r["name"][:170], r["source"], r["line"])
+    elif cmd == "type":
+        for w in what:
+            pat = re.compile(rf"(?m)^(?:class|struct|union|enum) {re.escape(w)}(?: |$)[^\n]*\{{.*?^\}};", re.S)
+            n = 0
+            for p in sorted((X360 / "pdb/types").glob("*.h")):
+                for m in pat.finditer(p.read_text()):
+                    print(m[0] + "\n")
+                    n += 1
+            if not n:
+                print(f"no definition of {w}")
+    elif cmd == "callers":
+        f, _ = functions()
+        want = {w.upper() for w in what}
+        for va in sorted({r["caller"] for r in read_tsv(PC / "ghidra/callgraph.tsv") if r["callee"] in want}):
+            print(va, f.get(va, {}).get("name", "")[:150], f.get(va, {}).get("source", ""))
+    elif cmd == "data":
+        import pefile
+        va, n = int(what[0], 16), int(what[1]) if len(what) > 1 else 64
+        pe = pefile.PE(str(ROOT / "originals/pc_proto.exe"), fast_load=True)
+        raw = pe.get_data(va - pe.OPTIONAL_HEADER.ImageBase, n)
+        for i in range(0, len(raw), 16):
+            b = raw[i:i + 16]
+            fl = " ".join(f"{x:.9g}" for x in struct.unpack(f"<{len(b) // 4}f", b[:len(b) // 4 * 4]))
+            print(f"{va + i:09X}  {b.hex(' ', 4):<36} {fl:<50} {''.join(chr(c) if 32 <= c < 127 else '.' for c in b)}")
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

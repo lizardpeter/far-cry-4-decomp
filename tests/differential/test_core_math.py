@@ -52,9 +52,10 @@ LINES = [[vec(0, 0, 5), vec(0, 0, -1), vec(0, 0, 0), vec(0, 0, 2), vec(9, 9, 9)]
          [vec(0, 0, 5), vec(1, 0, f32(1.1e-5)), vec(0, 0, 0), vec(0, 0, 1), vec(9, 9, 9)]] + \
         [[vec(*vector(3)), vec(*vector(3)), vec(*vector(3)), vec(*vector(3)), vec(9, 9, 9)] for _ in range(3000)]
 
+NOTE = "finite inputs; NaN behaviour is fast-math dependent"
 CASES = [
-    {"name": "?IntersectLineWithPlane@@YA_NAEBV?$ndVec_tpl@M$02@@000AEAV1@@Z", "ret": "bool", "inputs": LINES},
-    {"name": "?InterpolateVector@@YAXAEAV?$ndVec_tpl@M$01@@AEBV1@MM@Z", "ret": "void", "inputs": STEPS},
-    {"name": "?DeltaInterpolateTo@@YAMMMMM@Z", "ret": "float", "inputs": INTERPOLATE},
-    {"name": "?MapValueOntoRange@@YAMMMMMM@Z", "ret": "float", "inputs": RANGES},
+    {"name": "?IntersectLineWithPlane@@YA_NAEBV?$ndVec_tpl@M$02@@000AEAV1@@Z", "ret": "bool", "inputs": LINES, "note": NOTE},
+    {"name": "?InterpolateVector@@YAXAEAV?$ndVec_tpl@M$01@@AEBV1@MM@Z", "ret": "void", "inputs": STEPS, "note": NOTE},
+    {"name": "?DeltaInterpolateTo@@YAMMMMM@Z", "ret": "float", "inputs": INTERPOLATE, "note": NOTE},
+    {"name": "?MapValueOntoRange@@YAMMMMMM@Z", "ret": "float", "inputs": RANGES, "note": NOTE},
 ]
