@@ -350,7 +350,7 @@ void CShaderCache::Update() {
                 else
                     m_indexes[GetIndexNoOfType(fileRequest.m_type)].SetEntryData(fileRequest.m_nameID, data, 0);
                 fileRequest.m_loadingStrategy->DestroyRequest(fileRequest.m_fileLoadingRequest, true);
-                m_fileRequests.InlineErase(m_fileRequests.Begin() + i, 1);
+                m_fileRequests.LessItemsCopy(m_fileRequests.Begin() + i, 1);
             }
         }
     }
@@ -361,7 +361,7 @@ void CShaderCache::Update() {
             return;
         SShaderRequest& shaderRequest = m_shaderRequests[i];
         if (m_shaderPartsHelper.Size())
-            m_shaderPartsHelper.InlineErase(m_shaderPartsHelper.Begin(), m_shaderPartsHelper.Size());
+            m_shaderPartsHelper.LessItemsCopy(m_shaderPartsHelper.Begin(), m_shaderPartsHelper.Size());
         bool ready = true;
         for (uint32 type = 0; type < ShaderPart::Count; ++type) {
             if (shaderRequest.m_TypeRequestBits & 1u << type) {
@@ -381,7 +381,7 @@ void CShaderCache::Update() {
         }
         if (ready) {
             shaderRequest.m_loadCB(m_shaderPartsHelper);
-            m_shaderRequests.InlineErase(m_shaderRequests.Begin() + i, 1);
+            m_shaderRequests.LessItemsCopy(m_shaderRequests.Begin() + i, 1);
         }
     }
     ++s_currentFrame;

@@ -140,7 +140,7 @@ def main():
     exports += [(f"slot${n}" if k == "function" else n) + ",DATA" for n, k in slots]
     (out / "exports.def").write_text("LIBRARY recon\nEXPORTS\n" + "".join(
         f'  "{e.split(",")[0]}"{" DATA" if e.endswith(",DATA") else ""}\n' for e in exports))
-    run("lld-link", "/dll", "/noentry", "/nodefaultlib", "/base:0x200000000", f"/def:{out / 'exports.def'}",
+    run("lld-link", "/dll", "/noentry", "/nodefaultlib", "/opt:noicf", "/base:0x200000000", f"/def:{out / 'exports.def'}",
         f"/out:{out / 'recon.dll'}", out / "slots.obj", *objs)
     write_tsv(out / "defined.tsv", ["name", "kind", "src", "va"],
               [(n, k, s, ",".join(r["va"] for r in original.get(n, []))) for n, (k, s) in sorted(defined.items())])

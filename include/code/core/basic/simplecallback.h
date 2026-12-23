@@ -41,3 +41,19 @@ private:
     uint64 m_object;
     R (*m_function)(void* object, Arg1 arg);
 };
+
+// The same with two arguments. Two callbacks are equal when they bind the same function to the same object.
+template <class R, class Arg1, class Arg2> class CSimpleCallback2 {
+public:
+    CSimpleCallback2(const CSimpleCallback2& other);
+    __forceinline R operator()(Arg1 arg1, Arg2 arg2) const {
+        return m_function(reinterpret_cast<void*>(m_object), arg1, arg2);
+    }
+    __forceinline bool operator==(const CSimpleCallback2& other) const {
+        return m_object == other.m_object && m_function == other.m_function;
+    }
+
+private:
+    uint64 m_object;
+    R (*m_function)(void* object, Arg1 arg1, Arg2 arg2);
+};
