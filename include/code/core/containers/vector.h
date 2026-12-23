@@ -16,7 +16,7 @@ template <int SizeBits, int ExponentBits, int MantissaBits> struct ndVectorTrack
     uint32 SetCapacity(uint32 capacity);
 };
 
-template <class T, class Lock, class Tracker> class ndVectorBase {
+template <class T, class Lock, class Tracker> class ndVectorBase : public Lock {
 public:
     T* m_data;
     Tracker m_properties;
@@ -25,6 +25,16 @@ public:
 template <class T, class Lock = NoLock, class Tracker = ndVectorTracker<32, 5, 26>, int Tag = 0>
 class ndVector : public ndVectorBase<T, Lock, Tracker> {
 public:
+    using value_type = T;
+    class CodeNative;  // the growth code's view of the vector: elements that are plain bytes, or objects
+    class CodeObject;
+
+    __forceinline ndVector() {
+        this->m_data = nullptr;
+        this->m_properties = Tracker();
+    }
+    __forceinline ~ndVector() { ClearAndFree(); }
+
     __forceinline uint32 Size() const { return this->m_properties.m_size; }
     __forceinline T* Begin() { return this->m_data; }
     __forceinline const T* Begin() const { return this->m_data; }
@@ -38,9 +48,13 @@ public:
     void Reserve(uint64 n);
     void Clear();
     void ClearAndFree();
+    __forceinline T& PushBackEmpty();
+    __forceinline T* LessItemsCopy(T* i, uint64 n);
+    __forceinline T* Append(uint64 n) { return MoreItems(End(), n); }  // our name: PushBack and PushBackItems, inlined
 
 protected:
     T* MoreItems(T* i, uint64 n);
+    void ResizeInternal(uint64 n, const T& value);
 };
 FC4_SIZE(ndVector<int>, 0x10);
 
@@ -71,6 +85,34 @@ public:
 };
 FC4_SIZE(ndVectorHelper, 0x30);
 
+template <class T, class Lock, class Tracker, int Tag>
+class ndVector<T, Lock, Tracker, Tag>::CodeNative : public ndVectorHelper {
+public:
+    __forceinline CodeNative(ndVector& v) {
+        m_data = (unsigned char**)&v.m_data;
+        m_container = &v;
+        m_smallVectorProperties = nullptr;
+        m_bigVectorProperties = &v.m_properties;
+        m_size = sizeof(T);
+    }
+};
+
+template <class T, class Lock, class Tracker, int Tag>
+class ndVector<T, Lock, Tracker, Tag>::CodeObject : public ndVectorHelper {
+public:
+    __forceinline CodeObject(ndVector& v) {
+        m_data = (unsigned char**)&v.m_data;
+        m_container = &v;
+        m_smallVectorProperties = nullptr;
+        m_bigVectorProperties = &v.m_properties;
+        m_size = sizeof(T);
+    }
+    virtual void CallDestructRange(void* begin, void* end);
+    virtual void* CallMoveToNewRange(void* begin, void* end, void* to);
+    virtual void* CallMoveToNewRangeBackward(void* begin, void* end, void* to);
+    virtual void* CallMoveToRange(void* begin, void* end, void* to);
+};
+
 class Memory {
 public:
     static void* Copy(const void* first, const void* last, void* i);
@@ -78,3 +120,18 @@ public:
     static void* Move(const void* first, const void* last, void* i);
     static void* Move(const void* first, uint64 n, void* i);
 };
+
+// Plain elements are zeroed in place; objects are copied from a default one.
+template <class T, class Lock, class Tracker, int Tag>
+__forceinline T& ndVector<T, Lock, Tracker, Tag>::PushBackEmpty() {
+    if constexpr (__is_trivially_constructible(T))
+        *MoreItems(End(), 1) = T();
+    else
+        ResizeInternal(Size() + 1, T());
+    return End()[-1];
+}
+template <class T, class Lock, class Tracker, int Tag>
+__forceinline T* ndVector<T, Lock, Tracker, Tag>::LessItemsCopy(T* i, uint64 n) {
+    CodeObject code(*this);
+    return (T*)code.LessItemsCopy((unsigned char*)i, n);
+}

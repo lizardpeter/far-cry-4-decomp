@@ -16,3 +16,9 @@ class ndVec_tpl<F, 3> {
 public:
     F x, y, z;
 };
+
+template <typename F>
+class ndVec_tpl<F, 4> {
+public:
+    F x, y, z, w;
+};
