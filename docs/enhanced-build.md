@@ -37,4 +37,5 @@ those with a branch into their first 5. A function the compiler inlined has to b
 ## Checked
 
 In the prototype's `FarCry464.exe` under Wine, with `FC64.dll` relocated: 4 functions replaced, one of them called 2,786
-times, and the game reaches the same point as without the DLL (docs/boot.md). CI repeats this on Windows.
+times, and the game reaches the same point as without the DLL (docs/boot.md). CI repeats this on Windows, with the same
+result. Nothing has been checked in play yet: the game stops at its Uplay check on both.
