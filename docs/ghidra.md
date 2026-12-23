@@ -31,6 +31,7 @@ With symbols, "Create Address Tables" is off: every function is known, and that 
 |---|---|---:|---:|---:|---:|
 | `pc_proto` | names | 23 min | 173,028 | 173,028 of 173,028 | 2 |
 | `x360_master` | full PDB | 59 min | 176,838 | 175,999 of 176,000 | 3 |
+| `x360_release` | full PDB | 1 h 32 min | 234,064 | 231,003 of 231,004 | 9 |
 
 Differences from the sibling repos, because these programs are ten times their size:
 
