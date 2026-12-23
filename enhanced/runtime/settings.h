@@ -1,0 +1,25 @@
+// The enhanced build's settings: [settings] of fc4_enhanced.ini, read once before any game code runs. A missing or
+// unreadable value keeps the default here. A new setting is one line in ENHANCED_SETTINGS; the file written at the first
+// start lists them all with their descriptions.
+#pragma once
+
+//  type   name                default  lowest  highest  description
+#define ENHANCED_SETTINGS(X)                                                                                            \
+    X(float, sensitivity,      1.5f,    0.01f,  100.0f,  "Mouse sensitivity in Modern Warfare 2019's unit: degrees a count = 0.0066 x this. 1.5 at 3200 DPI is 28.9 cm for a full turn") \
+    X(float, ads_sensitivity,  1.0f,    0.01f,  10.0f,   "Multiplies sensitivity while aiming down sights. 1 keeps the same cm for a full turn at every zoom") \
+    X(float, fov,              120.0f,  60.0f,  120.0f,  "Field of view in Modern Warfare 2019's unit: degrees, horizontal, of a 16:9 picture") \
+    X(int,   ads_fov_affected, 1,       0,      1,       "1: aiming down sights widens with fov, as MW2019's Affected. 0: the game's own zooms") \
+    X(int,   max_fps,          0,       0,      1000,    "Frame rate limit. 0 is none") \
+    X(int,   refresh_rate,     0,       0,      1000,    "Refresh rate in exclusive full screen, in Hz. 0 is the highest the monitor offers at the chosen resolution") \
+    X(int,   vsync,            0,       0,      1,       "Vertical synchronisation") \
+    X(int,   late_latch,       1,       0,      1,       "Turn the view by the newest mouse movement just before the frame is drawn") \
+    X(int,   reflex,           1,       0,      2,       "NVIDIA Reflex: 0 off, 1 on, 2 on with boost")
+
+struct EnhancedSettings {
+#define X(type, name, initial, lowest, highest, text) type name;
+    ENHANCED_SETTINGS(X)
+#undef X
+};
+extern EnhancedSettings g_settings;
+
+void LoadEnhancedSettings(const wchar_t* path);  // writes the file first if there is none

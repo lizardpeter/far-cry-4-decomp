@@ -23,7 +23,7 @@ called.
 | File in the game's `bin` | |
 |---|---|
 | `fc4_enhanced.log` | written at every start: what was replaced, or why nothing was |
-| `fc4_enhanced.ini` | optional. `[enhanced] enabled=0` turns everything off, `[patches] P0001=0` one patch, `[enhanced] count_calls=1` logs how often each replacement ran |
+| `fc4_enhanced.ini` | written at the first start with every setting, its range and its default (`enhanced/runtime/settings.h`). `[enhanced] enabled=0` turns everything off, `[patches] P0001=0` one patch, `[enhanced] count_calls=1` logs how often each replacement ran |
 
 ## Mouse input
 

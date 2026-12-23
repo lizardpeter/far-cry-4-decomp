@@ -22,6 +22,7 @@ import struct
 import subprocess
 import sys
 from collections import defaultdict
+from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,10 +50,15 @@ def unpack():
         (DISASM / "done").write_text("")
 
 
+@lru_cache(8)
+def parts_of(path):
+    return [p.read_text(errors="replace")
+            for p in sorted([path] if path.exists() else path.parent.glob(path.name + ".part-*"))]
+
+
 def block(path, mark, va):
     """One function's part of a pseudocode or disassembly file."""
-    for p in sorted([path] if path.exists() else path.parent.glob(path.name + ".part-*")):
-        text = p.read_text(errors="replace")
+    for text in parts_of(path):
         i = text.find(f"{mark} {va}  ")
         if i >= 0:
             m = re.compile(rf"\n{re.escape(mark)} [0-9A-F]{{8,9}}  ").search(text, i + 1)

@@ -5,6 +5,7 @@
 // mapped and relocated and before any of its code. Files on disk stay as they are. An FC64.dll that this build wasn't
 // made for is left alone, and then only the forwarding remains.
 #include "enhanced.h"
+#include "settings.h"
 
 using HANDLE = void*;
 #define WINAPI_IMPORT extern "C" __declspec(dllimport)
@@ -222,6 +223,7 @@ extern "C" int DllMain(void* self, unsigned long reason, void*) {
         Join(path, g_folder, L"fc4_enhanced.log");
         g_log = CreateFileW(path, 0x40000000, 1, nullptr, 2, 0x80, nullptr);
         Join(g_ini, g_folder, L"fc4_enhanced.ini");
+        LoadEnhancedSettings(g_ini);
         if (GetPrivateProfileIntW(L"enhanced", L"enabled", 1, g_ini))
             Install(image);
         else

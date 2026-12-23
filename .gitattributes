@@ -1,0 +1,4 @@
+# Tables that several people add rows to at once
+records/patches.tsv merge=union
+records/bugs.tsv merge=union
+enhanced/runtime/imports.tsv merge=union
