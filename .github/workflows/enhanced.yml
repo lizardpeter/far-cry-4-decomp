@@ -54,7 +54,7 @@ jobs:
             Invoke-WebRequest "$base$f" -OutFile "game/$f"
           }
           Copy-Item enhanced/XINPUT9_1_0.dll game/
-          Set-Content game/fc4_enhanced.ini "[enhanced]`ncount_calls=1"
+          Set-Content game/fc4_enhanced.ini "[enhanced]`ncount_calls=1`n[patches]`nP0003=0`nP0004=0`nP0005=0"
           Set-Location game
           # Without Uplay the game ends at its own check; everything before that is what this looks at.
           $p = Start-Process ./FarCry464.exe -WorkingDirectory . -PassThru

@@ -25,6 +25,13 @@ called.
 | `fc4_enhanced.log` | written at every start: what was replaced, or why nothing was |
 | `fc4_enhanced.ini` | optional. `[enhanced] enabled=0` turns everything off, `[patches] P0001=0` one patch, `[enhanced] count_calls=1` logs how often each replacement ran |
 
+## Mouse input
+
+P0006 makes one count turn the view by 0.036 degrees times the menu's sensitivity, always: 10,000 / sensitivity counts
+for a full turn. The original did that only from 40 counts a frame, and scaled slower movement down to 0.28 of it, so
+slow aiming is faster than before and the sensitivity probably wants lowering. The menu's acceleration still depends on
+the frame rate ([bug B0014](../records/bugs.tsv)); leave it off.
+
 ## Adding a change
 
 1. The original function should be in `src/` and `matches`, so that a change isn't confused with a mistake.

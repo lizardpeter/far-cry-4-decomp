@@ -1,0 +1,28 @@
+#include "code/engine/input/inputcontroller.h"
+#include "runtime/enhanced.h"
+
+FC4_ORIGINAL(void, OriginalUpdate, "?Update@CInputController@@QEAAXPEAVCInputUpdateContext@@I@Z", CInputController* self,
+             CInputUpdateContext* context, unsigned int terminalIsActive);
+
+FC4_EXTERN_STATIC(float, g_MouseCurveMultiplayer);  // counts in one frame up to which the mouse curve applies
+
+// P0006 (B0012, B0013). 18079E6D0
+// A mouse count turns the view by the same angle whatever came before it, however fast it came and at every frame rate.
+// The original drops a movement equal to the last frame's, and scales movements under 40 counts a frame by a curve,
+// down to 0.28. It still does all the work here: it is only told that no movement was sent yet and that the curve ends
+// at 0. A mouse at rest stays "sent", so that a stick isn't taken for a mouse.
+void CInputController::Update(CInputUpdateContext* context, unsigned int terminalIsActive) {
+    for (uint32 b = 0; b < m_HIDSignalBloc.Size(); ++b) {
+        ndVector<SHIDSignalMap>& maps = m_HIDSignalBloc[b].m_HIDSignalMap;
+        for (uint32 m = 0; m < maps.Size(); ++m) {
+            SHIDSignalMap& map = maps[m];
+            if (map.m_type == SHIDSignalMap::Mouse && map.m_action == SHIDSignalMap::UpdatePair &&
+                (map.m_lastX != 0.0f || map.m_lastY != 0.0f))
+                map.m_consumed = false;
+        }
+    }
+    float curveEnd = g_MouseCurveMultiplayer;
+    g_MouseCurveMultiplayer = 0.0f;
+    OriginalUpdate(this, context, terminalIsActive);
+    g_MouseCurveMultiplayer = curveEnd;
+}

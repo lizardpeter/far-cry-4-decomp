@@ -30,6 +30,7 @@ from tables import read_tsv  # noqa: E402
 STACK, STACK_SIZE = 0x100000, 0x100000
 STUBS, SENTINEL = 0x600000, 0x5FF000
 TEB, TLS = 0x700000, 0x710000
+TRAMPOLINES = 0x740000
 HEAP, HEAP_SIZE = 0x10000000, 0x1000000
 MASK = 0xFFFFFFFFFFFFFFFF
 ARGS = (X.UC_X86_REG_RCX, X.UC_X86_REG_RDX, X.UC_X86_REG_R8, X.UC_X86_REG_R9)
@@ -263,6 +264,7 @@ class Machine:
         self.original, self.recon = Image(exe), Image(out / ("XINPUT9_1_0.dll" if enhanced else "recon.dll"))
         if enhanced:  # its slots hold the original's addresses already
             self.recon.exports = {r["name"]: int(r["va"], 16) for r in read_tsv(out / "symbols.tsv")}
+            redirects = list(read_tsv(out / "redirects.tsv"))
         self.vas = {}
         for r in read_tsv(ROOT / "analysis" / build / "map" / "publics.tsv"):
             self.vas.setdefault(r["name"], []).append(int(r["va"], 16))
@@ -286,6 +288,12 @@ class Machine:
         self.stubs = {va: n for n, va in at.items()}
         for slot, name in [*self.original.imports.items(), *self.recon.imports.items()]:
             mu.mem_write(slot, struct.pack("<Q", at[name]))
+        if enhanced:  # callable originals, as the DLL's loader makes them: the moved start and a jump to the rest
+            mu.mem_map(TRAMPOLINES, 0x10000)
+            for i, r in enumerate(r for r in redirects if int(r["stolen"])):
+                va, n, at_ = int(r["va"], 16), int(r["stolen"]), TRAMPOLINES + 64 * i
+                mu.mem_write(at_, self.read(va, n) + b"\xFF\x25\0\0\0\0" + struct.pack("<Q", va + n))
+                mu.mem_write(self.recon.exports["__imp_original$" + r["name"]], struct.pack("<Q", at_))
         for r in [] if enhanced else read_tsv(out / "slots.tsv"):
             n = r["name"]
             if r["kind"] == "function":

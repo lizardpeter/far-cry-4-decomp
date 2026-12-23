@@ -5,7 +5,7 @@ The enhanced build is the faithful code plus deliberate changes in `enhanced/`, 
 
 | Feature | What it means here | Decompile first |
 |---|---|---|
-| Raw input | Mouse and keyboard from `WM_INPUT` on their own thread, summed as 64-bit counts. No acceleration, smoothing or rounding, no fallback to the cursor. Replaces `HID::DirectInputMouse` and `HID::DirectInputKeyboard`. | `HID::DirectInput*`, the input manager and mapper |
+| Raw input (P0006 is the first step) | Mouse and keyboard from `WM_INPUT` on their own thread, summed as 64-bit counts. No acceleration, smoothing or rounding, no fallback to the cursor. Replaces `HID::DirectInputMouse` and `HID::DirectInputKeyboard`. | `HID::DirectInput*`, the input manager and mapper |
 | High DPI and polling rates | 8 kHz mice and any DPI: no lost or clamped counts, bounded cost per report, sensitivity at full float precision | the same, and the path from mouse axis to view angles |
 | Precise key timing | Presses and releases keep their time stamps, so a tap shorter than a frame still counts | input mapper, actions |
 | Late latch | View angles resampled from the newest mouse counts just before the frame is recorded, then in the constant buffer just before submission | camera, view matrices, constant buffer updates, frame order |

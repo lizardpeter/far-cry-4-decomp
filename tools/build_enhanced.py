@@ -187,8 +187,8 @@ def main():
         sys.exit(f"{dll} exports {sorted(got)}")
     rows = re.findall(r"^\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{16})\s", (out / "link.map").read_text(), re.M)
     write_tsv(out / "symbols.tsv", ["name", "va"], [(n, f"{int(v, 16):09X}") for n, v in rows])
-    write_tsv(out / "redirects.tsv", ["name", "va", "patch", "src"],
-              [(n, f"{va:09X}", p, defined[n][1]) for n, va, _, _, p in redirects])
+    write_tsv(out / "redirects.tsv", ["name", "va", "patch", "src", "stolen"],
+              [(n, f"{va:09X}", p, defined[n][1], size) for n, va, size, _, p in redirects])
     print(f"{opt.build}: {dll.relative_to(ROOT)}, {len(redirects)} functions replaced by {len(set(patches.values()))} "
           f"patches, {len(moved)} symbols taken from the original")
 
