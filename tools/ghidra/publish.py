@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Turn raw Ghidra exports into the committed analysis/<build>/ layout. Generated output only.
+
+    python3 tools/ghidra/publish.py <build-id> <raw-dir>
+
+<raw-dir> holds what ExportAll.java and Decompile.java wrote. Writes under analysis/<build>/:
+  functions.tsv        one row per function: va, size, name, source, line, thunk_of, instructions, bytes_sha256 (first
+                       16 digits), decompile, signature (Ghidra's; the original's is pdb/functions.tsv + params.tsv)
+  ghidra/              callgraph.tsv, symbols.tsv, strings.tsv
+  pseudocode/<source>.c     grouped by original source file, in line order, with the original parameter list
+  disasm.tar.xz.part-NN     the disassembly, one <source>.asm per file (Release alone is 11 million instructions)
+
+A function's source is the PDB's, else its cross-build match's (match/symbols.tsv), else its library from the MAP, else
+its 64 KB address block. Files over 45 MB are split.
+"""
+import io
+import json
+import re
+import shutil
+import sys
+import tarfile
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+from tables import PART, read_tsv, write_tsv  # noqa: E402
+
+
+def safe(part):
+    part = part.replace("<external>", "_external")
+    return re.sub(r"[^A-Za-z0-9._+\-/ ]", "_", part).strip("/ ") or "_unnamed"
+
+
+def split(data, path, limit=95 << 20):
+    for old in path.parent.glob(path.name + ".part-*"):
+        old.unlink()
+    for i in range(0, len(data), limit):
+        Path(f"{path}.part-{i // limit:02d}").write_bytes(data[i:i + limit])
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    build, raw = sys.argv[1], Path(sys.argv[2])
+    out = ROOT / "analysis" / build
+    pdb, folded, params, lib, match = {}, defaultdict(list), {}, {}, {}
+    for r in read_tsv(out / "pdb" / "functions.tsv"):
+        if r["va"] in pdb:
+            folded[r["va"]].append(r["name"])
+        else:
+            pdb[r["va"]] = (r["name"], r["source"], r["line"])
+    for r in read_tsv(out / "pdb" / "params.tsv"):
+        params[r["va"]] = r["params"]
+    for r in read_tsv(out / "map" / "publics.tsv"):
+        if "f" in r["flags"]:
+            lib.setdefault(r["va"], (r["name"], r["lib"], r["obj"]))
+    for r in read_tsv(out / "match" / "symbols.tsv"):
+        match.setdefault(r["va"], (r["source"], r["line"]))
+
+    def place(va):
+        """(group, source, line)"""
+        src, line = (pdb[va][1:] if va in pdb and pdb[va][1] else match.get(va, ("", "")))
+        if src:
+            return safe(src), src, line
+        if va in lib and lib[va][1]:
+            return safe(f"_lib/{lib[va][1]}/{Path(lib[va][2]).stem}".lower()), "", ""
+        return f"_unattributed/{va[:-4]}0000", "", ""
+
+    ghidra = list(read_tsv(raw / "functions.tsv"))
+    if not ghidra:
+        sys.exit(f"no functions to publish for {build}")
+    status, code = {}, {}
+    for shard in sorted(raw.glob("decomp-*.jsonl")):
+        with open(shard) as f:
+            for row in f:
+                o = json.loads(row)
+                status[o["va"]] = "ok" if "c" in o else "failed"
+                code[o["va"]] = o.get("c") or f"// decompile failed: {o.get('error', '')}\n"
+    groups, rows, info = defaultdict(list), [], {}
+    for g in ghidra:
+        va = g["va"]
+        grp, src, line = place(va)
+        name = pdb[va][0] if va in pdb else lib[va][0] if va in lib else g["name"]
+        info[va] = (name, src, line)
+        groups[grp].append((int(line or 1 << 30), va))
+        rows.append((va, g["size"], name, src, line, g["thunk"], g["instructions"], g["bytes_sha256"][:16],
+                     status.get(va, "thunk" if g["thunk"] else "none"), g["signature"][:300]))
+    for v in groups.values():
+        v.sort()
+    write_tsv(out / "functions.tsv", ["va", "size", "name", "source", "line", "thunk_of", "instructions",
+                                      "bytes_sha256", "decompile", "signature"], sorted(rows))
+    for name in ("callgraph", "symbols", "strings"):
+        table = read_tsv(raw / f"{name}.tsv")
+        first = next(table, None)
+        if first:
+            write_tsv(out / "ghidra" / f"{name}.tsv", list(first),
+                      ([(v or "")[:2000] for v in r.values()] for r in (x for t in ([first], table) for x in t)))
+
+    def heading(mark, va):
+        name, src, line = info[va]
+        text = f"{mark} {va}  {name}" + (f"  ({src}:{line})" if line else f"  ({src})" if src else "") + "\n"
+        if va in params:
+            text += f"{mark} params: {params[va]}\n"
+        if va in folded:
+            more = folded[va]
+            text += f"{mark} folded with: {' ; '.join(more[:8])}{f' ; +{len(more) - 8} more' if len(more) > 8 else ''}\n"
+        return text
+
+    if code:  # a missing stage must never wipe earlier results
+        shutil.rmtree(out / "pseudocode", ignore_errors=True)
+        note = f"// GENERATED by tools/ghidra/publish.py from build {build}. Do not edit.\n"
+        for grp, items in groups.items():
+            part, size, n = [], 0, 0
+            path = out / "pseudocode" / f"{grp}.c"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            for _, va in items:
+                if va not in code:
+                    continue
+                t = "\n" + heading("//", va) + code[va].strip("\n") + "\n"
+                if size + len(t) > PART:
+                    path.with_name(f"{path.name}.part-{n:02d}").write_text(note + "".join(part))
+                    part, size, n = [], 0, n + 1
+                part.append(t)
+                size += len(t)
+            if part:
+                (path.with_name(f"{path.name}.part-{n:02d}") if n else path).write_text(note + "".join(part))
+    else:
+        print(f"{build}: no decompiler output in {raw}; keeping the existing pseudocode")
+    code.clear()
+    if (raw / "disasm.jsonl").is_file():
+        asm = {}
+        with open(raw / "disasm.jsonl") as f:
+            for row in f:
+                o = json.loads(row)
+                asm[o["va"]] = o["asm"].encode()
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w:xz", preset=3) as tar:
+            for grp in sorted(groups):
+                body = b"\n".join(heading(";", va).encode() + asm[va] for _, va in groups[grp] if va in asm)
+                if body:
+                    member = tarfile.TarInfo(f"{grp}.asm")
+                    member.size = len(body)
+                    tar.addfile(member, io.BytesIO(body))
+        split(buf.getvalue(), out / "disasm.tar.xz")
+    ok = sum(1 for s in status.values() if s == "ok")
+    print(f"{build}: {len(rows):,} functions, {len(groups):,} source groups, {ok:,} decompiled, "
+          f"{len(status) - ok:,} failed")
+
+
+if __name__ == "__main__":
+    main()

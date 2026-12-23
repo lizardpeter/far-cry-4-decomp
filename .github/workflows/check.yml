@@ -1,0 +1,28 @@
+# Every push: records/ claims only what the evidence shows, STATUS.md is current, and the graph import set builds.
+name: Checks
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Records claim only what the evidence shows
+        run: python3 tools/check_records.py
+      - name: STATUS.md is current
+        run: |
+          python3 tools/status.py >/dev/null
+          git diff --exit-code STATUS.md || { echo "::error::run tools/status.py"; exit 1; }
+      - name: Graph import set
+        run: python3 tools/graph/sync.py
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main'
+        with: { name: graph-import, path: build/graph, retention-days: 7 }

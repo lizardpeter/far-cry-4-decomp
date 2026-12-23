@@ -1,0 +1,103 @@
+# What this repo reverses. Originals are never committed; they live in R2 under these keys and every tool
+# verifies the sha256 before use.
+
+project = "fc4"
+title = "Far Cry 4 (2014, Dunia 2; final Uplay PC release is the target)"
+graph = "re_fc4"
+r2_public = "https://r2.houseofkublai.com/"
+ghidra = "12.2"
+compiler = "Xbox 360: VS2010 for Xenon (linker 10.10), PowerPC, unity build. PC: x64, unity build (docs/builds.md)"
+# Original source roots, for turning PDB/MAP paths into repo paths (tools/pdb/extract.py).
+source_roots = ['r:\fcc-rockies', 'r:\fcc-branches\rockies', 'r:\fcc\main']
+
+# kind: "retail"    = the final target: the latest Uplay release. NOT UPLOADED YET: add its [[build]] here.
+#       "reference" = has symbols (PDB or MAP).
+# `analyze = true` puts a build in the next Ghidra pipeline run (.github/workflows/ghidra.yml); a manual run can name
+# any builds instead. Set it back to false once analysis/<build>/ is committed.
+# `ghidra_symbols`: "names" creates and names every function from the PDB/MAP tables (tools/ghidra/ApplySymbols.java);
+#       "full" also gives Ghidra the PDB itself (types, locals; memory and hours at this size); "blind" uses only the
+#       exe, so the build's own symbols can score tools/match.
+# `pdb_age` is the exe's CodeView age, `pdb_file_age` the PDB's own (a later write of the same link).
+
+# Primary reference: Xbox 360, configuration "Release" (optimised, asserts and debug code kept: the most functions,
+# names and strings, the least folded into each other). Full private PDB.
+[[build]]
+id = "x360_release"
+kind = "reference"
+architecture = "ppc"
+image_base = 0x82000000
+ghidra_language = "PowerPC:BE:64:Xenon-32addr"
+ghidra_symbols = "names"
+analyze = true
+timestamp = "2014-10-17T23:05:51Z"
+pdb_path = 'R:\fcc-rockies\tmp2\X360\Release\FCLaunch\fcx_r.pdb'
+pdb_guid = "A5BEA17A-2781-4E05-ADFE-D99CED876604"
+pdb_age = 1
+pdb_file_age = 2
+exe = { key = "fc4/exes/[X360] Far Cry 4 [2014-10-17] (PDB)/fcx_r.exe", sha256 = "8db15c2612085d091f2182fa7f63d61be2323b81f50a12e936173872b7fa675b" }
+pdb = { key = "fc4/exes/[X360] Far Cry 4 [2014-10-17] (PDB)/fcx_r.pdb", sha256 = "11146d36b75cbca1ee606fce6a975ec8ebc7d8255b845c1b6bfa5db8529c20fe" }
+
+# The same tree's "Master" configuration: the shipping default.xex, closest to what retail runs.
+[[build]]
+id = "x360_master"
+kind = "reference"
+architecture = "ppc"
+image_base = 0x82000000
+ghidra_language = "PowerPC:BE:64:Xenon-32addr"
+ghidra_symbols = "full"
+analyze = true
+timestamp = "2014-10-17T23:05:43Z"
+pdb_path = 'R:\fcc-rockies\tmp2\X360\Master\FCLaunch\default.pdb'
+pdb_guid = "E282903D-A461-48D1-8C68-39899925E188"
+pdb_age = 1
+pdb_file_age = 2
+exe = { key = "fc4/exes/[X360] Far Cry 4 [2014-10-17] (PDB)/default.exe", sha256 = "dfe0a1e925e34300fabded23aa1aa4d95be1d9a42608a817dbbb69987d8dbaa9" }
+pdb = { key = "fc4/exes/[X360] Far Cry 4 [2014-10-17] (PDB)/default.pdb", sha256 = "54122458e3e9e64acef6c42030c1b02e1bb469a2f4f73e7ce1998f92b874999d" }
+
+# "Retail" and "Profile" configurations, pinned for cross-checking; not analysed.
+[[build]]
+id = "x360_retail"
+kind = "reference"
+architecture = "ppc"
+image_base = 0x82000000
+ghidra_language = "PowerPC:BE:64:Xenon-32addr"
+ghidra_symbols = "names"
+analyze = false
+timestamp = "2014-10-17T23:05:23Z"
+pdb_path = 'R:\fcc-rockies\tmp2\X360\Retail\FCLaunch\fcx.pdb'
+pdb_guid = "5A9A6F42-9320-4548-BE31-86A01EE99DAC"
+pdb_age = 1
+pdb_file_age = 2
+exe = { key = "fc4/exes/[X360] Far Cry 4 [2014-10-17] (PDB)/fcx.exe", sha256 = "1d8eec0490c839d0eee5fe3716113e20f8b86e112088d129761e5fe858a3a98b" }
+pdb = { key = "fc4/exes/[X360] Far Cry 4 [2014-10-17] (PDB)/fcx.pdb", sha256 = "0ac95a1f4fdd7eb3761a7c3008dedb895e87b9770f9ed4d8cd7fb30ffdab4b54" }
+
+[[build]]
+id = "x360_profile"
+kind = "reference"
+architecture = "ppc"
+image_base = 0x82000000
+ghidra_language = "PowerPC:BE:64:Xenon-32addr"
+ghidra_symbols = "names"
+analyze = false
+timestamp = "2014-10-17T23:06:29Z"
+pdb_path = 'R:\fcc-rockies\tmp2\X360\Profile\FCLaunch\fcx_p.pdb'
+pdb_guid = "7FEE357E-35D3-467B-B19A-EB367C4B1BCA"
+pdb_age = 1
+pdb_file_age = 2
+exe = { key = "fc4/exes/[X360] Far Cry 4 [2014-10-17] (PDB)/fcx_p.exe", sha256 = "b7b0cc3ac197198114a957d1e00de6988976df23d4085b5f5795a4b5d8aa7728" }
+pdb = { key = "fc4/exes/[X360] Far Cry 4 [2014-10-17] (PDB)/fcx_p.pdb", sha256 = "fe6d7f1903f5c97d0bcbc46da974e1fc0ccc3837a89fc323d1c06742bea95bb7" }
+
+# PC x64 prototype (build KIV-FCC-PC-138.0, code changelist 559359), linked 2014-09-20: the game is FC64.dll, loaded
+# by FarCry4.exe. Same platform and compiler family as the target, with every decorated name in its MAP, so it is the
+# bridge from the Xbox 360 types and sources to the target's code. FC64.dll itself is still uploading: when it is in R2
+# add `exe = { key = "fc4/exes/Far Cry 4 (Sep 23, 2014 prototype)/bin/FC64.dll", sha256 = "..." }`,
+# `timestamp` and `analyze = true`.
+[[build]]
+id = "pc_proto"
+kind = "reference"
+architecture = "x64"
+image_base = 0x180000000
+ghidra_symbols = "names"
+analyze = false
+timestamp = "2014-09-20T20:29:19Z"
+map = { key = "fc4/exes/Far Cry 4 (Sep 23, 2014 prototype)/bin/FC64.map", sha256 = "636987a65fbf8dceae19086580872268ff73364c087a815c0ba3487edba5bec3" }

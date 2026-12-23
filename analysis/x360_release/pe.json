@@ -1,0 +1,36 @@
+{
+  "build": "x360_release",
+  "sha256": "8db15c2612085d091f2182fa7f63d61be2323b81f50a12e936173872b7fa675b",
+  "size": 60154368,
+  "image_base": "82000000",
+  "entry_point": "85106AB8",
+  "linker_version": "10.10",
+  "pdb": {
+    "guid": "A5BEA17A-2781-4E05-ADFE-D99CED876604",
+    "age": 1,
+    "path": "R:\\fcc-rockies\\tmp2\\X360\\Release\\FCLaunch\\fcx_r.pdb"
+  },
+  "sections": [
+    ".rdata",
+    ".pdata",
+    "BINKCONS",
+    ".text",
+    "BINK",
+    "RADCODE",
+    "BINKBSS",
+    ".data",
+    ".tls",
+    "BINKDATA",
+    "RADDATA",
+    ".XBMOVIE",
+    ".idata",
+    ".XBLD",
+    ".reloc"
+  ],
+  "imports": [
+    "xbdm.xex@21256.0+1861.0",
+    "xam.xex@21256.0+1861.0",
+    "xboxkrnl.exe@21256.0+1861.0"
+  ],
+  "delay_imports": []
+}

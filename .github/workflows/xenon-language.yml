@@ -1,0 +1,37 @@
+# The Xbox 360 Ghidra language (tools/ghidra/xenon/build_language.py) on the pinned Ghidra: it must decode every Xenon
+# vector instruction in Xenia's table as Xenia decodes it, registers included.
+name: xenon-language
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - tools/ghidra/xenon/**
+      - tools/ghidra/patches/**
+      - tools/ghidra/*.sh
+      - .github/workflows/xenon-language.yml
+
+env:
+  XENIA_COMMIT: 95a5c3ee250f80c3b9d139658649d9ffb6db3eec  # its PowerPC instruction table, BSD-3-Clause
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: "tools\ntarget.toml", sparse-checkout-cone-mode: false }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "25" }
+      - name: Install Ghidra
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: tools/ghidra/install.sh
+      - name: Decode Xenia's table
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/xenia-project/xenia/$XENIA_COMMIT/tools/ppc-instructions.xml" -o /tmp/ppc-instructions.xml
+          python3 tools/ghidra/xenon/test_words.py make /tmp/ppc-instructions.xml /tmp/xt
+          mkdir -p /tmp/proj
+          /opt/ghidra/support/analyzeHeadless /tmp/proj t -import /tmp/xt/words.bin \
+            -loader BinaryLoader -loader-baseAddr 0x82000000 -processor PowerPC:BE:64:Xenon-32addr \
+            -noanalysis -deleteProject -scriptPath tools/ghidra/xenon -postScript TestXenon.java /tmp/xt/ghidra.tsv
+          python3 tools/ghidra/xenon/test_words.py check /tmp/xt/expected.tsv /tmp/xt/ghidra.tsv

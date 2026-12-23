@@ -1,1 +1,13 @@
 # far-cry-4-decomp
+
+Decompilation of Far Cry 4 (2014, Ubisoft; Dunia 2 engine). The final target is the latest Uplay PC release; the
+Xbox 360 builds of October 2014 (full PDBs) and the PC prototype of September 2014 (linker MAP) are the references.
+
+- [AGENTS.md](AGENTS.md): rules, layout, addresses, status ladder
+- [STATUS.md](STATUS.md): progress (generated)
+- [docs/builds.md](docs/builds.md): the builds and what each one gives
+- [docs/symbols.md](docs/symbols.md): what is extracted from the PDBs and the MAP, and how
+- [docs/matching.md](docs/matching.md): how functions are identified across builds
+- [docs/ghidra.md](docs/ghidra.md): the analysis pipeline
+
+No game files are in this repository.
