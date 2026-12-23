@@ -1,6 +1,5 @@
-# Ghidra pipeline: for each build, extract its PDB/MAP tables if they aren't committed yet, import and analyse the exe,
-# export everything, decompile in shards, then commit the results to analysis/<build>/, one build at a time. Runs when
-# the pipeline or target.toml changes, on the builds marked `analyze = true`; a manual run can name any builds.
+# Ghidra pipeline: runs ghidra-build.yml for each build, independently, so a slow or failed build holds up no other.
+# Runs when the pipeline or target.toml changes, on the builds marked `analyze = true`; a manual run can name any builds.
 name: ghidra
 
 on:
@@ -14,12 +13,17 @@ on:
         description: "Decompile again from the committed Ghidra project instead of analysing anew"
         type: boolean
         default: false
+      from_run:
+        description: "Take the finished analysis (artifact raw-<build>) of this run id, and only decompile and publish"
+        required: false
+        default: ""
   push:
     branches: [main]
     paths:
       - target.toml
       - tools/ghidra/**
       - .github/workflows/ghidra.yml
+      - .github/workflows/ghidra-build.yml
 
 # runs for different builds may overlap: each job commits only its own analysis/<build>/. Don't start a second run for
 # a build whose run is still going.
@@ -27,16 +31,15 @@ concurrency:
   group: ghidra-${{ github.sha }}-${{ github.event.inputs.builds }}
   cancel-in-progress: false
 
-env:
-  SHARDS: 10
-  GHIDRA_HEADLESS_MAXMEM: 13G
+permissions:
+  contents: write
+  actions: read
 
 jobs:
   setup:
     runs-on: ubuntu-latest
     outputs:
       builds: ${{ steps.pick.outputs.builds }}
-      shards: ${{ steps.pick.outputs.shards }}
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: "target.toml", sparse-checkout-cone-mode: false }
@@ -50,207 +53,17 @@ jobs:
           builds = os.environ.get("REQUESTED", "").split() or [i for i, b in known.items() if b.get("analyze")]
           builds = [b for b in builds if "exe" in known[b]]
           print("builds=" + json.dumps(builds))
-          print("shards=" + json.dumps([{"build": b, "shard": s} for b in builds for s in range(int(os.environ["SHARDS"]))]))
           PY
 
-  symbols:
+  build:
     needs: setup
-    if: ${{ needs.setup.outputs.builds != '[]' && github.event.inputs.reuse_project != 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
+    if: ${{ needs.setup.outputs.builds != '[]' }}
     strategy:
       fail-fast: false
       matrix:
         build: ${{ fromJSON(needs.setup.outputs.builds) }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: want
-        name: Which tables are missing
-        run: |
-          python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import sys, tomllib
-          sys.path.insert(0, "tools")
-          from tables import parts
-          b = next(b for b in tomllib.load(open("target.toml", "rb"))["build"] if b["id"] == "${{ matrix.build }}")
-          a = f"analysis/{b['id']}"
-          print("pdb=" + ("yes" if "pdb" in b and not parts(f"{a}/pdb/functions.tsv") else "no"))
-          print("map=" + ("yes" if "map" in b and not parts(f"{a}/map/publics.tsv") else "no"))
-          PY
-      - uses: actions/cache@v4
-        if: steps.want.outputs.pdb == 'yes'
-        with:
-          path: ~/.cargo/bin/resymc
-          key: resymc-5be09381-${{ runner.os }}-${{ hashFiles('tools/pdb/resym-*.patch') }}
-      - name: Install llvm and resymc
-        if: steps.want.outputs.pdb == 'yes' || steps.want.outputs.map == 'yes'
-        run: |
-          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q llvm >/dev/null
-          if [ "${{ steps.want.outputs.pdb }}" = yes ] && [ ! -x ~/.cargo/bin/resymc ]; then
-            rustup toolchain install 1.97.0 --profile minimal
-            git clone -q https://github.com/ergrelet/resym /tmp/resym && git -C /tmp/resym checkout -q 5be09381
-            # upstream's type depth pass is exponential on large PDBs; Xbox 360 bit-fields run from the top bit
-            git -C /tmp/resym apply "$GITHUB_WORKSPACE"/tools/pdb/resym-depth-map.patch "$GITHUB_WORKSPACE"/tools/pdb/resym-big-endian-bitfields.patch
-            CFLAGS="-std=gnu17" cargo +1.97.0 install --locked --path /tmp/resym/resymc
-          fi
-      - name: Extract
-        run: |
-          python3 -m pip install -q --break-system-packages pefile
-          b=${{ matrix.build }}
-          python3 tools/fetch_originals.py $b /tmp/in --only exe
-          if [ "${{ steps.want.outputs.pdb }}" = yes ] || [ "${{ steps.want.outputs.map }}" = yes ]; then
-            python3 tools/fetch_originals.py $b /tmp/in --only pdb
-            python3 tools/fetch_originals.py $b /tmp/in --only map
-            pdb=-; [ -f /tmp/in/$b.pdb ] && pdb=/tmp/in/$b.pdb
-            map=-; [ -f /tmp/in/$b.map ] && map=/tmp/in/$b.map
-            python3 tools/pdb/extract.py $b /tmp/in/$b.exe $pdb $map
-            if [ "$map" != - ]; then python3 tools/match/symbols.py x360_release $b; fi
-          fi
-          python3 tools/inventory.py $b /tmp/in/$b.exe
-      - uses: actions/upload-artifact@v4
-        with: { name: "symbols-${{ matrix.build }}", path: "analysis/${{ matrix.build }}", retention-days: 5 }
-
-  analyze:
-    needs: [setup, symbols]
-    if: ${{ !cancelled() && needs.setup.outputs.builds != '[]' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 350
-    strategy:
-      fail-fast: false
-      matrix:
-        build: ${{ fromJSON(needs.setup.outputs.builds) }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "25" }
-      - name: Install Ghidra
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: tools/ghidra/install.sh
-      - name: Restore the committed project
-        if: github.event.inputs.reuse_project == 'true'
-        run: |
-          g=analysis/${{ matrix.build }}/ghidra; mkdir -p /tmp/raw
-          cat $g/project.tar.zst.part-* > /tmp/raw/project.tar.zst
-          echo "$(cat $g/project.tar.zst.sha256)  /tmp/raw/project.tar.zst" | sha256sum -c
-      - uses: actions/download-artifact@v4
-        if: github.event.inputs.reuse_project != 'true'
-        with: { name: "symbols-${{ matrix.build }}", path: "analysis/${{ matrix.build }}" }
-      - name: Analyze and export
-        if: github.event.inputs.reuse_project != 'true'
-        timeout-minutes: 335  # a Ghidra that hit an error can hang instead of exiting
-        run: |
-          b=${{ matrix.build }}
-          mkdir -p /tmp/proj /tmp/raw
-          cfg() { python3 -c "import tomllib; b=[b for b in tomllib.load(open('target.toml','rb'))['build'] if b['id']=='$b'][0]; print(b.get('$1', '$2'))"; }
-          mode=$(cfg ghidra_symbols names); lang=$(cfg ghidra_language ""); a="$GITHUB_WORKSPACE/analysis/$b"
-          # the exe alone in the import folder: Ghidra's PDB analyzer would load a PDB lying beside it on its own
-          python3 tools/fetch_originals.py $b /tmp/in --only exe
-          args=()
-          if [ -n "$lang" ]; then args+=(-processor "$lang"); fi
-          case "$mode" in
-            blind) args+=(-preScript ApplySymbols.java "$a" blind) ;;
-            names) args+=(-preScript ApplySymbols.java "$a") ;;
-            full)  args+=(-preScript ApplySymbols.java "$a")
-                   python3 tools/fetch_originals.py $b /tmp/pdb --only pdb
-                   python3 tools/pdb/repack.py /tmp/pdb/$b.pdb /tmp/pdb/work.pdb && rm /tmp/pdb/$b.pdb
-                   args+=(-preScript PrepPdb.java /tmp/pdb/work.pdb) ;;
-            *) echo "::error::ghidra_symbols = $mode"; exit 1 ;;
-          esac
-          if [ "$(cfg architecture x64)" = ppc ]; then args+=(-postScript SeedCodeRefs.java "$a"); fi
-          # what fills the heap, every three minutes, for when it runs out
-          ( while sleep 180; do p=$(pgrep -x java | head -1); [ -n "$p" ] && { date -u +%T; jcmd $p GC.class_histogram | sed -n '1,14p;$p'; } >> /tmp/raw/heap.log 2>&1; done ) &
-          /opt/ghidra/support/analyzeHeadless /tmp/proj fc4 -import /tmp/in/$b.exe \
-            -scriptPath tools/ghidra -preScript PrepAnalysis.java "${args[@]}" \
-            -postScript ExportAll.java /tmp/raw \
-            -analysisTimeoutPerFile 16500 -log /tmp/raw/analyze.log -scriptlog /tmp/raw/analyze-scripts.log
-          test -s /tmp/raw/export.complete || { echo "::error::Ghidra produced no complete export; see analyze.log"; exit 1; }
-          python3 tools/ghidra/check_export.py $b /tmp/raw/functions.tsv
-          tar -C /tmp/proj -cf - . | zstd -q -T0 -12 -o /tmp/raw/project.tar.zst
-          ls -la /tmp/raw; df -h /
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "raw-${{ matrix.build }}", path: /tmp/raw, retention-days: 7 }
-
-  decompile:
-    needs: [setup, analyze]
-    if: ${{ !cancelled() && needs.setup.outputs.builds != '[]' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 350
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.setup.outputs.shards) }}
-    steps:
-      - uses: actions/checkout@v4
-        with: { sparse-checkout: "tools\ntarget.toml", sparse-checkout-cone-mode: false }
-      - uses: actions/download-artifact@v4
-        with: { name: "raw-${{ matrix.build }}", path: /tmp/raw }
-      - run: test -s /tmp/raw/project.tar.zst || { echo "::error::no analysed project"; exit 1; }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "25" }
-      - name: Install Ghidra
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: tools/ghidra/install.sh
-      - name: Decompile shard
-        timeout-minutes: 320
-        run: |
-          mkdir -p /tmp/proj /tmp/out
-          zstd -dc /tmp/raw/project.tar.zst | tar -C /tmp/proj -xf - && rm -r /tmp/raw
-          /opt/ghidra/support/analyzeHeadless /tmp/proj fc4 -process ${{ matrix.build }}.exe -noanalysis -readOnly \
-            -scriptPath tools/ghidra \
-            -postScript Decompile.java /tmp/out/decomp-${{ matrix.shard }}.jsonl ${{ matrix.shard }} $SHARDS 90 \
-            -log /tmp/out/decompile-${{ matrix.shard }}.log -scriptlog /tmp/out/decompile-${{ matrix.shard }}-scripts.log
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "decomp-${{ matrix.build }}-${{ matrix.shard }}", path: /tmp/out, retention-days: 7 }
-
-  publish:
-    needs: [setup, symbols, analyze, decompile]
-    # not after a cancel: a cancelled run's partial output must not overwrite good results
-    if: ${{ !cancelled() && needs.setup.outputs.builds != '[]' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    permissions: { contents: write }
-    strategy:
-      fail-fast: false
-      max-parallel: 1  # one commit and push per build: a push over 2 GB is refused
-      matrix:
-        build: ${{ fromJSON(needs.setup.outputs.builds) }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { pattern: "*-${{ matrix.build }}*", path: /tmp/art }
-      - name: Assemble and push analysis/<build>/
-        run: |
-          b=${{ matrix.build }}; raw=/tmp/assembled; mkdir -p $raw analysis/$b
-          if [ -d /tmp/art/symbols-$b ]; then cp -r /tmp/art/symbols-$b/. analysis/$b/; fi
-          mv /tmp/art/raw-$b/* $raw/ 2>/dev/null || true
-          for d in /tmp/art/decomp-$b-*; do mv $d/* $raw/ 2>/dev/null || true; done
-          mkdir -p analysis/$b/logs analysis/$b/ghidra
-          for l in $raw/*.log; do [ -f "$l" ] && tail -c 2000000 "$l" > analysis/$b/logs/$(basename "$l"); done
-          if [ -f $raw/export.complete ]; then
-            python3 tools/ghidra/publish.py $b $raw
-            # the Ghidra project; restore with: cat project.tar.zst.part-* | zstd -d | tar -x
-            rm -f analysis/$b/ghidra/project.*
-            split -b 95m -d -a 2 $raw/project.tar.zst analysis/$b/ghidra/project.tar.zst.part-
-            sha256sum $raw/project.tar.zst | cut -d' ' -f1 > analysis/$b/ghidra/project.tar.zst.sha256
-          fi
-          rm -rf $raw /tmp/art
-          python3 tools/status.py > /dev/null
-          find analysis -size +99M -print | grep . && { echo "::error::file over GitHub's limit"; exit 1; }
-          git config user.name "ghidra-pipeline"
-          git config user.email "ghidra-pipeline@users.noreply.github.com"
-          git add -A analysis/$b STATUS.md
-          git diff --cached --quiet && { echo "nothing to commit"; exit 0; }
-          git commit -q -m "Ghidra analysis of $b (${{ github.sha }})"
-          # analysis/$b is this job's alone (generated), so replaying the commit on a newer main
-          # can only conflict in STATUS.md, which is regenerated
-          for i in 1 2 3 4 5; do
-            git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0
-            mine=$(git rev-parse HEAD)
-            git fetch -q --depth=1 origin "$GITHUB_REF_NAME" && git reset -q --hard FETCH_HEAD
-            rm -rf analysis/$b && git checkout -q $mine -- analysis/$b
-            python3 tools/status.py > /dev/null
-            git add -A analysis/$b STATUS.md && git commit -q -m "Ghidra analysis of $b (${{ github.sha }})"
-            sleep $((10 * i))
-          done
-          exit 1
+    uses: ./.github/workflows/ghidra-build.yml
+    with:
+      build: ${{ matrix.build }}
+      reuse_project: ${{ github.event.inputs.reuse_project == 'true' }}
+      from_run: ${{ github.event.inputs.from_run || '' }}

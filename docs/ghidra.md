@@ -1,6 +1,6 @@
 # Ghidra pipeline
 
-`.github/workflows/ghidra.yml`, on Ghidra **12.2** (needs JDK 25), for builds with `analyze = true` or named in a
+`.github/workflows/ghidra.yml` (each build runs `ghidra-build.yml` on its own), on Ghidra **12.2** (needs JDK 25), for builds with `analyze = true` or named in a
 manual run: extract PDB/MAP tables if they aren't committed, analyse, export, decompile in shards, commit
 `analysis/<build>/`. One commit and push per build. Set `analyze` back to `false` once a build's analysis is in.
 
