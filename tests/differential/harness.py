@@ -23,6 +23,7 @@ from unicorn import UC_ARCH_X86, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, UC_MODE_64, Uc
 from unicorn import x86_const as X
 
 ROOT = Path(__file__).resolve().parents[2]
+pefile.MAX_SYMBOL_NAME_LENGTH = 8192  # template functions' decorated names pass pefile's 512
 sys.path.insert(0, str(ROOT / "tools"))
 from tables import read_tsv  # noqa: E402
 
@@ -175,6 +176,8 @@ class Image:
         self.base = self.pe.OPTIONAL_HEADER.ImageBase
         self.data = bytes(self.pe.get_memory_mapped_image())
         self.size = (max(self.pe.OPTIONAL_HEADER.SizeOfImage, len(self.data)) + 0xFFF) & ~0xFFF
+        self.rdata = next(((x.VirtualAddress, x.VirtualAddress + x.Misc_VirtualSize) for x in self.pe.sections
+                           if x.Name.startswith(b".rdata")), (0, 0))
         self.exports = {}
         if hasattr(self.pe, "DIRECTORY_ENTRY_EXPORT"):
             self.exports = {e.name.decode(): self.base + e.address
@@ -283,6 +286,7 @@ class Machine:
                     sys.exit(f"{plain}: neither an import nor a global of {build}")
                 slot, target = self.recon.exports[n], at[plain] if r["kind"] == "import" else self.vas[plain][0]
             mu.mem_write(slot, struct.pack("<Q", target))
+        self.literals, self.empty_literal = {}, {"pc_proto": 0x1825B1F12}.get(build)  # ""
         # ours -> the original's, for everything src/ defines that the original has once
         pairs = [(va, self.vas[n][0]) for n, va in self.recon.exports.items() if len(self.vas.get(n, [])) == 1]
         self.set_pairs(pairs)
@@ -309,6 +313,9 @@ class Machine:
         if not self.recon.base <= v < self.recon.base + self.recon.size:
             return v
         i = bisect_right(self.all_exports, v) - 1
+        if i < 0 or self.all_exports[i] != v:
+            if (literal := self.literal(v)) is not None:
+                return literal
         if i < 0:
             return v
         start = self.all_exports[i]
@@ -316,6 +323,21 @@ class Machine:
         while j >= 0 and self.pair_keys[j] == start:
             return self.pairs[j][1] + (v - start)
         return v
+
+    def literal(self, v):
+        """The original's address of the string literal at `v` in the reconstruction, or None: neither linker names them,
+        and the original keeps one copy of each."""
+        if v not in self.literals:
+            data, at, found = self.recon.data, v - self.recon.base, None
+            text = data[at:data.find(b"\0", at)]
+            if at and data[at - 1] == 0 and self.recon.rdata[0] <= at < self.recon.rdata[1]:
+                if not text:
+                    found = self.empty_literal
+                elif all(32 <= c < 127 for c in text):
+                    i = self.original.data.find(b"\0" + text + b"\0", self.original.rdata[0])
+                    found = self.original.base + i + 1 if i >= 0 else None
+            self.literals[v] = found
+        return self.literals[v]
 
     def canon_bytes(self, va, data):
         """Memory with every aligned pointer into the reconstruction turned into the original's."""
@@ -328,6 +350,8 @@ class Machine:
 
     # --- memory
     def read(self, va, n):
+        if n > HEAP_SIZE:  # a wild length: it would fault, but not before taking all the memory there is
+            raise CallFailed(f"{n:X} bytes read at {va:X}")
         return bytes(self.mu.mem_read(va, n))
 
     def u64(self, va):
