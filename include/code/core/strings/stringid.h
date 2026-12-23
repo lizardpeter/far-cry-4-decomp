@@ -10,6 +10,8 @@ public:
     static const uint32 InvalidID = 0xFFFFFFFF;
 
     __forceinline CStringID() : m_value(InvalidID) {}
+    __forceinline CStringID(const CStringID& id) : m_value(id.m_value) {}  // written out: it is passed by reference
+    __forceinline CStringID& operator=(const CStringID& id) { m_value = id.m_value; return *this; }
     __forceinline CStringID(uint32 id) : m_value(id) {}
     __forceinline CStringID(const char* content) { SetContent(content, false, false); }
     __forceinline CStringID(const char* content, uint32 length) { SetContent(content, false, false, length); }

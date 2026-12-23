@@ -3,7 +3,6 @@
 #include "code/core/mem/memmng.h"
 
 FC4_CRT float fmodf(float x, float y);
-inline void* operator new(uint64, void* at) { return at; }
 
 namespace Gear {
 namespace System {
