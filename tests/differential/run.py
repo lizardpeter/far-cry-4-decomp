@@ -57,6 +57,8 @@ def run_case(m, case):
     """(None or what differs, inputs used, inputs skipped)"""
     va, ours = m.vas[case["name"]][0], m.recon.exports[case["name"]]
     m.use(case.get("fakes"), case.get("observe"), case.get("imports"), case.get("real", ()))
+    for f in (va, ours):  # never a stand-in for the function under test, which the linker may have folded with one
+        m.fakes.pop(f, None)
     used = skipped = 0
     m.reset()
 

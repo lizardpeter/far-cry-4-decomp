@@ -123,7 +123,8 @@ def main():
         if name.startswith("__imp_"):
             plain = name.removeprefix("__imp_")
             rows = original.get(plain, [])
-            data = any("f" not in r["flags"] for r in rows)
+            # the MAP has an import's slot; `exit` is a variable of the game's too
+            data = name not in original and any("f" not in r["flags"] for r in rows)
             if data and len(rows) > 1:
                 sys.exit(f"{plain}: FC4_EXTERN of a name with {len(rows)} addresses")
             slots.append((name, "data" if data else "import"))

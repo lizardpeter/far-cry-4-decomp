@@ -23,7 +23,6 @@ public:
 protected:
     virtual void DeleteRefCounted() { delete this; }
 
-private:
     uint32 m_nRefCounter;
 };
 FC4_SIZE(CRefCounted, 0x10);

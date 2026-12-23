@@ -1,20 +1,42 @@
-// code/graphicstoolbox/config/renderconfig.h (partial)
+// CRenderConfig, partial: what the device and the cameras read. Offsets from its RegisterProperties (18014ADE0).
 #pragma once
-#include "fc4.h"
+#include "code/core/containers/string.h"
 
 class CRenderConfig {
 public:
     static __forceinline CRenderConfig* GetInstance() { return ms_instance; }
+    uint32 GetResolutionX() const;
+    uint32 GetResolutionY() const;
+    uint32 GetWindowResolutionX() const;
+    uint32 GetWindowResolutionY() const;
+    void UpdateLimitsQuality(const ndStringBase<char>& limits);
     // Whether a wide picture is boxed into 16:9. Never across several monitors.
     uint32 IsForceWidescreenNotMultimonitor() const;
 
-    char unk_00[0x48];
+    unsigned char unk_0[0x28];
+    uint32 m_startFullscreen;
+    uint32 m_useD3D11;
+    uint32 m_borderless;
+    uint32 m_vsync;            // "VSync": number of vsync intervals, 0 for off
+    uint32 m_vsyncTearWindow;  // "VSyncWindow", percentage; only the Xbox 360 device uses it
+    uint32 m_vsyncMode;        // "VSyncMode"; not in the Xbox 360 build
+    uint32 m_refreshRate;
+    uint32 unk_44;
     uint32 m_forceWidescreenLetterbox;
     uint32 m_forceWidescreenFOV;          // fields of view are for 16:9 and widen with the picture
     uint32 m_overrideForceWidescreenFOV;  // no they don't
     float m_fovScaleFactor;               // the player's setting
+    unsigned char unk_58[0x114 - 0x58];
+    uint32 m_GPUMaxBufferedFrames;  // read by CGPUTiming, not by the device
+    unsigned char unk_118[0x1bc - 0x118];
+    bool m_useTrippleBuffering;  // "UseTrippleBuffering" [sic]
 
 protected:
     FC4_EXTERN_MEMBER CRenderConfig* ms_instance;
 };
+FC4_OFFSET(CRenderConfig, m_startFullscreen, 0x28);
+FC4_OFFSET(CRenderConfig, m_refreshRate, 0x40);
+FC4_OFFSET(CRenderConfig, m_forceWidescreenLetterbox, 0x48);
 FC4_OFFSET(CRenderConfig, m_fovScaleFactor, 0x54);
+FC4_OFFSET(CRenderConfig, m_GPUMaxBufferedFrames, 0x114);
+FC4_OFFSET(CRenderConfig, m_useTrippleBuffering, 0x1bc);
