@@ -41,7 +41,10 @@ public:
     GearBasicString& Erase(uint64 position, uint64 count);
     void Replace(uint64 position, uint64 count, const CharType* string);
 
-    __forceinline const CharType* CStr() const { return m_block ? m_block->data : ""; }
+    __forceinline const CharType* CStr() const {
+        static const CharType EMPTY_STRING = 0;
+        return m_block ? m_block->data : &EMPTY_STRING;
+    }
 
     // private in the original; public here so that inlined callers can be written
     StringBlock* m_block;

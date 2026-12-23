@@ -186,8 +186,13 @@ class Image:
 class World:
     """Builds the memory one call starts from, the same for both sides. Heap memory is zero until written."""
 
-    def __init__(self, m):
-        self.m = m
+    def __init__(self, m, ours=False):
+        self.m, self.ours = m, ours
+
+    def here(self, name):
+        """Like `va`, but in the image under test. For a pointer that the code compares with a global's address or
+        subtracts one from: the two copies of a global are at two addresses."""
+        return self.m.recon.exports[name] if self.ours and name in self.m.recon.exports else self.va(name)
 
     def alloc(self, data):
         """A new block holding `data` (bytes) or that many zero bytes; returns its address."""
