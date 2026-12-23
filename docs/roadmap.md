@@ -1,7 +1,7 @@
 # Enhanced build: roadmap
 
-The enhanced build is the faithful code plus deliberate changes in `enhanced/` (see AGENTS.md). It starts once a feature's
-prerequisites below are `matches`. The feature set follows the Black Ops II project's.
+The enhanced build is the faithful code plus deliberate changes in `enhanced/`, loaded as a drop-in DLL
+([enhanced-build.md](enhanced-build.md)). A feature starts once its prerequisites below are `matches`. The feature set follows the Black Ops II project's.
 
 | Feature | What it means here | Decompile first |
 |---|---|---|

@@ -1,0 +1,13 @@
+// For files under enhanced/: a function defined there with an original function's signature replaces it in the game.
+#pragma once
+#include "fc4.h"
+
+// The original of a function that is replaced, to be called from its replacement:
+//     FC4_ORIGINAL(void, OriginalFoo, "?Foo@CBar@@QEAAXH@Z", CBar* self, int value);
+// The build refuses this if the original's first instructions can't be moved.
+#define FC4_ORIGINAL(ret, alias, decorated, ...) \
+    extern "C" __declspec(dllimport) ret alias(__VA_ARGS__) __asm__("original$" decorated)
+
+// A line in fc4_enhanced.log, next to the game's exe.
+void EnhancedLog(const char* text);
+void EnhancedLog(const char* text, uint64 hex);

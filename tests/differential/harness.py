@@ -139,6 +139,7 @@ MODELS = {
     "strchr": _find, "strrchr": lambda r: _find(r, True), "strstr": _strstr,
     "sin": _double(lambda x: math.sin(x)), "cos": _double(lambda x: math.cos(x)),
     "tan": _double(lambda x: math.tan(x)), "atan": _double(lambda x: math.atan(x)),
+    "exp": _double(lambda x: math.exp(x)),
     "atan2": _double(lambda y, x: math.atan2(y, x)), "floor": _double(lambda x: float(math.floor(x))),
     "ceil": _double(lambda x: float(math.ceil(x))),
     "sinf": _float(lambda x: math.sin(x)), "cosf": _float(lambda x: math.cos(x)),
@@ -244,12 +245,16 @@ class World:
 
 
 class Machine:
-    def __init__(self, build, originals):
+    def __init__(self, build, originals, enhanced=False):
+        """`enhanced`: the DLL of tools/build_enhanced.py in place of the reconstruction."""
         spec = next(b for b in tomllib.loads((ROOT / "target.toml").read_text())["build"] if b["id"] == build)
         exe = Path(originals) / f"{build}.exe"
         if hashlib.sha256(exe.read_bytes()).hexdigest() != spec["exe"]["sha256"]:
             sys.exit(f"{exe} is not the original in target.toml")
-        self.original, self.recon = Image(exe), Image(ROOT / "build" / build / "recon.dll")
+        out = ROOT / "build" / build / ("enhanced" if enhanced else ".")
+        self.original, self.recon = Image(exe), Image(out / ("XINPUT9_1_0.dll" if enhanced else "recon.dll"))
+        if enhanced:  # its slots hold the original's addresses already
+            self.recon.exports = {r["name"]: int(r["va"], 16) for r in read_tsv(out / "symbols.tsv")}
         self.vas = {}
         for r in read_tsv(ROOT / "analysis" / build / "map" / "publics.tsv"):
             self.vas.setdefault(r["name"], []).append(int(r["va"], 16))
@@ -266,14 +271,14 @@ class Machine:
         mu.mem_write(TEB + 0x58, struct.pack("<Q", TLS))
         mu.mem_write(TLS, struct.pack("<Q", TLS + 0x1000))
         mu.reg_write(X.UC_X86_REG_GS_BASE, TEB)
-        names = sorted(set(self.original.imports.values()))
+        names = sorted(set(self.original.imports.values()) | set(self.recon.imports.values()))
         mu.mem_map(STUBS, (16 * len(names) + 0xFFF) & ~0xFFF)
         mu.mem_write(STUBS, b"\xC3" * (16 * len(names)))
         at = {n: STUBS + 16 * i for i, n in enumerate(names)}
         self.stubs = {va: n for n, va in at.items()}
-        for slot, name in self.original.imports.items():
+        for slot, name in [*self.original.imports.items(), *self.recon.imports.items()]:
             mu.mem_write(slot, struct.pack("<Q", at[name]))
-        for r in read_tsv(ROOT / "build" / build / "slots.tsv"):
+        for r in [] if enhanced else read_tsv(out / "slots.tsv"):
             n = r["name"]
             if r["kind"] == "function":
                 slot, target = self.recon.exports["slot$" + n], self.vas[n][0]

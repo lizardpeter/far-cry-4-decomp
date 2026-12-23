@@ -18,9 +18,9 @@ If a generated file is wrong, fix the script that wrote it and re-run. Don't pat
 | `target.toml` | Every original build: kind, architecture, R2 keys, SHA-256, PDB identity, Ghidra settings, `analyze` flag |
 | `analysis/<build>/` | PE inventory (`pe.json`, `pdata.tsv`), PDB/MAP tables (`pdb/`, `map/`), `match/`, `functions.tsv`, `pseudocode/`, `disasm.tar.xz.part-*`, `ghidra/`, `logs/` |
 | `src/`, `include/` | Faithful behaviour, original quirks included, mirroring the original tree (`code/engine/...`) |
-| `enhanced/` | (with the first enhancement) overrides for intentional changes, same layout as `src/` |
+| `enhanced/` | Overrides for intentional changes, same layout as `src/`, built into a drop-in DLL (docs/enhanced-build.md) |
 | `tests/differential/` | Reconstructions against the original code, in an emulator (docs/verification.md) |
-| `records/` | `functions.tsv` (status), `names.tsv` (reviewed identifications), `bugs.tsv`, later `patches.tsv` |
+| `records/` | `functions.tsv` (status), `names.tsv` (reviewed identifications), `bugs.tsv`, `patches.tsv` (what the enhanced build changes) |
 | `tools/` | Fetching, inventory, PDB/MAP extraction, Ghidra scripts, matching, records check, status, graph |
 
 Tables over 45 MB are split into `<name>.part-NN.tsv`, each with the header. Read and write every table with

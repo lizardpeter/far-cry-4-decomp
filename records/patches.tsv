@@ -1,0 +1,3 @@
+id	functions	kind	bugs	description	test
+P0001	18001D1D0 DeltaInterpolateTo	bugfix	B0002	Smoothing towards a target gives the same result at every frame rate: exponential decay instead of a share of the distance per frame, and no early jump to the target.	tests/enhanced/test_core.py
+P0002	180001090 CreateCRC(rawData, len); 1800010D0 CreateCRCNoCase(rawData, len); 180001230 CreateCRC64(rawData, len)	bugfix	B0001	Lengths of 2 GB and more are checksummed instead of skipped.	tests/enhanced/test_core.py

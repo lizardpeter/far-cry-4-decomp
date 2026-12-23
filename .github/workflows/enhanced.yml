@@ -1,0 +1,65 @@
+# The enhanced DLL builds, its replacements pass their tests, and Windows loads it into the original exe
+# (docs/enhanced-build.md).
+name: enhanced
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [enhanced/**, include/**, tests/**, records/patches.tsv, tools/build_enhanced.py, tools/build_recon.py, target.toml, .github/workflows/enhanced.yml]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /enhanced
+            /include
+            /tests
+            /tools
+            /records
+            /target.toml
+            /analysis/pc_proto/map
+      - name: Install clang, lld and the emulator
+        run: |
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q clang lld llvm >/dev/null
+          python3 -m pip install -q --break-system-packages pefile unicorn capstone
+      - run: python3 tools/fetch_originals.py pc_proto originals --only exe
+      - run: python3 tools/build_enhanced.py
+      - run: python3 tests/enhanced/run.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fc4-enhanced-pc_proto
+          path: build/pc_proto/enhanced/XINPUT9_1_0.dll
+          if-no-files-found: error
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: fc4-enhanced-pc_proto, path: enhanced}
+      - name: Install the runtimes the game ships installers for
+        run: choco install vcredist2010 directx -y --no-progress | Select-Object -Last 5
+      - name: Start the original exe with the DLL next to it
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory game | Out-Null
+          $base = "https://r2.houseofkublai.com/fc4/exes/Far%20Cry%204%20(Sep%2023,%202014%20prototype)/bin/"
+          foreach ($f in "FarCry464.exe","FC64.dll","GFSDK_GodraysLib.x64.dll","GFSDK_SSAO.win64.dll","GFSDK_ShadowLib.win64.dll","GFSDK_TXAA.win64.dll","bink2w64.dll","uplay_r1_loader64.dll") {
+            Invoke-WebRequest "$base$f" -OutFile "game/$f"
+          }
+          Copy-Item enhanced/XINPUT9_1_0.dll game/
+          Set-Content game/fc4_enhanced.ini "[enhanced]`ncount_calls=1"
+          Set-Location game
+          # Without Uplay the game ends at its own check; everything before that is what this looks at.
+          $p = Start-Process ./FarCry464.exe -WorkingDirectory . -PassThru
+          if (-not $p.WaitForExit(60000)) { "still running after a minute"; $p.Kill(); Start-Sleep 2 }
+          "exit code {0:X}" -f $p.ExitCode
+          if (-not (Test-Path fc4_enhanced.log)) { throw "the DLL never ran" }
+          Get-Content fc4_enhanced.log
+          if (-not (Select-String -Quiet "^functions replaced: [1-9A-F]" fc4_enhanced.log)) { throw "nothing was replaced" }
