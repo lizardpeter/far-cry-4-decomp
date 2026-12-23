@@ -1,0 +1,76 @@
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> JVM max heap: 13312 MB, processors: 4  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: PowerPC Constant Reference Analyzer.Require pointer param data type = false  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: PowerPC Constant Reference Analyzer.Stored Value Pointer analysis = true  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: PowerPC Constant Reference Analyzer.Restrict Address to same 256M page = false  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: Stack.Max Threads = 2  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: PowerPC Constant Reference Analyzer.Propagate r30 register value = false  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: PowerPC Constant Reference Analyzer.Switch Table Recovery = true  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: PowerPC Constant Reference Analyzer.Trust values read from writable memory = true  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: PowerPC Constant Reference Analyzer.Mark dual instruction references = false  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: Stack.Create Local Variables = true  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: PowerPC Constant Reference Analyzer.Speculative reference max = 256  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: Decompiler Switch Analysis.Analysis Decompiler Timeout (sec) = 60  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: PowerPC Constant Reference Analyzer.Create Data from pointer = false  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: Stack = true  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: PowerPC Constant Reference Analyzer = true  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: PowerPC Constant Reference Analyzer.Propagate r2 register value = false  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: PowerPC Constant Reference Analyzer.Max Threads = 2  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> set PowerPC Constant Reference Analyzer.Max Threads = 1  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: Decompiler Switch Analysis = true  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: PowerPC Constant Reference Analyzer.Min absolute reference = 4  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: PowerPC Constant Reference Analyzer.Function parameter/return Pointer analysis = true  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: PowerPC Constant Reference Analyzer.Speculative reference min = 1024  
+2026-12-23 18:05:41 INFO  PrepAnalysis.java> option: Stack.Create Param Variables = false  
+2026-12-23 18:05:42 INFO  ApplySymbols.java> Non-Returning Functions - Discovered turned off; PowerPC save/restore call fixup xenon_save_restore  
+2026-12-23 18:12:04 INFO  ApplySymbols.java> ApplySymbols: 231766 addresses, 231609 functions created, 231419 named, 0 failed, 636 save/restore helpers  
+2026-12-23 18:12:05 INFO  PrepPdb.java> PDB set: /tmp/pdb/work.pdb  
+2026-12-23 19:32:12 INFO  SeedCodeRefs.java> SeedCodeRefs: round 1, 46 functions created from 54799 code references (0 inside another function's body, which was recomputed)  
+2026-12-23 19:32:13 INFO  SeedCodeRefs.java> SeedCodeRefs: round 2, 0 functions created from 54799 code references (0 inside another function's body, which was recomputed)  
+2026-12-23 19:32:13 INFO  SeedCodeRefs.java> SeedCodeRefs: 46 functions created  
+2026-12-23 19:32:16 INFO  ExportAll.java> exported 5000 functions  
+2026-12-23 19:32:17 INFO  ExportAll.java> exported 10000 functions  
+2026-12-23 19:32:19 INFO  ExportAll.java> exported 15000 functions  
+2026-12-23 19:32:21 INFO  ExportAll.java> exported 20000 functions  
+2026-12-23 19:32:23 INFO  ExportAll.java> exported 25000 functions  
+2026-12-23 19:32:25 INFO  ExportAll.java> exported 30000 functions  
+2026-12-23 19:32:26 INFO  ExportAll.java> exported 35000 functions  
+2026-12-23 19:32:29 INFO  ExportAll.java> exported 40000 functions  
+2026-12-23 19:32:31 INFO  ExportAll.java> exported 45000 functions  
+2026-12-23 19:32:34 INFO  ExportAll.java> exported 50000 functions  
+2026-12-23 19:32:35 INFO  ExportAll.java> exported 55000 functions  
+2026-12-23 19:32:38 INFO  ExportAll.java> exported 60000 functions  
+2026-12-23 19:32:40 INFO  ExportAll.java> exported 65000 functions  
+2026-12-23 19:32:42 INFO  ExportAll.java> exported 70000 functions  
+2026-12-23 19:32:44 INFO  ExportAll.java> exported 75000 functions  
+2026-12-23 19:32:46 INFO  ExportAll.java> exported 80000 functions  
+2026-12-23 19:32:48 INFO  ExportAll.java> exported 85000 functions  
+2026-12-23 19:32:50 INFO  ExportAll.java> exported 90000 functions  
+2026-12-23 19:32:52 INFO  ExportAll.java> exported 95000 functions  
+2026-12-23 19:32:54 INFO  ExportAll.java> exported 100000 functions  
+2026-12-23 19:32:57 INFO  ExportAll.java> exported 105000 functions  
+2026-12-23 19:32:59 INFO  ExportAll.java> exported 110000 functions  
+2026-12-23 19:33:01 INFO  ExportAll.java> exported 115000 functions  
+2026-12-23 19:33:03 INFO  ExportAll.java> exported 120000 functions  
+2026-12-23 19:33:05 INFO  ExportAll.java> exported 125000 functions  
+2026-12-23 19:33:08 INFO  ExportAll.java> exported 130000 functions  
+2026-12-23 19:33:09 INFO  ExportAll.java> exported 135000 functions  
+2026-12-23 19:33:12 INFO  ExportAll.java> exported 140000 functions  
+2026-12-23 19:33:14 INFO  ExportAll.java> exported 145000 functions  
+2026-12-23 19:33:16 INFO  ExportAll.java> exported 150000 functions  
+2026-12-23 19:33:18 INFO  ExportAll.java> exported 155000 functions  
+2026-12-23 19:33:21 INFO  ExportAll.java> exported 160000 functions  
+2026-12-23 19:33:23 INFO  ExportAll.java> exported 165000 functions  
+2026-12-23 19:33:25 INFO  ExportAll.java> exported 170000 functions  
+2026-12-23 19:33:28 INFO  ExportAll.java> exported 175000 functions  
+2026-12-23 19:33:31 INFO  ExportAll.java> exported 180000 functions  
+2026-12-23 19:33:33 INFO  ExportAll.java> exported 185000 functions  
+2026-12-23 19:33:36 INFO  ExportAll.java> exported 190000 functions  
+2026-12-23 19:33:40 INFO  ExportAll.java> exported 195000 functions  
+2026-12-23 19:33:44 INFO  ExportAll.java> exported 200000 functions  
+2026-12-23 19:33:46 INFO  ExportAll.java> exported 205000 functions  
+2026-12-23 19:33:47 INFO  ExportAll.java> exported 210000 functions  
+2026-12-23 19:33:47 INFO  ExportAll.java> exported 215000 functions  
+2026-12-23 19:33:48 INFO  ExportAll.java> exported 220000 functions  
+2026-12-23 19:33:49 INFO  ExportAll.java> exported 225000 functions  
+2026-12-23 19:33:49 INFO  ExportAll.java> exported 230000 functions  
+2026-12-23 19:33:50 INFO  ExportAll.java> functions: 234064  
