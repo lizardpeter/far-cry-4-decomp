@@ -13,3 +13,5 @@ public:
     static bool AddressInFrameAlloc(void* adrs);
     static bool AddressOnStack(void* adrs);
 };
+
+__forceinline void* operator new(uint64, void* p) noexcept { return p; }

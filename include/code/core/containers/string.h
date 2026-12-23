@@ -13,6 +13,13 @@ public:
     __forceinline ndStringBase(const ndStringBase& s) : m_container(s.m_container) {}
     __forceinline ndStringBase& operator=(const T* s) { m_container.AssignFromCharType(s); return *this; }
 
+    __forceinline ndStringBase& operator=(const ndStringBase& s) { m_container = s.m_container; return *this; }
+    __forceinline ndStringBase& operator+=(const ndStringBase& s) {
+        if (s.m_container.m_block)
+            m_container.InternalAppend(s.m_container.m_block->data, s.m_container.m_block->length);
+        return *this;
+    }
+
     uint32 Length() const;
     uint32 Size() const;
     const T* c_str() const;

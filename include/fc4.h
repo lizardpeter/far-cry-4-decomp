@@ -15,7 +15,8 @@ using uint64 = unsigned long long;
 #define FC4_EXTERN_MEMBER static __declspec(dllimport)
 #define FC4_EXTERN_STATIC(type, name, ...) extern __declspec(dllimport) type name __VA_ARGS__ __asm__(#name)
 
-// Checks a member's offset against the original's PC code.
+// Checks a member's offset against the original's PC code. Classes with virtual functions included.
+#pragma clang diagnostic ignored "-Winvalid-offsetof"
 #define FC4_OFFSET(cls, member, offset) static_assert(__builtin_offsetof(cls, member) == offset, #cls "::" #member)
 #define FC4_SIZE(cls, size) static_assert(sizeof(cls) == size, "sizeof " #cls)
 
