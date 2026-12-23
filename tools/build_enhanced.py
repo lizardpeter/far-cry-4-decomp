@@ -3,7 +3,7 @@
 
     python3 tools/build_enhanced.py [--build pc_proto] [--originals originals]
 
-Needs clang, lld and llvm. Writes build/<build>/enhanced/:
+Needs clang 18, lld and llvm. Writes build/<build>/enhanced/:
 
     XINPUT9_1_0.dll    goes next to the game's exe
     redirects.tsv      every function it replaces

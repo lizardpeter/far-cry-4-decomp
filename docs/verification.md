@@ -3,7 +3,7 @@
 A function is `matches` when it behaves as the original's machine code on the same inputs, bit for bit.
 
     python3 tools/fetch_originals.py pc_proto originals --only exe
-    python3 tools/build_recon.py            # src/ -> build/pc_proto/recon.dll (clang, lld-link)
+    python3 tools/build_recon.py            # src/ -> build/pc_proto/recon.dll (clang 18, lld-link)
     python3 tests/differential/run.py --check-records
 
 `tests/differential/harness.py` maps `FC64.dll` and `recon.dll` into one x64 emulator (Unicorn) and calls both. It
