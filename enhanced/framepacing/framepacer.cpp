@@ -1,3 +1,4 @@
+#include "code/engineservices/timer/budgettimer.h"
 #include "present/present.h"
 #include "present/reflex.h"
 #include "framepacing/framepacer.h"
@@ -95,7 +96,19 @@ void ReportEngineIdle(double waited, double frameTime) {
     s_startDelay = delay < 0.0 ? 0.0 : delay > 0.05 ? 0.05 : delay;
 }
 
+// CWorld::Update, just before CTimer::Update, starts the clock of the frame's budget for loading (1.5 to 15 ms), and
+// CRequestManager::Update, just after it, streams nothing if that has run out. A wait here isn't work: counted in, it
+// uses the budget up in every frame, and what is being loaded never arrives.
+struct NotFromLoadingBudget {
+    const long long m_start = PerformanceTicks();
+    ~NotFromLoadingBudget() {
+        if (CBudgetTimer* budget = CBudgetTimer::GetInstance())
+            budget->LeaveOut(PerformanceTicks() - m_start);
+    }
+};
+
 void WaitForFrameStart() {
+    NotFromLoadingBudget wait;
     EnhancedWaitForPresent();
     EnhancedReflexBeginFrame();
 

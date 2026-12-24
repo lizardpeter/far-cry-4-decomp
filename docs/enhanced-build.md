@@ -56,10 +56,33 @@ Tested in the emulator, and the conversion on Wine (`tests/enhanced/native/files
 The build refuses functions that can't be replaced safely: those the linker folded with others, those under 5 bytes, and
 those with a branch into their first 5. A function the compiler inlined has to be replaced in its callers.
 
+## The reconstruction in the running game
+
+    python3 tools/build_enhanced.py --with-src       # build/pc_proto/live/XINPUT9_1_0.dll
+
+This DLL also replaces the original with what `src/` has reconstructed, so that the reconstruction runs in the game and not
+only in the emulator. It is for testing; the enhanced build doesn't need it. `count_calls=1` shows in the log which of the
+functions ran, and `[patches] src/code/core/file/file.cpp=0` leaves one file to the original, to find the one at fault.
+
+A function goes in when it `matches`, the jump fits, and it can share the game's state. The rest stays the original's, and
+calls of it from `src/` go there: functions that use a variable defined in `src/`, which would be a copy of the game's; those
+that install a vtable; and those that `enhanced/` replaces (`tools/live_src.py`). `redirects.tsv` next to the DLL lists what is
+live, 1,585 functions at the last count. The open-source libraries aren't in it.
+
 ## Checked
 
-With the prototype's `FarCry464.exe` on Windows, `FC64.dll` relocated: 41 functions replaced by the five patches, and
-the game no longer stops at `InitializeUplayAndSteam` — with neither a Uplay nor a Steam client it enters
-`InitDuniaEngine` and reaches `CEngine::InitializeCore` (where a `bin` without `systemdetection64.dll` faults, since
-that library is loaded by name). Nothing has been checked in play yet, and the run stops at that check without the
-enhanced DLL on both Windows and Wine (docs/boot.md). CI repeats the Windows start.
+In play, with the prototype under Wine 9 on 2 processors and a software renderer ([boot.md](boot.md)), from the start to the
+first scene of the campaign, and the picture is right:
+
+| DLL | Live | Ran |
+|---|---|---|
+| enhanced | 168 functions (72 more are for Vulkan, which is off) | up to the main menu; an earlier one with 124 loaded the campaign |
+| `--with-src` | 1,585 of `src/` and the same 168 | 733 of `src/`, from 125 files, and 97 of `enhanced/`, up to the first scene |
+
+The player hasn't been moved yet, so aiming, weapons, vehicles, sound and what else only play shows are unchecked, as are
+Vulkan, Reflex and the servers of `fc4_online.ini`. One start in about fifteen stayed black for the 90 seconds it was
+watched, before the pacer's wait was taken out of the loading budget ([frame-rate.md](frame-rate.md)); it hasn't come back,
+but that this was the cause isn't proven. Loading is slower with `--with-src` and `count_calls=1`.
+
+CI starts the original exe on Windows with the enhanced DLL, without the game's data. With neither a Uplay nor a Steam client it
+goes past `InitializeUplayAndSteam`.

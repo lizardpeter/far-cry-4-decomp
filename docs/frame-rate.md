@@ -1,8 +1,9 @@
 # Frame rate
 
 What the enhanced build does so that the game runs at any frame rate, exactly timed, and plays the same at each. The
-order of a frame and its threads are in [frame-loop.md](frame-loop.md). Everything here has been tested in the emulator
-only: the replaced functions run on made-up clocks, timers and objects, not in the running game.
+order of a frame and its threads are in [frame-loop.md](frame-loop.md). The numbers here are from the emulator: the
+replaced functions run on made-up clocks, timers and objects. The game runs with all of it ([boot.md](boot.md)), but
+nothing has been measured there.
 
 ## Clock (P0030)
 
@@ -31,6 +32,10 @@ no input (streaming, save games, online services) is done before the wait.
   to read the input, finish early and wait. Now it starts later by the shortest wait of the last 16 frames, less 0.5 ms and
   5% of a frame. It replaces the original's sleep in `SynchMainToTargetNextGpuFrame` (1803C4D00). If Reflex sleeps at the
   same place, what is left to wait for goes to 0 by itself.
+
+- **Loading.** `CWorld::Update`, just before `CTimer::Update`, starts the clock of the frame's budget for loading
+  (`CBudgetTimer`, 1.5 to 15 ms), and `CRequestManager::Update`, just after it, streams nothing once that has run out. So
+  the wait is left out of the budget. Counted in, it used the budget up in every frame, and the main menu never appeared.
 
 There is no other limit in the game: the loading screen's thread draws once a flip, and the menu runs in the same loop.
 

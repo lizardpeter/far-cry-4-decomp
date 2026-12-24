@@ -11,6 +11,8 @@ What the PC prototype runs its work on, read from its code. "Worker *n*" is the 
   - On any but an AMD processor `Private::CPUCount` (180001520) walks the processors with a 32-bit mask that wraps round
     instead of ending, and writes over the stack. It doesn't walk if the process has an affinity mask of its own.
   - `HardwareInfo::BuildStructure` (181CF1E90) has 32 entries and no room for the GPU's. `-threadcount=16` avoids this one.
+- **2 logical processors hang it at the first frames** (B0246): the renderer keeps worker 1 for itself, and its jobs may run on
+  any worker but 0.
 - **Only the first 16 workers get tasks**: affinity and priority are packed as 2 bits for each of 16 workers.
 - Every wait is an event, a `Sleep`, or a loop around `SwitchToThread`. The game never raises the timer
   resolution (`timeBeginPeriod` isn't imported), so `Sleep(1)` can take up to 15.6 ms.
@@ -167,8 +169,8 @@ makes them correct.
 **Tested.** In the emulator, on the computers of `tests/differential/cpus.py`, the original's crashes included.
 `tests/enhanced/native/stress.cpp` runs the locks, pools, heap, archive reads and the topology code with real threads; CI does so
 on Windows. That test doesn't notice a spin lock taken without its compare and exchange on a busy two-core machine. With the
-prototype's exe under Wine the heap, critical sections and waits run up to the Uplay check; the workers, streaming and archive
-reads have not run inside the game. No speed has been measured there.
+prototype's exe under Wine all of it runs in the game, on 2 processors with 4 workers, up to the campaign's first scene
+([boot.md](boot.md)). No speed has been measured there.
 
 ### Fixed sizes
 

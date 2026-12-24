@@ -66,6 +66,8 @@ public:
     void CheckTimerFromFiber() const;  // for the work on the fiber: gives way when the time is up
 
     static __forceinline CBudgetTimer* GetInstance() { return ms_instance; }
+    // Not the original's, for enhanced/: `ticks` of the performance counter that no sliced work had.
+    __forceinline void LeaveOut(long long ticks) { m_timer->m_startTime += ticks; }
     __forceinline bool IsEnabled() const { return m_enabledStack[m_enabledStack.Size() - 1]; }
     __forceinline void PushEnable(bool enabled) {
         m_enabledStack.PushBack(enabled);

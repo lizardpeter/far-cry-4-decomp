@@ -34,7 +34,14 @@ struct Redirect {
     const char* name;
     unsigned int renderer;         // the renderer (settings.h) it is for, ~0 for any
 };
+// A function of src/ that the original keeps (tools/live_src.py): calls of ours go to the original's.
+struct Forward {
+    unsigned char* ours;
+    uint64 rva;
+};
 extern "C" {
+extern const Forward fc4_forwards[];
+extern const unsigned int fc4_forward_count;
 extern const Redirect fc4_redirects[];
 extern const unsigned int fc4_redirect_count, fc4_timestamp, fc4_image_size;
 extern const uint64 fc4_preferred_base;
@@ -133,6 +140,14 @@ static void Install(unsigned char* image) {
     uint64 delta = (uint64)image - fc4_preferred_base;
     for (uint64* slot = fc4_slots_start; slot != fc4_slots_end; ++slot)
         *slot += delta;
+
+    for (unsigned int i = 0; i < fc4_forward_count; ++i) {  // functions start 16 bytes apart, so the jump fits
+        unsigned long before;
+        VirtualProtect(fc4_forwards[i].ours, 14, 0x40, &before);
+        EmitJump(fc4_forwards[i].ours, image + fc4_forwards[i].rva);
+        VirtualProtect(fc4_forwards[i].ours, 14, before, &before);
+        FlushInstructionCache(GetCurrentProcess(), fc4_forwards[i].ours, 14);
+    }
 
     // Per function: jump to the replacement (with a counter in front if asked for), then the moved original start.
     const unsigned int stride = 64;
