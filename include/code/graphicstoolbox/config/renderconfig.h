@@ -42,8 +42,16 @@ public:
     uint32 m_GPUMaxBufferedFrames;  // read by CGPUTiming, not by the device
     unsigned char unk_118[0x1bc - 0x118];
     bool m_useTrippleBuffering;  // "UseTrippleBuffering" [sic]
-    unsigned char unk_1bd[0xadc - 0x1bd];
+    uint32 m_useMotionBlur;      // "UseMotionBlur"
+    uint32 m_ssaoLevel;          // "SSAOLevel": 0 off, 1 SSAO, 2 SSBC, 3 MSSAO, 4 MSHBAO, 5 HBAO simple, 6 NVIDIA's HBAO+
+    uint32 m_godRaysLevel;       // "GodRaysLevel": 0 off, 1 medium, 2 NVIDIA's
+    uint32 m_furLevel;           // "FurLevel": 0 off, 1 medium, 2 NVIDIA's
+    uint32 m_treeTessellationLevel;  // "TreeTessellationLevel"
+    bool m_enableNvidiaPCSS;     // "EnableNvidiaPCSS": their soft shadows
+    unsigned char unk_1d5[0xadc - 0x1d5];
     uint32 m_use16BitDepth;  // our name: depth biases are for a 16-bit depth buffer then, not a 24-bit one
+    unsigned char unk_ae0[0xcd4 - 0xae0];
+    uint32 m_antiAliasingMode;  // "AntiAliasingMode": 0 none, 1 to 3 MSAA 2, 4, 8, 4 SMAA, 5 and 6 NVIDIA's TXAA 2, 4
 
 protected:
     FC4_EXTERN_MEMBER CRenderConfig* ms_instance;
@@ -58,3 +66,6 @@ FC4_OFFSET(CRenderConfig, m_updateCullingCamera, 0xc8);
 FC4_OFFSET(CRenderConfig, m_use16BitDepth, 0xadc);
 FC4_OFFSET(CRenderConfig, m_GPUMaxBufferedFrames, 0x114);
 FC4_OFFSET(CRenderConfig, m_useTrippleBuffering, 0x1bc);
+FC4_OFFSET(CRenderConfig, m_ssaoLevel, 0x1c4);
+FC4_OFFSET(CRenderConfig, m_enableNvidiaPCSS, 0x1d4);
+FC4_OFFSET(CRenderConfig, m_antiAliasingMode, 0xcd4);

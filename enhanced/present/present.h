@@ -25,6 +25,17 @@ bool PresentBeginReplace();
 void PresentEndReplace();
 void PresentReleased(IDXGISwapChain* swapChain);  // it is about to be: leaves full screen, which it must not die in
 
+// --- Another renderer than Direct3D (enhanced/vulkan). Its device calls nothing in the section above.
+struct PresentBackend {
+    void (*wait)();  // for EnhancedWaitForPresent
+    // On the window's thread. Enter gives the display this size, or its own where it has no such mode, covers it with the
+    // window and says whether it did; it is called again for another size.
+    bool (*enterFullscreen)(HWND window, unsigned int width, unsigned int height);
+    void (*leaveFullscreen)(HWND window);
+};
+void PresentUseBackend(const PresentBackend* backend);
+const PresentBackend* PresentGetBackend();  // null for Direct3D
+
 // --- Window modes
 struct PresentMode {
     bool exclusive;

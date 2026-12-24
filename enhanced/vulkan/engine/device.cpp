@@ -6,6 +6,10 @@
 #include "code/graphicstoolbox/config/renderconfig.h"
 #include "code/graphicstoolbox/rendercaps.h"
 #include "code/platforms/windows/graphicstoolbox/device3d/renderstatecachenative.h"
+#include "present/devicemode.h"
+#include "present/present.h"
+#include "present/reflex.h"
+#include "runtime/settings.h"
 #include "vulkan/engine/engine.h"
 #include "code/graphicstoolbox/device3d/structuredbuffer.h"
 
@@ -18,6 +22,7 @@ public:
     static void UpdateDxFutureLevel(uint32 major, uint32 minor);
 };
 FC4_CRT void exit(int code);
+FC4_CRT int MessageBoxA(HWND window, const char* text, const char* caption, unsigned int type);
 extern "C" __declspec(dllimport) int IsIconic(HWND window);
 FC4_EXTERN uint32 D3D11FrameCounter;  // frames presented
 
@@ -36,7 +41,6 @@ void VulkanLogError(const char* doing) {
 namespace Device3D {
 FC4_EXTERN CCritSection lockSetRenderTarget;
 FC4_EXTERN CCritSection lockSetDepthStencil;
-const uint32 wmToggledFullscreen = 0x793;
 
 // The states in force, and what stands in for none: Direct3D's defaults.
 static struct {
@@ -106,6 +110,8 @@ void CRenderDeviceVulkan::Initialize(uint32 width, uint32 height, const CPlatfor
     CSystemDetectionHelper::UpdateDxFutureLevel(m_shaderModelMajor, m_shaderModelMinor);
     m_driverConcurrentCreates = true;
 
+    VulkanAttachPresentation();
+    GfxVkPipelines_Start();
     g_vulkan = VulkanContext_Create();
     g_vulkan->BeginFrame();
     MakeDefaultStates();
@@ -144,6 +150,7 @@ void CRenderDeviceVulkan::ReInitialize(uint32 width, uint32 height, uint32, cons
 }
 
 void CRenderDeviceVulkan::Release() {
+    PresentLeaveExclusive();
     for (auto& target : m_renderTargets)
         target = CSmartPtr<CSurface>();
     m_depthStencil = CSmartPtr<CSurface>();
@@ -156,8 +163,8 @@ void CRenderDeviceVulkan::Release() {
     GfxObject_Release(g_vulkan);
     g_vulkan = nullptr;
     vk.DeviceWaitIdle(gfxVk.device);
-    GfxObjects_Shutdown();
     GfxVkPipelines_Shutdown();
+    GfxObjects_Shutdown();
     GfxVk_Shutdown();
     if (CRenderCaps::GetInstance())
         CRenderCaps::GetInstance()->__vecDelDtor(1);
@@ -517,6 +524,10 @@ CSmartPtr<CSurface> CRenderDeviceVulkan::GetSwapChainSurface(unsigned int handle
         if (!gfxVk.swap.surface) {
             if (!GfxVk_AttachWindow(swapChain.m_window))
                 VulkanLogError("the window");
+            if (!m_useWindowSize) {
+                PresentAttachWindow(static_cast<HWND>(swapChain.m_window), ToggleFullscreen);
+                ApplyMode(*this);
+            }
         } else {
             VULKAN_NOT_YET("a second window: nothing is shown in it");
         }
@@ -526,46 +537,27 @@ CSmartPtr<CSurface> CRenderDeviceVulkan::GetSwapChainSurface(unsigned int handle
     return swapChain.m_surface;
 }
 
-// Full screen is a window over the whole monitor that has the monitor to itself. The rest is the original's.
-void CRenderDeviceVulkan::UpdateWindow() {
-    const bool fullscreen = !m_useWindowSize && CRenderConfig::GetInstance()->m_startFullscreen != 0;
-    static bool isApplied;
-    if (!isApplied || m_isInFullscreen != fullscreen || m_wasFullscreen != fullscreen) {
-        isApplied = true;
-        if (fullscreen) {
-            const HMONITOR monitor = MonitorFromWindow(m_mainWindow, MONITOR_DEFAULTTONEAREST);
-            MONITORINFO info;
-            info.cbSize = sizeof(info);
-            if (GetMonitorInfoA(monitor, &info)) {
-                SetWindowLongA(m_mainWindow, GWL_STYLE, WS_POPUP | WS_VISIBLE);
-                SetWindowLongA(m_mainWindow, GWL_EXSTYLE, WS_EX_APPWINDOW);
-                SetWindowPos(m_mainWindow, nullptr, info.rcMonitor.left, info.rcMonitor.top,
-                             info.rcMonitor.right - info.rcMonitor.left, info.rcMonitor.bottom - info.rcMonitor.top,
-                             SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
-            }
-            GfxVk_SetFullscreen(monitor);
-        } else {
-            GfxVk_SetFullscreen(nullptr);
-        }
-        if (m_isInFullscreen != fullscreen && m_mainWindow)
-            PostMessageA(m_mainWindow, wmToggledFullscreen, fullscreen, 0);
-        m_isInFullscreen = fullscreen;
-    }
-    UpdateIsBorderless();  // sets m_wasFullscreen
-}
-
+// Each is what P0043 does for Direct3D, with this renderer's present. The interval is the enhanced build's setting.
 void CRenderDeviceVulkan::Flip(const SFlipParams& params) {
+    const bool isMain = params.m_swapChainHandle == 0;
     _SetRenderTarget(0, CSmartPtr<CSurface>());
     _SetDepthStencil(CSmartPtr<CSurface>());
     CSwapChain& swapChain = m_swapChains[params.m_swapChainHandle];
     SetDeviceAccess(RTBlock::Render, RTBlock::Flip);
     _UnbindShaderResources();
     g_vulkan->SetTargets(0, nullptr, nullptr);
-    GfxTextureObject* shown = swapChain.m_texture ? Object(swapChain.m_texture) : nullptr;
-    if (!g_vulkan->EndFrame(shown, params.m_vSyncInterval ? GFXVK_PRESENT_VSYNC : GFXVK_PRESENT_IMMEDIATE))
+    GfxTextureObject* shown = isMain && swapChain.m_texture ? Object(swapChain.m_texture) : nullptr;
+    if (isMain) {
+        EnhancedReflexMarker(kReflexRenderSubmitEnd);
+        EnhancedReflexMarker(kReflexPresentStart);
+        gfxVk.presentFrame = EnhancedReflexRenderFrame();
+    }
+    if (!g_vulkan->EndFrame(shown, g_settings.vsync ? GFXVK_PRESENT_VSYNC : GFXVK_PRESENT_IMMEDIATE))
         VulkanLogError("a frame's end");
+    if (isMain)
+        EnhancedReflexMarker(kReflexPresentEnd);
     ++D3D11FrameCounter;
-    // Here the CPU waits for the GPU to finish the frame before: the next begins as late as it can
+    // Here the CPU waits for the GPU to finish the frame before: never more than one is queued
     g_vulkan->BeginFrame();
     s_states.changed = true;
     m_constantBufferPool->ResetPool();
@@ -575,7 +567,6 @@ void CRenderDeviceVulkan::Flip(const SFlipParams& params) {
     GetWindowSize(swapChain, width, height);
     if (shown && (shown->image.extent.width != width || shown->image.extent.height != height))
         MakeBackBuffer(swapChain);
-    UpdateWindow();
     SetDeviceAccess(RTBlock::Flip, RTBlock::Render);
 }
 
@@ -589,10 +580,24 @@ EReadyLevel CRenderDeviceVulkan::GetReadyLevel() {
     return m_readyLevel;
 }
 
+static void ReportLostDevice() {
+    PresentLeaveExclusive();
+    VulkanLogError("the graphics device is gone");
+    MessageBoxA(nullptr,
+                "The graphics driver stopped or was updated, and the game can't go on. The reason is in "
+                "fc4_enhanced.log.",
+                "Far Cry 4", 0x10010 /* error, in front */);
+    exit(-1);
+}
+
+// A display setting changed.
 bool CRenderDeviceVulkan::ResetDevice() {
+    if (gfxVk.lost)
+        ReportLostDevice();
     m_videoMode.iWidth = CRenderConfig::GetInstance()->GetResolutionX();
     m_videoMode.iHeight = CRenderConfig::GetInstance()->GetResolutionY();
-    return true;  // the next Flip follows
+    ChangeFullscreen(*this, CRenderConfig::GetInstance()->m_startFullscreen != 0 && !m_useWindowSize);
+    return true;
 }
 
 bool CRenderDeviceVulkan::IsInFullscreen() {

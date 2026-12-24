@@ -104,6 +104,13 @@ static void SetDisplayMode(IDXGISwapChain* swapChain, IDXGIOutput* output) {
 }
 
 static void EnterExclusive(unsigned int& width, unsigned int& height) {
+    if (const PresentBackend* backend = PresentGetBackend()) {
+        width = s_mode.width;
+        height = s_mode.height;
+        s_exclusive = backend->enterFullscreen(s_window, width, height);
+        s_exclusiveRefused = !s_exclusive;
+        return;
+    }
     IDXGISwapChain* swapChain = PresentLockChain();
     if (!swapChain)  // the render thread asks again when it has made the right one
         return;
@@ -130,6 +137,10 @@ static void EnterExclusive(unsigned int& width, unsigned int& height) {
 void PresentLeaveExclusive() {
     if (!s_exclusive)
         return;
+    if (const PresentBackend* backend = PresentGetBackend()) {
+        s_exclusive = false;
+        return backend->leaveFullscreen(s_window);
+    }
     if (IDXGISwapChain* swapChain = PresentLockChain()) {
         swapChain->SetFullscreenState(0, nullptr);
         s_exclusive = false;
@@ -188,7 +199,10 @@ static void Apply(bool reframe) {
     applying = true;
     const bool active = GetForegroundWindow() == s_window;
     if (s_exclusive) {
-        if (IDXGISwapChain* swapChain = PresentLockChain()) {
+        if (PresentGetBackend()) {
+            if (PresentWantsExclusive() && active && (exclusiveWidth != s_mode.width || exclusiveHeight != s_mode.height))
+                EnterExclusive(exclusiveWidth, exclusiveHeight);
+        } else if (IDXGISwapChain* swapChain = PresentLockChain()) {
             int fullscreen = 0;
             if (swapChain->GetFullscreenState(&fullscreen, nullptr) >= 0 && !fullscreen) {  // Windows took it away
                 s_exclusive = false;

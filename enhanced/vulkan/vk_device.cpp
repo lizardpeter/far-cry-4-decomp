@@ -754,17 +754,13 @@ static bool CreateDevice(bool withSwapChain) {
     VkExtensionProperties available[512];
     u32 availableCount = 512;
     vk.EnumerateDeviceExtensionProperties(gfxVk.gpu, nullptr, &availableCount, available);
-    const char* extensions[6];
+    const char* extensions[12];
     u32 extensionCount = 0;
     if (withSwapChain) {
         if (!HasName("VK_KHR_swapchain", available, availableCount))
             return Fail("the GPU has no VK_KHR_swapchain");
         extensions[extensionCount++] = "VK_KHR_swapchain";
     }
-    // Reflex needs the swap chain it paces
-    gfxVk.lowLatency2 = withSwapChain && HasName("VK_NV_low_latency2", available, availableCount);
-    if (gfxVk.lowLatency2)
-        extensions[extensionCount++] = "VK_NV_low_latency2";
     gfxVk.canBeExclusive =
         withSwapChain && gfxVk.canBeExclusive && HasName("VK_EXT_full_screen_exclusive", available, availableCount);
     if (gfxVk.canBeExclusive)
@@ -784,6 +780,21 @@ static bool CreateDevice(bool withSwapChain) {
     has11.pNext = &hasRobust;
     VkPhysicalDeviceVulkan13Features has13 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
     has13.pNext = &has11;
+    // Structures of extensions the GPU lacks stay out of the chains
+    VkPhysicalDevicePresentIdFeaturesKHR ids = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR};
+    VkPhysicalDevicePresentWaitFeaturesKHR waits = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR};
+    VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT libraries = {
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT};
+    const bool canNumber = withSwapChain && HasName("VK_KHR_present_id", available, availableCount);
+    const bool canWait = canNumber && HasName("VK_KHR_present_wait", available, availableCount);
+    const bool canLink = HasName("VK_KHR_pipeline_library", available, availableCount) &&
+                         HasName("VK_EXT_graphics_pipeline_library", available, availableCount);
+    if (canNumber)
+        ids.pNext = hasRobust.pNext, hasRobust.pNext = &ids;
+    if (canWait)
+        waits.pNext = hasRobust.pNext, hasRobust.pNext = &waits;
+    if (canLink)
+        libraries.pNext = hasRobust.pNext, hasRobust.pNext = &libraries;
     VkPhysicalDeviceFeatures2 has = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
     has.pNext = &has13;
     vk.GetPhysicalDeviceFeatures2(gfxVk.gpu, &has);
@@ -796,6 +807,22 @@ static bool CreateDevice(bool withSwapChain) {
         !has.features.occlusionQueryPrecise || !has.features.shaderClipDistance || !has.features.sampleRateShading ||
         !hasRobust.robustBufferAccess2 || !hasRobust.robustImageAccess2 || !hasRobust.nullDescriptor)
         return Fail("the GPU lacks something the game's shaders need");
+
+    gfxVk.presentIds = ids.presentId;
+    gfxVk.presentWait = ids.presentId && waits.presentWait;
+    // Reflex needs the swap chain it paces, and numbered presents
+    gfxVk.lowLatency2 = gfxVk.presentIds && HasName("VK_NV_low_latency2", available, availableCount);
+    gfxVk.pipelineLibraries = libraries.graphicsPipelineLibrary;
+    if (gfxVk.presentIds)
+        extensions[extensionCount++] = "VK_KHR_present_id";
+    if (gfxVk.presentWait)
+        extensions[extensionCount++] = "VK_KHR_present_wait";
+    if (gfxVk.lowLatency2)
+        extensions[extensionCount++] = "VK_NV_low_latency2";
+    if (gfxVk.pipelineLibraries) {
+        extensions[extensionCount++] = "VK_KHR_pipeline_library";
+        extensions[extensionCount++] = "VK_EXT_graphics_pipeline_library";
+    }
 
     // enabled where the GPU has them
     VkPhysicalDeviceFeatures* e = &gfxVk.enabled;
@@ -833,6 +860,13 @@ static bool CreateDevice(bool withSwapChain) {
     wantRobust.robustBufferAccess2 = wantRobust.robustImageAccess2 = wantRobust.nullDescriptor = VK_TRUE;
     want11.pNext = &wantRobust;
     wantRobust.pNext = &wantTimeline;
+    ids.pNext = waits.pNext = libraries.pNext = nullptr;  // now with what the GPU has, to ask for it
+    if (gfxVk.presentIds)
+        ids.pNext = wantTimeline.pNext, wantTimeline.pNext = &ids;
+    if (gfxVk.presentWait)
+        waits.pNext = wantTimeline.pNext, wantTimeline.pNext = &waits;
+    if (gfxVk.pipelineLibraries)
+        libraries.pNext = wantTimeline.pNext, wantTimeline.pNext = &libraries;
     VkPhysicalDeviceFeatures2 want = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
     want.pNext = &want13;
     want.features = gfxVk.enabled;
@@ -856,6 +890,8 @@ static bool CreateDevice(bool withSwapChain) {
         return Fail(missing);
     gfxVk.canBeExclusive &= vk.GetPhysicalDeviceSurfaceCapabilities2KHR && vk.AcquireFullScreenExclusiveModeEXT &&
                             vk.ReleaseFullScreenExclusiveModeEXT;
+    gfxVk.presentWait &= vk.WaitForPresentKHR != nullptr;
+    gfxVk.lowLatency2 &= vk.SetLatencySleepModeNV && vk.LatencySleepNV && vk.SetLatencyMarkerNV;
     vk.GetDeviceQueue(gfxVk.device, gfxVk.queueFamily, 0, &gfxVk.queue);
     VkFormatProperties depth24;
     vk.GetPhysicalDeviceFormatProperties(gfxVk.gpu, VK_FORMAT_D24_UNORM_S8_UINT, &depth24);
@@ -892,6 +928,129 @@ static bool CreateFrames() {
 }
 
 // ---- the swap chain ----
+// Other threads than the render thread use the swap chain too, all at the same time: waiting for a present would be no
+// good if it kept others from presenting. Only taking the swap chain away waits until they are out of it.
+static volatile int s_swapUsers;
+static volatile bool s_swapClosed;
+
+struct UseSwapChain {
+    UseSwapChain() {
+        for (;;) {
+            while (__atomic_load_n(&s_swapClosed, __ATOMIC_ACQUIRE))
+                ;
+            __atomic_add_fetch(&s_swapUsers, 1, __ATOMIC_SEQ_CST);
+            if (!__atomic_load_n(&s_swapClosed, __ATOMIC_SEQ_CST))
+                break;
+            __atomic_sub_fetch(&s_swapUsers, 1, __ATOMIC_SEQ_CST);
+        }
+    }
+    ~UseSwapChain() { __atomic_sub_fetch(&s_swapUsers, 1, __ATOMIC_RELEASE); }
+};
+struct TakeSwapChain {  // by the render thread
+    TakeSwapChain() {
+        __atomic_store_n(&s_swapClosed, true, __ATOMIC_SEQ_CST);
+        while (__atomic_load_n(&s_swapUsers, __ATOMIC_SEQ_CST))
+            ;
+    }
+    ~TakeSwapChain() { __atomic_store_n(&s_swapClosed, false, __ATOMIC_RELEASE); }
+};
+
+static u64 s_presentId;       // the last one given, across swap chains
+static u64 s_presentedPoint;  // and what the GPU's count is when it is through that frame
+static bool s_latencyOn, s_latencyBoost;
+static VkSemaphore s_latencySemaphore;
+static u64 s_latencyValue;
+
+static void ApplyLatencyMode() {
+    if (!gfxVk.lowLatency2 || !gfxVk.swap.swapchain)
+        return;
+    VkLatencySleepModeInfoNV mode = {VK_STRUCTURE_TYPE_LATENCY_SLEEP_MODE_INFO_NV};
+    mode.lowLatencyMode = s_latencyOn;
+    mode.lowLatencyBoost = s_latencyBoost;
+    vk.SetLatencySleepModeNV(gfxVk.device, gfxVk.swap.swapchain, &mode);
+}
+
+void GfxVk_SetLatencyMode(bool on, bool boost) {
+    if (gfxVk.lowLatency2 && !s_latencySemaphore) {
+        VkSemaphoreTypeCreateInfo type = {VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO};
+        type.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+        VkSemaphoreCreateInfo info = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, &type, 0};
+        vk.CreateSemaphore(gfxVk.device, &info, nullptr, &s_latencySemaphore);
+        s_latencyValue = 0;
+    }
+    UseSwapChain use;
+    s_latencyOn = on && s_latencySemaphore;
+    s_latencyBoost = boost;
+    ApplyLatencyMode();
+}
+
+void GfxVk_LatencySleep() {
+    if (!s_latencyOn)
+        return;
+    VkLatencySleepInfoNV sleep = {VK_STRUCTURE_TYPE_LATENCY_SLEEP_INFO_NV};
+    sleep.signalSemaphore = s_latencySemaphore;
+    sleep.value = ++s_latencyValue;
+    {
+        UseSwapChain use;
+        if (!gfxVk.swap.swapchain || vk.LatencySleepNV(gfxVk.device, gfxVk.swap.swapchain, &sleep) != VK_SUCCESS) {
+            s_latencyValue--;
+            return;
+        }
+    }
+    VkSemaphoreWaitInfo wait = {VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO};
+    wait.semaphoreCount = 1;
+    wait.pSemaphores = &s_latencySemaphore;
+    wait.pValues = &sleep.value;
+    vk.WaitSemaphores(gfxVk.device, &wait, 250000000ull);  // no frame starts later than this for it
+}
+
+// A present's id has its frame's number in the high part: a frame can be presented more than once (loading), and ids
+// may only go up.
+static u64 IdOfFrame(u64 frame) {
+    return frame << 20;
+}
+
+void GfxVk_LatencyMarker(u32 marker, u64 frame) {
+    if (!s_latencyOn)
+        return;
+    VkSetLatencyMarkerInfoNV info = {VK_STRUCTURE_TYPE_SET_LATENCY_MARKER_INFO_NV};
+    info.presentID = IdOfFrame(frame);
+    info.marker = (VkLatencyMarkerNV)marker;
+    UseSwapChain use;
+    if (gfxVk.swap.swapchain)
+        vk.SetLatencyMarkerNV(gfxVk.device, gfxVk.swap.swapchain, &info);
+}
+
+bool GfxVk_WaitForPresents(u32 milliseconds) {
+    if (!gfxVk.presentWait) {
+        const u64 point = __atomic_load_n(&s_presentedPoint, __ATOMIC_ACQUIRE);
+        VkSemaphoreWaitInfo wait = {VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO};
+        wait.semaphoreCount = 1;
+        wait.pSemaphores = &gfxVk.frameTimeline.semaphore;
+        wait.pValues = (const uint64_t*)&point;
+        return !point || vk.WaitSemaphores(gfxVk.device, &wait, milliseconds * 1000000ull) != VK_TIMEOUT;
+    }
+    // In short turns, so that the render thread gets the swap chain when the window changes
+    const u32 turn = 4;
+    u64 id = 0;
+    VkSwapchainKHR of = VK_NULL_HANDLE;
+    for (u32 waited = 0;; waited += turn) {
+        UseSwapChain use;
+        if (!waited) {
+            of = gfxVk.swap.swapchain;
+            id = __atomic_load_n(&gfxVk.swap.presentId, __ATOMIC_ACQUIRE);
+        }
+        VkResult result = VK_SUCCESS;  // nothing is out, or it was on a swap chain that is gone
+        const u32 now = milliseconds - waited < turn ? milliseconds - waited : turn;
+        if (of && id && of == gfxVk.swap.swapchain)
+            result = vk.WaitForPresentKHR(gfxVk.device, of, id, now * 1000000ull);
+        if (result != VK_TIMEOUT)
+            return true;  // or the window changed: the next present sees to it
+        if (waited + turn >= milliseconds)
+            return false;
+    }
+}
+
 static void DestroySwapChain(VkSwapchainKHR swapchain) {
     for (u32 i = 0; i < gfxVk.swap.imageCount; i++) {
         if (gfxVk.swap.rendered[i])
@@ -993,7 +1152,9 @@ static bool MakeSwapChain(u32 width, u32 height, GfxVkPresent mode) {
     Lock(&s_queueLock);
     vk.DeviceWaitIdle(gfxVk.device);
     Unlock(&s_queueLock);
+    TakeSwapChain take;
     GiveMonitorBack();
+    swap->presentId = 0;
     swap->sizedByUs = caps.currentExtent.width == 0xFFFFFFFF;
     swap->extent = swap->sizedByUs ? VkExtent2D{width, height} : caps.currentExtent;
     swap->wantedMode = mode;
@@ -1032,6 +1193,9 @@ static bool MakeSwapChain(u32 width, u32 height, GfxVkPresent mode) {
     const bool canBeOurs = monitor && gfxVk.canBeExclusive && MonitorCanBeOurs(&exclusive);
     if (canBeOurs)
         info.pNext = &exclusive.info;
+    VkSwapchainLatencyCreateInfoNV latency = {VK_STRUCTURE_TYPE_SWAPCHAIN_LATENCY_CREATE_INFO_NV, info.pNext, VK_TRUE};
+    if (gfxVk.lowLatency2)
+        info.pNext = &latency;
     swap->fullscreenMonitor = monitor;
     VkSwapchainKHR created = VK_NULL_HANDLE;
     result = vk.CreateSwapchainKHR(gfxVk.device, &info, nullptr, &created);
@@ -1067,6 +1231,7 @@ static bool MakeSwapChain(u32 width, u32 height, GfxVkPresent mode) {
     swap->controlsMonitor = canBeOurs;
     if (canBeOurs)
         TakeMonitor();
+    ApplyLatencyMode();
     swap->stale = false;
     return true;
 }
@@ -1097,8 +1262,13 @@ void GfxVk_DetachWindow() {
     Lock(&s_queueLock);
     vk.DeviceWaitIdle(gfxVk.device);
     Unlock(&s_queueLock);
-    GiveMonitorBack();
-    DestroySwapChain(swap->swapchain);
+    {
+        TakeSwapChain take;
+        GiveMonitorBack();
+        DestroySwapChain(swap->swapchain);
+        swap->swapchain = VK_NULL_HANDLE;
+        swap->presentId = 0;
+    }
     for (u32 i = 0; i < GFXVK_FRAMES; i++)
         vk.DestroySemaphore(gfxVk.device, swap->acquired[i], nullptr);
     vk.DestroySurfaceKHR(gfxVk.instance, swap->surface, nullptr);
@@ -1183,6 +1353,11 @@ void GfxVk_Shutdown() {
     }
     vk.DestroySemaphore(gfxVk.device, gfxVk.frameTimeline.semaphore, nullptr);
     vk.DestroySemaphore(gfxVk.device, gfxVk.loadTimeline.semaphore, nullptr);
+    if (s_latencySemaphore)
+        vk.DestroySemaphore(gfxVk.device, s_latencySemaphore, nullptr);
+    s_latencySemaphore = VK_NULL_HANDLE;
+    s_latencyOn = false;
+    s_presentedPoint = 0;
     vk.DestroyDevice(gfxVk.device, nullptr);
     vk.DestroyInstance(gfxVk.instance, nullptr);
     memset(&gfxVk, 0, sizeof(gfxVk));
@@ -1327,6 +1502,15 @@ static bool Present(GfxVkFrame* frame, GfxVkImage* shown, GfxVkPresent mode) {
     present.swapchainCount = 1;
     present.pSwapchains = &swap->swapchain;
     present.pImageIndices = &index;
+    VkPresentIdKHR number = {VK_STRUCTURE_TYPE_PRESENT_ID_KHR};
+    if (gfxVk.presentIds) {
+        const u64 ofFrame = IdOfFrame(gfxVk.presentFrame);
+        s_presentId = ofFrame > s_presentId ? ofFrame : s_presentId + 1;
+        number.swapchainCount = 1;
+        number.pPresentIds = (const uint64_t*)&s_presentId;
+        present.pNext = &number;
+    }
+    __atomic_store_n(&s_presentedPoint, frame->done, __ATOMIC_RELEASE);
     Lock(&s_queueLock);
     const VkResult result = vk.QueuePresentKHR(gfxVk.queue, &present);
     Unlock(&s_queueLock);
@@ -1340,6 +1524,8 @@ static bool Present(GfxVkFrame* frame, GfxVkImage* shown, GfxVkPresent mode) {
         return Fail("vkQueuePresentKHR", result);
     }
     s_presented = result != VK_ERROR_OUT_OF_DATE_KHR && !monitorLost;
+    if (s_presented && gfxVk.presentIds)
+        __atomic_store_n(&swap->presentId, s_presentId, __ATOMIC_RELEASE);
     return true;
 }
 

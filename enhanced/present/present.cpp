@@ -212,8 +212,14 @@ static void Wait() {
 }
 
 static bool volatile s_engineWaits;
+static const PresentBackend* s_backend;
+
+void PresentUseBackend(const PresentBackend* backend) { s_backend = backend; }
+const PresentBackend* PresentGetBackend() { return s_backend; }
 
 void EnhancedWaitForPresent() {
+    if (s_backend)
+        return s_backend->wait();
     s_engineWaits = true;
     Wait();
 }

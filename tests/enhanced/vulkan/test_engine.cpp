@@ -14,6 +14,10 @@
 #include "code/graphicstoolbox/rendercaps.h"
 #include "code/platforms/windows/graphicstoolbox/device3d/renderstatecachenative.h"
 #include "external/directxtex/directxtex.h"
+#include "framepacing/framepacer.h"
+#include "present/present.h"
+#include "present/reflex.h"
+#include "runtime/settings.h"
 #include "vulkan/engine/engine.h"
 
 using namespace Device3D;
@@ -32,6 +36,13 @@ extern "C" __declspec(dllimport) void* CreateWindowExA(unsigned long, const char
 extern "C" __declspec(dllimport) int VirtualProtect(void*, uint64, unsigned long, unsigned long*);
 
 extern "C" __declspec(dllimport) void* GetModuleHandleA(const char* name);
+extern "C" __declspec(dllimport) int SetForegroundWindow(void* window);
+extern "C" __declspec(dllimport) void* GetForegroundWindow();
+extern "C" __declspec(dllimport) int PeekMessageA(void* message, void* window, uint32 first, uint32 last,
+                                                  uint32 remove);
+extern "C" __declspec(dllimport) long long DispatchMessageA(const void* message);
+extern "C" __declspec(dllimport) long long SendMessageA(void* window, uint32 message, uint64 wParam, long long lParam);
+extern "C" __declspec(dllimport) void Sleep(unsigned long milliseconds);
 extern "C" __declspec(dllimport) void* SetUnhandledExceptionFilter(long (*filter)(void**));
 
 static int s_failures;
@@ -838,6 +849,124 @@ static void Window() {
     printf("six frames in a window, at two sizes: ok\n");
 }
 
+// What the game does when a quality level or the menu asks for NVIDIA's effects.
+extern "C" void TestOriginalQuality(CRenderConfig* config) {
+    config->m_ssaoLevel = 6;
+    config->m_godRaysLevel = config->m_furLevel = 2;
+    config->m_enableNvidiaPCSS = true;
+}
+void UpdateQuality(CRenderConfig* config) __asm__("vulkan$?UpdateCurrentQualityNoCallback@CRenderConfig@@QEAAXXZ");
+
+static void Effects() {
+    CRenderConfig* config = CRenderConfig::GetInstance();
+    for (uint32 mode = 0; mode <= 6; ++mode) {
+        config->m_antiAliasingMode = mode;
+        UpdateQuality(config);
+        CHECK(config->m_antiAliasingMode == (mode > 4 ? mode - 4 : mode), "anti-aliasing %u became %u", mode,
+              config->m_antiAliasingMode);
+        CHECK(config->m_ssaoLevel == 2 && config->m_godRaysLevel == 1 && config->m_furLevel == 1 &&
+                  !config->m_enableNvidiaPCSS,
+              "one of NVIDIA's effects is left");
+    }
+    config->m_antiAliasingMode = 0;
+    printf("the game's own effects instead of NVIDIA's: ok\n");
+}
+
+static void TakeMessages() {
+    uint64 message[8];
+    for (int i = 0; i < 20; ++i, Sleep(5))
+        while (PeekMessageA(message, nullptr, 0, 0, 1))
+            DispatchMessageA(message);
+}
+
+static void Frame() {
+    CRenderDeviceD3D11* device = CRenderDeviceD3D11::GetInstance();
+    WaitForFrameStart();
+    EnhancedReflexHandOver();
+    device->_BeginFrame();
+    device->GetSwapChainSurface(0);
+    EnhancedReflexMarker(kReflexRenderSubmitStart);
+    device->_EndFrame();
+    device->Flip(SFlipParams{0, 0, 0});
+}
+
+static double SecondsFor(int frames) {
+    const long long start = PerformanceTicks();
+    for (int i = 0; i < frames; ++i)
+        Frame();
+    return double(PerformanceTicks() - start) / PerformanceFrequency();
+}
+
+// The engine thread's wait, the limits, full screen and Reflex: enhanced/present and enhanced/framepacing over Vulkan.
+static void Presentation(HWND window) {
+    g_settings.max_fps_unfocused = 0;
+    g_settings.max_fps = 0;
+    SecondsFor(5);
+    g_settings.max_fps = 50;
+    Frame();
+    const double limited = SecondsFor(50);
+    CHECK(limited > 0.98, "50 frames take %f s at 50 fps", limited);
+    g_settings.max_fps = 0;
+    for (int vsync = 1; vsync >= 0; --vsync) {
+        g_settings.vsync = vsync;
+        Frame();
+        Frame();
+        CHECK((gfxVk.swap.presentMode == VK_PRESENT_MODE_FIFO_KHR) == (vsync == 1), "present mode %d with vsync %d",
+              gfxVk.swap.presentMode, vsync);
+    }
+
+    CRenderDeviceD3D11* device = CRenderDeviceD3D11::GetInstance();
+    SetForegroundWindow(window);
+    TakeMessages();
+    RECT before, now;
+    GetClientRect(window, &before);
+    const bool inFront = GetForegroundWindow() == window;
+    CHECK(inFront, "the window isn't in front");
+    const long long altHeld = 1 << 29;
+    for (int i = 0; i < 4; ++i) {
+        SendMessageA(window, 0x104 /* WM_SYSKEYDOWN */, 0x0D, altHeld);
+        TakeMessages();
+        CHECK(device->m_isInFullscreen == !(i & 1) && PresentIsExclusive() == !(i & 1), "Alt+Enter, time %d", i + 1);
+        Frame();
+        Frame();
+        GetClientRect(window, &now);
+        CHECK(GfxVk_LastPresented() && int(gfxVk.swap.extent.width) == now.right &&
+                  int(gfxVk.swap.extent.height) == now.bottom,
+              "%u x %u is shown in a window of %d x %d", gfxVk.swap.extent.width, gfxVk.swap.extent.height, now.right,
+              now.bottom);
+        CHECK(i & 1 ? now.right == before.right : now.right > before.right, "the window's width is %d after %d",
+              now.right, i + 1);
+    }
+
+    static int modes, sleeps;
+    static struct {
+        EReflexMarker marker;
+        unsigned long long frame;
+    } marks[64];
+    static uint32 count;
+    g_settings.reflex = 2;
+    EnhancedReflexInitialize(ReflexDriver{[](bool on, bool boost) {
+                                              modes += on && boost;
+                                              return 0;
+                                          },
+                                          [] { ++sleeps; },
+                                          [](EReflexMarker marker, unsigned long long frame) {
+                                              if (count < 64)
+                                                  marks[count++] = {marker, frame};
+                                          }});
+    Frame();
+    count = sleeps = 0;
+    Frame();
+    static const EReflexMarker expected[] = {kReflexSimulationStart, kReflexSimulationEnd, kReflexRenderSubmitStart,
+                                             kReflexRenderSubmitEnd, kReflexPresentStart,  kReflexPresentEnd};
+    CHECK(modes && sleeps == 1 && count == 6, "Reflex: %d modes, %d sleeps, %u markers", modes, sleeps, count);
+    for (uint32 i = 0; i < 6; ++i)
+        CHECK(marks[i].marker == expected[i] && marks[i].frame == marks[0].frame && marks[i].frame,
+              "marker %u is %d for frame %llu", i, marks[i].marker, marks[i].frame);
+    CHECK(gfxVk.presentFrame == marks[0].frame, "the present is of frame %llu", gfxVk.presentFrame);
+    printf("frame limits, vsync, Alt+Enter and Reflex's markers: ok\n");
+}
+
 struct Replacement {
     unsigned char* m_function;
     const void* m_with;
@@ -889,7 +1018,9 @@ extern "C" void TestMain() {
     Multisampling();
     Buffers();
     Queries();
+    Effects();
     Window();
+    Presentation(context.m_hWnd);
     drawn->Release();
     CRenderDevice::GetInstance()->Release();
     printf(s_failures ? "%d FAILED\n" : "ok\n", s_failures);

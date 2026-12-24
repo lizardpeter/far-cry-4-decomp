@@ -179,6 +179,7 @@ struct GfxVkSwapChain {
     bool controlsMonitor;     // the driver lets it
     bool exclusive;           // and it has it
     u32 presentsWithout;      // since that was last asked for
+    u64 presentId;            // the last present's, 0 without VK_KHR_present_id; they only go up
     u32 imageCount;
     GfxVkImage images[GFXVK_MAX_SWAP_IMAGES];
     VkSemaphore acquired[GFXVK_FRAMES];
@@ -202,6 +203,9 @@ struct GfxVkContext {
     VkPhysicalDeviceMemoryProperties memory;
     VkPhysicalDeviceFeatures enabled;
     bool lowLatency2;          // VK_NV_low_latency2 (Reflex) is there to use
+    bool presentIds;           // VK_KHR_present_id: presents have numbers
+    bool presentWait;          // VK_KHR_present_wait: and can be waited for
+    bool pipelineLibraries;    // VK_EXT_graphics_pipeline_library: pipelines are linked from parts made ahead
     bool memoryBudget;         // VK_EXT_memory_budget likewise
     VkFormat depth24Stencil8;  // the GPU's format for it: AMD's have no 24-bit depth, and use 32 bits
     GfxVkFrame frames[GFXVK_FRAMES];
@@ -211,6 +215,7 @@ struct GfxVkContext {
     u32 recordingThread;      // the thread that began it
     GfxVkTimeline frameTimeline, loadTimeline;
     bool canBeExclusive;           // VK_EXT_full_screen_exclusive
+    u64 presentFrame;              // the frame the next present is of, for Reflex; 0: none
     void* volatile monitorWanted;  // the monitor the window is to have to itself, or null (GfxVk_SetFullscreen)
     bool lost;                     // the GPU is gone (removed, reset or hung): nothing works any more
     GfxVkSwapChain swap;
@@ -243,6 +248,16 @@ VkCommandBuffer GfxVk_SubmitPart();
 // display holds up nothing. A window that can't be drawn to (minimised) is no error: nothing is presented.
 bool GfxVk_EndFrame(GfxVkImage* present = nullptr, GfxVkPresent mode = GFXVK_PRESENT_IMMEDIATE);
 bool GfxVk_LastPresented();  // whether that showed anything
+
+// Until everything presented so far is on the screen or, where the driver can't tell (GfxVkContext::presentWait), until
+// the GPU is through it. From any thread. False when that takes longer than this many milliseconds.
+bool GfxVk_WaitForPresents(u32 milliseconds);
+
+// Reflex, where the driver has it (GfxVkContext::lowLatency2). Frames have numbers from 1 up; a present is of the frame
+// that `presentFrame` was set to before it.
+void GfxVk_SetLatencyMode(bool on, bool boost);
+void GfxVk_LatencySleep();                        // until the driver wants the next frame begun
+void GfxVk_LatencyMarker(u32 marker, u64 frame);  // VkLatencyMarkerNV
 
 // A point in the GPU's work: after everything recorded up to now. From any thread.
 u64 GfxVk_Point();

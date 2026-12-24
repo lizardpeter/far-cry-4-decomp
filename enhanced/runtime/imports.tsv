@@ -60,3 +60,10 @@ KERNEL32.dll	GetCurrentThreadId
 KERNEL32.dll	ReadFile
 KERNEL32.dll	GetFileSize
 USER32.dll	IsIconic
+USER32.dll	ChangeDisplaySettingsExA
+KERNEL32.dll	MoveFileExW
+KERNEL32.dll	GetActiveProcessorCount
+KERNEL32.dll	CreateThread
+KERNEL32.dll	SetThreadPriority
+KERNEL32.dll	CreateSemaphoreW
+KERNEL32.dll	ReleaseSemaphore

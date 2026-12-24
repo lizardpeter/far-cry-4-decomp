@@ -1,5 +1,6 @@
 // What stands outside the device layer and speaks Direct3D: NVIDIA's effect libraries, which take only Direct3D
-// objects, so their effects are off with Vulkan; and the question which multisampling the device can do.
+// objects, so with Vulkan the game's own effect runs for each; and the question which multisampling the device can do.
+#include "code/graphicstoolbox/config/renderconfig.h"
 #include "vulkan/engine/engine.h"
 
 class CRenderCapsMultiSamplingType {
@@ -26,6 +27,37 @@ void GetMultiSamplingTypes(DXGI_FORMAT, ndVector<CRenderCapsMultiSamplingType>& 
             *static_cast<CRenderCapsMultiSamplingType*>(MoreItems(&types, types.End(), 1)) = {type, 1};
     }
 }
+
+// The settings in force, after the quality level, the menu or the settings file changed them: every effect is chosen by
+// what is left here.
+class CRenderConfigVulkan : public CRenderConfig {
+public:
+    void UpdateCurrentQualityNoCallback() FC4_VULKAN("?UpdateCurrentQualityNoCallback@CRenderConfig@@QEAAXXZ");
+};
+FC4_ORIGINAL(void, OriginalUpdateCurrentQuality, "vulkan$?UpdateCurrentQualityNoCallback@CRenderConfig@@QEAAXXZ",
+             CRenderConfig* self);
+
+static void Replace(uint32& level, uint32 nvidia, uint32 own, const char* text) {
+    if (level != nvidia)
+        return;
+    level = own;
+    EnhancedLog(text);
+}
+
+// 180149E30
+void CRenderConfigVulkan::UpdateCurrentQualityNoCallback() {
+    OriginalUpdateCurrentQuality(this);
+    Replace(m_ssaoLevel, 6, 2, "Vulkan: SSBC instead of NVIDIA's HBAO+");
+    Replace(m_godRaysLevel, 2, 1, "Vulkan: the game's god rays instead of NVIDIA's");
+    Replace(m_furLevel, 2, 1, "Vulkan: the game's fur instead of NVIDIA's");
+    Replace(m_antiAliasingMode, 5, 1, "Vulkan: MSAA 2x instead of NVIDIA's TXAA 2x");
+    Replace(m_antiAliasingMode, 6, 2, "Vulkan: MSAA 4x instead of NVIDIA's TXAA 4x");
+    if (m_enableNvidiaPCSS)
+        EnhancedLog("Vulkan: the game's soft shadows instead of NVIDIA's");
+    m_enableNvidiaPCSS = false;
+}
+
+// Below, what still runs at the start and the end whatever the settings are.
 
 // CHBAORenderer::CreateInstance, 1803062C0: none, as on a machine the library refuses
 void* CreateHBAO() FC4_VULKAN("?CreateInstance@CHBAORenderer@@SAQEAV1@XZ");

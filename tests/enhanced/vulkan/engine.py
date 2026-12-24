@@ -49,7 +49,8 @@ def build():
     if f"-I{ROOT / 'enhanced'}" not in CFLAGS:
         CFLAGS.append(f"-I{ROOT / 'enhanced'}")
     CFLAGS.append("-fno-inline")  # calls stay calls, for the replacements to be patched under them
-    objs = sorted((BUILD / "enhanced" / "obj").glob("vulkan_*.obj"))
+    objs = [o for p in ("vulkan_*", "present_*", "framepacing_framepacer", "runtime_settings")
+            for o in sorted((BUILD / "enhanced" / "obj").glob(p + ".obj"))]
     for source in [HERE / "test_engine.cpp", *sorted(DEVICE3D.glob("*.cpp"))]:
         objs.append(out / (source.stem + ".obj"))
         if not compile_one((source, objs[-1])):
@@ -68,9 +69,12 @@ def build():
         dll = originals[name]["obj"]
         if dll.endswith(".dll"):
             imports.setdefault(name, dll)
-    imports |= {n: "KERNEL32.dll" for n in ("SetUnhandledExceptionFilter", "GetModuleHandleA")}
+    imports |= {n: "KERNEL32.dll" for n in ("SetUnhandledExceptionFilter", "GetModuleHandleA", "Sleep",
+                                            "QueryPerformanceCounter", "QueryPerformanceFrequency")}
     user = "GetClientRect GetMonitorInfoA GetWindowLongA MonitorFromWindow PostMessageA SetWindowLongA SetWindowPos " \
-           "ShowWindow AdjustWindowRectEx EnumDisplayDevicesA EnumDisplaySettingsA CreateWindowExA IsIconic".split()
+           "ShowWindow AdjustWindowRectEx EnumDisplayDevicesA EnumDisplaySettingsA CreateWindowExA IsIconic " \
+           "GetForegroundWindow SetForegroundWindow GetWindowLongPtrA MessageBoxA PeekMessageA DispatchMessageA " \
+           "SendMessageA".split()
     crt = "memcpy memset memmove memcmp strcmp exit malloc free calloc printf fflush fopen fread fclose atexit " \
           "setvbuf __iob_func".split()
     imports |= {n: "USER32.dll" for n in user} | {n: "MSVCR100.dll" for n in crt}
@@ -84,7 +88,11 @@ def build():
             libs[imports[plain]].add(plain)
         elif name != plain and plain in defined:
             data += ["\t.balign 8", f"\t.globl {quote(name)}", f"{quote(name)}: .quad {quote(plain)}"]
-        elif name != plain:  # a variable of the original's, or an import that isn't there: zeros
+        elif plain.startswith("original$"):  # the original of a function that is replaced
+            data += ["\t.balign 8", f"\t.globl {quote(name)}", f"{quote(name)}: .quad TestOriginalQuality"]
+        elif name != plain:  # a variable of the original's: zeros
+            if plain.isidentifier() and plain not in ("g_hasFocus", "gfx_D3D11DumpLiveObjects"):
+                sys.exit(f"{plain}: from which DLL?")
             data += ["\t.balign 16", f"\t.globl {quote(name)}", f"{quote(name)}: .quad .Lzero{len(data)}",
                      "\t.balign 16", f".Lzero{len(data)}: .zero 4096"]
         else:
@@ -130,7 +138,7 @@ def main():
         for name in SHADERS:
             (Path(folder) / name).write_bytes(archive.read(paths[name]))
         # wine doesn't start with every environment
-        keep = "HOME PATH DISPLAY WINEPREFIX XDG_RUNTIME_DIR VK_DRIVER_FILES".split()
+        keep = "HOME PATH DISPLAY XAUTHORITY WINEPREFIX XDG_RUNTIME_DIR VK_DRIVER_FILES".split()
         env = {**{k: os.environ[k] for k in keep if k in os.environ}, "WINEDEBUG": "-all",
                "VK_INSTANCE_LAYERS": "VK_LAYER_KHRONOS_validation", "VK_LAYER_VALIDATE_SYNC": "1"}
         r = subprocess.run([opt.wine, exe], capture_output=True, text=True, errors="replace", env=env, cwd=folder,

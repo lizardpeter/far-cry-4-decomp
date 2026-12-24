@@ -346,6 +346,103 @@ static void SwapChain(VulkanContext* context) {
     }
 }
 
+// One start of the renderer, to its end.
+static bool Run(void (*run)(VulkanContext*), bool window, bool withParts, GfxVkPipelineStats* stats) {
+    GfxVkInitParms parms = {};
+    parms.validation = true;
+    parms.presents = window;
+    if (!GfxVk_Init(&parms) || (window && !GfxVk_AttachWindow(nullptr))) {
+        printf("FAIL start: %s\n", gfxVk.error);
+        exit(1);
+    }
+    gfxVk.pipelineLibraries &= withParts;
+    GfxVkPipelines_Start();
+    VulkanContext* context = VulkanContext_Create();
+    context->BeginFrame();
+    run(context);
+    const bool hasParts = gfxVk.pipelineLibraries;
+    *stats = GfxVkPipelines_Stats();
+    context->EndFrame();
+    GfxObject_Release(context);
+    vk.DeviceWaitIdle(gfxVk.device);
+    GfxVkPipelines_Shutdown();
+    GfxObjects_Shutdown();
+    GfxVk_Shutdown();
+    return hasParts;
+}
+
+// The same pair of shaders in 48 pipelines, twice: when its shaders have just been loaded, and when the worker threads
+// have had time. The pixels are the triangle test's.
+static u32 s_lateWaits;
+static void ManyPipelines(VulkanContext* context) {
+    GfxShaderObject *vs = Shader("x00000100.vso", GFXVK_VS), *ps = Shader("x000009a5.pso", GFXVK_PS);
+    static const VkFormat formats[] = {VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R16G16B16A16_SFLOAT,
+                                       VK_FORMAT_B8G8R8A8_SRGB};
+    GfxVkRasterizerState raster = {};
+    raster.polygonMode = VK_POLYGON_MODE_FILL;
+    GfxVkDepthStencilState depth = {};
+    GfxBufferObject* vertices = GfxBufferObject_Create(3 * sizeof(TextVertex), true, nullptr);
+    GfxDepthStencilObject* depthState = GfxDepthStencilObject_Get(&depth);
+    for (u32 time = 0; time < 2; time++) {
+        if (time)
+            GfxVkPipelines_Wait();
+        const u32 before = GfxVkPipelines_Stats().waits;
+        for (u32 i = 0; i < 48; i++) {
+            GfxTextureObject* image =
+                Texture(formats[i % 3], 16, 16, 1, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, nullptr);
+            GfxTargetObject* target = GfxTargetObject_Create(image, image->image.format, 0, 0, 1);
+            GfxVkBlendState blend = {};
+            blend.targets[0].colorWriteMask = 1 + i / 6;
+            raster.depthClip = i & 1;
+            raster.cullMode = i & 2 ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_NONE;  // no new pipeline
+            GfxBlendObject* blendState = GfxBlendObject_Get(&blend);
+            GfxRasterizerObject* rasterState = GfxRasterizerObject_Get(&raster);
+            context->SetTargets(1, &target, nullptr);
+            Area(context, 16, 16);
+            context->SetStates(blendState, depthState, rasterState, 0);
+            context->SetShader(GFXVK_VS, vs);
+            context->SetShader(GFXVK_PS, i % 5 ? ps : nullptr);
+            context->SetVertexLayout(TextLayout());
+            context->device.SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
+            context->SetVertexBuffer(0, vertices, 0, sizeof(TextVertex));
+            CHECK(context->Draw(3, 1, 0, 0), "pipeline %u", i);
+            context->SetTargets(0, nullptr, nullptr);
+            for (GfxObject* object :
+                 {(GfxObject*)image, (GfxObject*)target, (GfxObject*)blendState, (GfxObject*)rasterState})
+                GfxObject_Release(object);
+        }
+        s_lateWaits = GfxVkPipelines_Stats().waits - before;
+    }
+    context->ReleaseAll();
+    for (GfxObject* object : {(GfxObject*)vs, (GfxObject*)ps, (GfxObject*)vertices, (GfxObject*)depthState})
+        GfxObject_Release(object);
+    Triangle(context);
+}
+
+// The shaders alone, then time for the worker threads, as while a level loads.
+static void ManyAfterLoading(VulkanContext* context) {
+    GfxObject_Release(Shader("x00000100.vso", GFXVK_VS));
+    GfxObject_Release(Shader("x000009a5.pso", GFXVK_PS));
+    GfxVkPipelines_Wait();
+    ManyPipelines(context);
+}
+
+static void Pipelines() {
+    for (bool withParts : {true, false}) {
+        remove((std::string(getenv("FC4_VULKAN_FILES")) + "/fc4_vulkan_draws.bin").c_str());
+        for (u32 start = 0; start < 3; start++) {
+            GfxVkPipelineStats stats;
+            const bool hasParts = Run(start == 2 ? ManyAfterLoading : ManyPipelines, false, withParts, &stats);
+            printf("  %s, start %u: %u drawn with, %u ahead, %u waits of %.1f ms in all, the longest %.1f\n",
+                   hasParts ? "parts" : "no parts", start, stats.used, stats.ahead, stats.waits, stats.waited / 1000.0,
+                   stats.longestWait / 1000.0);
+            CHECK(stats.used == 49 && stats.lost == 0, "%u pipelines, %u draws lost", stats.used, stats.lost);
+            CHECK(s_lateWaits == 0, "%u waits for what was drawn before", s_lateWaits);
+            CHECK(start < 2 || stats.waits == 0, "%u waits for what an earlier start drew", stats.waits);
+        }
+    }
+}
+
 int main(int argc, char** argv) {
     static const struct {
         const char* name;
@@ -355,28 +452,13 @@ int main(int argc, char** argv) {
     if (argc < 3)
         return 2;
     s_folder = argv[1];
+    if (!strcmp(argv[2], "pipelines"))
+        Pipelines();
     for (const auto& test : tests) {
-        if (strcmp(test.name, argv[2]))
-            continue;
-        GfxVkInitParms parms = {};
-        parms.validation = true;
-        parms.presents = test.window;
-        if (!GfxVk_Init(&parms) || (test.window && !GfxVk_AttachWindow(nullptr))) {
-            printf("FAIL start: %s\n", gfxVk.error);
-            return 1;
-        }
-        VulkanContext* context = VulkanContext_Create();
-        context->BeginFrame();
-        test.run(context);
-        const u32 pipelines = GfxVkPipelines_Count();
-        context->EndFrame();
-        GfxObject_Release(context);
-        vk.DeviceWaitIdle(gfxVk.device);
-        GfxObjects_Shutdown();
-        GfxVkPipelines_Shutdown();
-        GfxVk_Shutdown();
-        printf("%s: %s, %u pipelines\n", test.name, s_failures ? "FAILED" : "ok", pipelines);
-        return s_failures ? 1 : 0;
+        GfxVkPipelineStats stats;
+        if (!strcmp(test.name, argv[2]))
+            Run(test.run, test.window, true, &stats);
     }
-    return 2;
+    printf("%s: %s\n", argv[2], s_failures ? "FAILED" : "ok");
+    return s_failures ? 1 : 0;
 }

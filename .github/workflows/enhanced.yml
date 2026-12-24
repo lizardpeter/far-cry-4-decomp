@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [enhanced/**, include/**, tests/**, records/patches.tsv, tools/build_enhanced.py, tools/build_recon.py, tools/external.py, target.toml, .github/workflows/enhanced.yml]
+    paths: [enhanced/**, include/**, src/code/platforms/windows/graphicstoolbox/**, tests/**, records/patches.tsv, tools/build_enhanced.py, tools/build_recon.py, tools/external.py, target.toml, .github/workflows/enhanced.yml]
 
 jobs:
   build:
@@ -39,6 +39,50 @@ jobs:
           name: fc4-enhanced-pc_proto
           path: build/pc_proto/enhanced/XINPUT9_1_0.dll
           if-no-files-found: error
+
+  # The Vulkan renderer (docs/vulkan.md) on Mesa's software driver, under the Khronos validation layer: every shader of the
+  # game converts, frames are drawn with some of them and compared, on Linux and through the engine's functions in Wine.
+  vulkan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /enhanced
+            /include
+            /src/code
+            /src/external
+            /tests
+            /tools
+            /records
+            /target.toml
+            /analysis/pc_proto/map
+      - name: Install clang, the software driver, the validation layer and Wine
+        run: |
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q clang lld llvm liblzo2-2 mesa-vulkan-drivers vulkan-validationlayers vulkan-tools \
+            spirv-tools wine64 xvfb xauth >/dev/null
+          python3 -m pip install -q --break-system-packages pefile capstone
+      - run: python3 tools/fetch_originals.py pc_proto originals --only exe
+      - name: Fetch the shader archive
+        run: |
+          base="https://r2.houseofkublai.com/fc4/exes/Far%20Cry%204%20(Sep%2023,%202014%20prototype)/data_win32"
+          mkdir data
+          for f in fat dat; do curl -fsS --retry 3 -o data/shadersobj.$f "$base/shadersobj.$f"; done
+          echo "c7db81dfa8304389086c00b78e119715bf2a9359f4b55b974d5ba3f08fdf5a7a  data/shadersobj.fat
+          84b45308575e8cc29767f83dee054588a31e760d1ebb3f69ec41827fb11aeb9f  data/shadersobj.dat" | sed 's/^ *//' | sha256sum -c
+      - run: python3 tests/enhanced/vulkan/corpus.py data
+      - run: python3 tests/enhanced/vulkan/run.py data
+      - run: python3 tools/build_enhanced.py
+      - name: The engine's functions, in Wine
+        env:
+          WINEPREFIX: ${{ runner.temp }}/wine
+          VK_DRIVER_FILES: /usr/share/vulkan/icd.d/lvp_icd.json
+        run: |
+          WINEDEBUG=-all xvfb-run -a -s "-screen 0 1280x720x24" bash -c '
+            /usr/lib/wine/wine64 wineboot -i && python3 tests/enhanced/vulkan/engine.py data --wine /usr/lib/wine/wine64'
 
   # The replacements that need Windows itself, without the game (tests/enhanced/native/build.py).
   native:
