@@ -2,8 +2,13 @@
 #include "code/engine/input/actionvalue.h"
 #include "code/engineservices/timer/timer.h"
 #include "code/game/weapons/mountedweapon.h"
+#include "input/raw_input.h"
 #include "input/sensitivity.h"
+#include "input/shot_view.h"
+#include "latch/latch_input.h"
 #include "runtime/enhanced.h"
+
+extern "C" __declspec(dllimport) int GetSystemMetrics(int index);
 
 FC4_ORIGINAL(void, OriginalProcessLook,
              "?ProcessLook@CPawnInputListener@@AEAAXAEBVCInputAxisValue@@AEAUSContext@ITerminalInputListener@@@Z",
@@ -21,6 +26,25 @@ static struct {
 
     void Forget() { yaw = pitch = 0.0; }
 } g_mouse;
+
+// What this frame's look turned the pawn's view by, for the shots of this frame (GetShotTurn).
+static struct {
+    CPawnInputListener* listener;
+    unsigned int frame;
+    float yaw, pitch;    // radians, left and up
+    float startPitch;
+    bool isMouse;
+    double degrees;      // the rest for a mouse: a count's
+    double x, y;         // counts, right and up
+    double deflection;   // recoil that a turn down takes back first
+} g_look;
+
+// The newest press of the trigger.
+static struct {
+    unsigned int frame;
+    bool isKnown;    // where the mouse was
+    long long x, y;  // counts
+} g_press;
 
 static bool HasFreeLook(const CPawnInputListener& listener) {
     return !listener.m_lookLocked &&
@@ -73,6 +97,28 @@ static void Set(ndAngle<float>& angle, double& rest, double value) {
     rest = value - (double)angle.m_value;
 }
 
+// Recoil is taken back before the view goes down.
+static double TakeBackRecoil(double pitch, double& deflection) {
+    if (pitch >= 0.0 || __builtin_fabs(deflection) <= 1e-06)
+        return pitch;
+    double left = deflection + pitch;
+    deflection = left > 0.0 ? left : 0.0;
+    return left < 0.0 ? left : 0.0;
+}
+
+// The view goes from the effective angles, those of the skeleton and of the last picture, to the desired ones.
+static void NoteLook(CPawnInputListener& listener) {
+    const ndAngle3<float>& from = listener.m_pawn->GetEffectiveData().m_lookAngles;
+    const ndAngle3<float>& to = listener.m_pawn->GetDesiredData().m_lookAngles;
+    double yaw = (double)to[2].m_value - from[2].m_value;
+    yaw = yaw > PI ? yaw - 2.0 * PI : yaw < -PI ? yaw + 2.0 * PI : yaw;
+    g_look.listener = &listener;
+    g_look.frame = CTimer::GetInstance()->GetFrameCounter();
+    g_look.yaw = (float)yaw;
+    g_look.startPitch = from[0].m_value;
+    g_look.pitch = to[0].m_value - from[0].m_value;
+}
+
 // P0010. 180C53690
 // The view turns by exactly what the mouse moved: once, whatever the frame time and slow motion are, and without
 // following an enemy that the stick's aiming help was following. Recoil is still taken back before the view goes down.
@@ -81,7 +127,9 @@ void CPawnInputListener::UpdateLook(float deltaTime) {
         // A stick (B0028): the original averages its value with the last frame's while the stick moves outwards, that is
         // if the value is the larger one. So it is told that the last one was larger.
         m_LastUpDown = m_LastLeftRight = 1e18f;
-        return OriginalUpdateLook(this, deltaTime);
+        OriginalUpdateLook(this, deltaTime);
+        g_look.isMouse = false;
+        return NoteLook(*this);
     }
 
     // The original does the rest: it starts from the angles the pawn came to, and turns by nothing.
@@ -93,20 +141,21 @@ void CPawnInputListener::UpdateLook(float deltaTime) {
     m_lookLeftRight = leftRight;
 
     double yaw = -g_mouse.yaw * RADIANS_PER_DEGREE, pitch = g_mouse.pitch * RADIANS_PER_DEGREE;
+    g_look.isMouse = true;
+    g_look.degrees = GetMouseDegreesPerCount(GetAimDownSightsShare(m_pawn));
+    g_look.x = g_mouse.yaw / g_look.degrees;
+    g_look.y = g_mouse.pitch / g_look.degrees;
+    g_look.deflection = 0.0;
     g_mouse.Forget();
     const CPawnSkills& skills = m_pawn->GetSkills();
     if (skills.m_inventoryWheelOpen || skills.m_craftingWheelOpen || skills.m_coopComWheelOpen)
-        return;
+        return NoteLook(*this);
     g_mouse.turnedFrame = CTimer::GetInstance()->GetFrameCounter();
-    if (pitch < 0.0) {
-        if (CWeapon* weapon = m_pawn->GetInventoryView()->GetEquippedWeapon()) {
-            ndAngle<float>& deflection = weapon->GetRecoil().m_desired.m_deflection;
-            if (__builtin_fabsf(deflection.m_value) > 1e-06f) {
-                double left = (double)deflection.m_value + pitch;
-                pitch = left < 0.0 ? left : 0.0;
-                deflection.m_value = left > 0.0 ? (float)left : 0.0f;
-            }
-        }
+    if (CWeapon* weapon = m_pawn->GetInventoryView()->GetEquippedWeapon()) {
+        ndAngle<float>& deflection = weapon->GetRecoil().m_desired.m_deflection;
+        double left = g_look.deflection = deflection.m_value;
+        pitch = TakeBackRecoil(pitch, left);
+        deflection.m_value = (float)left;
     }
     CPawnDataContainer& desired = m_pawn->GetDesiredData();
     ndAngle3<float>& look = desired.m_lookAngles;
@@ -120,6 +169,52 @@ void CPawnInputListener::UpdateLook(float deltaTime) {
     Set(look[2], g_mouse.yawRest, yaw);
     Set(look[0], g_mouse.pitchRest, pitch);
     desired.m_aimAngles = desired.m_lookAngles;
+    NoteLook(*this);
+}
+
+// P0102. In the frame of the trigger's press, before the look is processed or after.
+void NoteTriggerPress() {
+    static unsigned int s_trigger = 0;  // the key or button that shoots, once a press has shown it
+    unsigned int primary = GetSystemMetrics(23 /* SM_SWAPBUTTON */) ? RawInput::BUTTON_RIGHT : RawInput::BUTTON_LEFT;
+    unsigned int wanted = s_trigger ? s_trigger : primary;
+    RawInput::Event event, press = {};
+    unsigned int presses = 0;
+    for (long long i = RawInput::GetFirstEventOfFrame(); RawInput::GetEvent(i, event); ++i) {
+        if (!event.isDown || (presses && event.code == press.code))
+            continue;
+        ++presses;
+        if (presses == 1 || event.code == wanted)
+            press = event;
+    }
+    if (presses == 1)
+        s_trigger = press.code;
+    g_press = {CTimer::GetInstance()->GetFrameCounter(), presses != 0, press.x, press.y};
+}
+
+// P0102
+bool GetShotTurn(CPawn& pawn, ShotTurn& turn) {
+    const CPawnInputListener& listener = pawn.GetInputListener();
+    unsigned int frame = CTimer::GetInstance()->GetFrameCounter();
+    if (g_look.listener != &listener || g_look.frame != frame || CMountedWeapon::GetCurrentMountedWeapon(&pawn))
+        return false;
+    double yaw = g_look.yaw, pitch = g_look.pitch;
+    if (g_look.isMouse && g_press.frame == frame && g_press.isKnown) {
+        const RawInput::Motion taken = RawInput::GetGameMotion().taken;
+        double x = g_look.x - (double)(taken.x - g_press.x);  // what had moved by the time of the press
+        double down = (double)(taken.y - g_press.y);
+        const CProfileSpecificGameConfig* config = listener.m_gamerProfileConfig;
+        double y = listener.m_blockLookUpDown ? 0.0 : config && config->m_mouseInvertY ? g_look.y - down : g_look.y + down;
+        if ((listener.m_blockLookLeft && x < 0.0) || (listener.m_blockLookRight && x > 0.0))
+            x = 0.0;
+        double radians = g_look.degrees * RADIANS_PER_DEGREE, all = g_look.deflection, then = all;
+        yaw -= (x - g_look.x) * radians;
+        pitch += TakeBackRecoil(y * radians, then) - TakeBackRecoil(g_look.y * radians, all);
+    }
+    float end = (float)(g_look.startPitch + pitch);
+    if (!LimitLookPitch(pawn, end))
+        return false;
+    turn = {(float)yaw, end - g_look.startPitch};
+    return true;
 }
 
 // P0010. 180C3A630

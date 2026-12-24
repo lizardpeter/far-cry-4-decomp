@@ -46,7 +46,10 @@ No shipped weapon fires in bursts (`iBurstLength` is 0 in all), and the modifier
 | --- | --- | --- | --- | --- | --- | --- |
 | Full auto, 600 rpm, held 2 s | 600 | 600 | 599 | 600 | 599 | right |
 | Full auto, 857 rpm, held 2 s | 854 | 854 | 855 | 856 | 856 | right |
-| Semi-automatic, 380 rpm, each press held until the shot | 300 | 327 | 360 | 369 | 375 | left |
+| Semi-automatic, 380 rpm, each press before the weapon is ready | 300 | 327 | 360 | 369 | 375 | P0103 |
+| with P0103 | 378 | 380 | 380 | 380 | 380 | |
+| 9 clicks a second with it, shots in 3 s | 14 | 14 | 14 | 18 | 19 | P0103 |
+| with P0103 | 19 | 19 | 19 | 19 | 19 | |
 | Pitch of the recoil, AK47, 15 shots | 2.97° | 2.97° | 2.97° | 2.97° | 2.97° | right |
 | Largest roll of the recoil | 0° | 0.65° | 1.12° | 1.24° | 1.19° | left |
 | Shots' spread at the next shot, AK47, sights | 0.133° | 0° | 0° | 0° | 0° | P0100 |
@@ -64,13 +67,53 @@ No shipped weapon fires in bursts (`iBurstLength` is 0 in all), and the modifier
   rate stray more than in the original on PC, and as on the consoles. 144 isn't a multiple of 30, so a shot there can come
   a few ms early or late, which is the 0.03 degrees left.
 - **P0101.** The repair tool's timers keep what a frame ran over.
-- **Semi-automatic**: a press is dropped while the last shot's state still runs, so each shot costs a frame. That gets
-  better with the frame rate and never beats the weapon's own rate.
+- **Semi-automatic** is P0103, below.
 - **Roll**: over within 30 ms, so the consoles never showed it. It doesn't move the aim.
 
-## Not fixed: a shot is a frame behind the mouse
+## Where a shot goes: P0102
 
-`SPawnImpl::Update` stores the camera's bone (`CPawnBody` +0x1B0, +0x1C0) before the state machine runs and before the frame's
-look is applied. `SetupShot1st` shoots along that. At 500 degrees a second this is 16.7 degrees at 30 fps, 3.5 at 144
-and 1.0 at 500. This was read from the code and not measured. The right fix turns the shot by the mouse counts up to the
-click. The raw input events have a time each but not the counts so far, so they would have to carry those.
+`SPawnImpl::Update` stores the camera's bone (`CPawnBody` +0x1B0, +0x1C0) before the state machine runs. The frame's look has
+been read by then but not animated, so `SetupShot1st` shoots along the view of the last frame: up to a frame behind the
+press, and always a frame behind for the later shots of a burst. Arrows, grenades and rockets
+(`CWeaponFireProjectileStrategy::FindShootPosAndDir1st` 180D61110) do the same.
+
+Degrees off, mean and largest, while the mouse turns at 500 degrees a second with 1000 reports a second. 24 presses at any
+time between two frames, against the view at the press; 48 later shots, against the view of their frame:
+
+| fps | First shot | | Later shots | | with P0102, all |
+| --- | --- | --- | --- | --- | --- |
+| 60 | 3.84 | 7.55 | 8.05 | 8.84 | under 0.001 |
+| 144 | 2.16 | 3.67 | 3.62 | 3.66 | under 0.001 |
+| 240 | 1.19 | 2.09 | 2.09 | 2.59 | under 0.001 |
+| 500 | 0.74 | 1.05 | 1.05 | 1.05 | under 0.001 |
+
+How it works:
+
+- `UpdateLook` notes what this frame's look turns the view by. The finished shot is turned by that as a whole: aim, sway,
+  recoil, sights and spread stay what they were to each other. It still starts at the eye, a projectile at the muzzle turned
+  about the eye. The hit, the tracer and what is sent to other players come from that direction.
+- If the trigger went down in this frame, the turn stops where the mouse was at that report. Each raw input event has the
+  mouse's totals for this (`RawInput::Event`). Inversion, blocked sides, recoil that a turn down takes back and the limits of
+  the pitch count as in the look itself.
+- Which key or button shoots isn't asked of the bindings. It is learned from presses that came alone, and is the primary button
+  until then. It only matters if another key goes down in the same frame; then the first shot after changing the binding can be
+  off by the movement within that frame.
+- A stick gets this frame's look. Later shots of a press get the view of their frame.
+
+Left as in the original: mounted weapons; places where the yaw is limited (seats, ladders, scripts); the position, which is that
+of the last picture.
+
+## A press before the weapon is ready: P0103
+
+In the original the press is lost if it is over before the last shot's state is, and otherwise costs a frame: Idle hears
+`startshooting` only in the frame after. The next shot is then timed from that late frame.
+
+- `SWeaponImpl::UpdateTrigger` keeps the trigger down for the game until the shot has come, for a second at most. One press is
+  kept, not more. Only single and prepared modes.
+- `CGOStateMachineTrack::Update` tells the state after the last shot's of the trigger at once, not a frame later.
+- `UpdateBusyTime` and `GetDuration` 180A8CB80 time the next shot from when the weapon was ready. So a shot comes with the
+  first frame after its time, and the rate is the designers' on average, never more. As in the original's own rule, the state
+  lets go at 99% of its time; the next shot makes up for that.
+
+Automatic fire is as before, shot for shot. A shotgun or rifle that is worked by hand between shots was only tested as far as the
+trigger: how long the press waits.

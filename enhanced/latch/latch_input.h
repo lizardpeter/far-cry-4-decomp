@@ -20,3 +20,6 @@ struct LatchTurn {
 // False where the mouse doesn't turn this pawn's view as above: menus and wheels, locked look, a stick or hat in use, cut
 // scenes, vehicles and mounted weapons that hold the view. Engine thread, after the pawns' update.
 bool LatchTurnPerCount(CPawn& pawn, LatchTurn& turn);
+
+// Keeps a pitch within the limits that the simulation sets. False if there are limits to the yaw as well.
+bool LimitLookPitch(CPawn& pawn, float& pitch);

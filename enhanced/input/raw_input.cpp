@@ -81,6 +81,7 @@ static struct {
     Motion value;
 } s_motion, s_taken;  // s_taken's writer is the game's thread
 static bool s_isTaking;
+static long long s_firstEvent, s_nextFirstEvent;  // the game's thread's
 static long long s_wheel;
 static unsigned int s_changes[CODE_COUNT];
 static Event s_events[EVENT_CAPACITY];
@@ -120,7 +121,10 @@ GameMotion GetGameMotion() {
 void SetGameMotion(const GameMotion& motion) {
     StoreMotion(s_taken, motion.taken);
     Store(s_isTaking, motion.isTaking);
+    s_firstEvent = s_nextFirstEvent;
+    s_nextFirstEvent = GetEventCount();
 }
+long long GetFirstEventOfFrame() { return s_firstEvent; }
 
 bool GetEvent(long long number, Event& out) {
     long long count = Load(s_eventCount);
@@ -140,11 +144,12 @@ static void Push(const Event& event) {
     Store(s_eventCount, s_eventCount + 1);
 }
 
-static void Change(unsigned int code, bool isDown, unsigned short virtualKey, long long time) {
+// `x` and `y`: the counts so far.
+static void Change(unsigned int code, bool isDown, unsigned short virtualKey, long long time, long long x, long long y) {
     if ((s_changes[code] & 1) == (isDown ? 1u : 0u))
         return;  // a key that repeats, or was pressed while another program was in front
     s_virtualKeys[code] = virtualKey;
-    Push({time, (unsigned short)code, isDown, 0});
+    Push({time, (unsigned short)code, isDown, 0, x, y});
     Store(s_changes[code], s_changes[code] + 1);
 }
 
@@ -202,13 +207,13 @@ static unsigned int KeyCode(const RAWKEYBOARD& key) {  // 0 for none
 // Takes a run of RAWINPUT blocks as GetRawInputBuffer returns them. Without focus, movement, wheel and presses are
 // dropped; releases aren't, so that no key stays down.
 void Process(const RAWINPUT* input, unsigned int count, long long time, bool hasFocus) {
-    long long dx = 0, dy = 0;
+    long long x0 = s_motion.value.x, y0 = s_motion.value.y, dx = 0, dy = 0;
     for (; count; --count, input = (const RAWINPUT*)((const char*)input + ((input->size + 7ull) & ~7ull))) {
         if (input->type == 1) {
             if (unsigned int code = KeyCode(input->keyboard)) {
                 bool isDown = !(input->keyboard.flags & 1);
                 if (hasFocus || !isDown)
-                    Change(code, isDown, input->keyboard.vkey, time);
+                    Change(code, isDown, input->keyboard.vkey, time, x0 + dx, y0 + dy);
             }
             continue;
         }
@@ -226,18 +231,18 @@ void Process(const RAWINPUT* input, unsigned int count, long long time, bool has
         static const unsigned short virtualKeys[5] = {1, 2, 4, 5, 6};
         for (unsigned int b = 0; b < 5; ++b) {
             if (mouse.buttonFlags & 1 << 2 * b && hasFocus)
-                Change(BUTTON_LEFT + b, true, virtualKeys[b], time);
+                Change(BUTTON_LEFT + b, true, virtualKeys[b], time, x0 + dx, y0 + dy);
             if (mouse.buttonFlags & 2 << 2 * b)
-                Change(BUTTON_LEFT + b, false, 0, time);
+                Change(BUTTON_LEFT + b, false, 0, time, x0 + dx, y0 + dy);
         }
         if (mouse.buttonFlags & 0x400 && hasFocus) {
             short turn = (short)mouse.buttonData;
-            Push({time, WHEEL, false, turn});
+            Push({time, WHEEL, false, turn, x0 + dx, y0 + dy});
             Store(s_wheel, s_wheel + turn);
         }
     }
     if (dx | dy)
-        StoreMotion(s_motion, {s_motion.value.x + dx, s_motion.value.y + dy, time});
+        StoreMotion(s_motion, {x0 + dx, y0 + dy, time});
 }
 
 static long long Now() {
@@ -256,7 +261,7 @@ static void ReleaseKeys(bool all) {
     long long time = Now();
     for (unsigned int code = 0; code < CODE_COUNT; ++code)
         if (s_changes[code] & 1 && (all || GetAsyncKeyState(s_virtualKeys[code]) >= 0))
-            Change(code, false, 0, time);
+            Change(code, false, 0, time, s_motion.value.x, s_motion.value.y);
 }
 
 static HWND s_window;

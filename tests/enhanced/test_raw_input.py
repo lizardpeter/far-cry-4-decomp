@@ -158,7 +158,7 @@ class Game:
         return self.ours("?GetChanges@RawInput@@YAII@Z", [code], "u32")
 
     def events(self):
-        out, all_ = self.w.alloc(bytes(24)), []
+        out, all_ = self.w.alloc(bytes(40)), []
         for i in range(self.ours("?GetEventCount@RawInput@@YA_JXZ", [], "u64")):
             if self.ours("?GetEvent@RawInput@@YA_N_JAEAUEvent@1@@Z", [i, out], "bool"):
                 all_.append((i, *struct.unpack("<qH?xi", self.w.read(out, 16))))
@@ -200,6 +200,25 @@ def axes(s):
 
 def buttons(s):
     return [i for i in range(8) if s[12 + i] & 0x80]
+
+
+def totals_story(g):
+    """An event knows where the mouse was, to the report, in a run that is read at once."""
+    x, y = g.counts()
+    first = g.ours("?GetEventCount@RawInput@@YA_JXZ", [], "u64")
+    game = lambda: g.ours("?SetGameMotion@RawInput@@YAXAEBUGameMotion@1@@Z", [struct.pack("<3qB7x", 0, 0, 0, 1)], "void")  # noqa: E731
+    game()
+    g.input(moved(10, -3), moved(5, 1, buttons=1), moved(100, 100), key(0x20), moved(-7, 0, buttons=2), key(0x20, 1), turned(120), moved(1, 1))
+    out, at = g.w.alloc(bytes(40)), []
+    for i in range(first, first + 5):
+        assert g.ours("?GetEvent@RawInput@@YA_N_JAEAUEvent@1@@Z", [i, out], "bool")
+        at.append(tuple(a - b for a, b in zip(struct.unpack("<qq", g.w.read(out + 16, 16)), (x, y))))
+    assert at == [(15, -2), (115, 98), (108, 98), (108, 98), (108, 98)], at
+    start = lambda: g.ours("?GetFirstEventOfFrame@RawInput@@YA_JXZ", [], "u64")  # noqa: E731
+    game()
+    assert start() == first, "the events of this frame"
+    game()
+    assert start() == first + 5, "none is new"
 
 
 def thread_story(w):
@@ -273,6 +292,7 @@ def thread_story(w):
     events = g.events()
     total = events[-1][0] + 1
     assert total > 1400 and [e[0] for e in events] == list(range(total - 1023, total)), (total, len(events))
+    totals_story(g)
 
 
 def mouse_story(w):

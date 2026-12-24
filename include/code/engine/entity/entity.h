@@ -30,6 +30,7 @@ public:
         return m_binding && m_binding->unk_E9 && m_binding->unk_EC == 1;
     }
     bool IsOkToUpdate() const;
+    bool IsBound() const;
     ndVec_tpl<float, 3> GetPos() const;
     ndAngle3<float> GetAngles() const;
     void SetLocalPos(const ndVec_tpl<float, 3>& pos);

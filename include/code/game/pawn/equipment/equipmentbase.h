@@ -10,6 +10,7 @@ enum EBonusAttribute {
     EBonusAttribute_Degradation = 0x06,
     EBonusAttribute_HipAccuracy = 0x13,
     EBonusAttribute_BusyDuration = 0x6F,
+    EBonusAttribute_BulletCount = 0x84,  // our name
     EBonusAttribute_FLAG_FullAuto = 0x89,
 };
 

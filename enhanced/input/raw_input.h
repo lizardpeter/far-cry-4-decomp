@@ -31,6 +31,10 @@ struct GameMotion {
 GameMotion GetGameMotion();
 void SetGameMotion(const GameMotion& motion);  // for that function only; the game's thread
 
+// Where the events start that came since SetGameMotion before the last one: a press that the simulation sees for the first
+// time in this frame is not older. The game's thread.
+long long GetFirstEventOfFrame();
+
 long long GetWheel();  // 120 is one notch away from the user
 
 // --- keys and buttons
@@ -61,6 +65,7 @@ struct Event {
     unsigned short code;   // WHEEL, or as above
     bool isDown;
     int wheel;             // for WHEEL
+    long long x, y;        // Motion's counts at that time, with those of the same report
 };
 enum { WHEEL = CODE_COUNT, EVENT_CAPACITY = 1024 };
 long long GetEventCount();                    // since the start; the newest is number GetEventCount() - 1

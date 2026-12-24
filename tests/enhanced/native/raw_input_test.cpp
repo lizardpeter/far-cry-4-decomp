@@ -268,12 +268,13 @@ static void Keys() {
     enum { STEPS = sizeof(steps) / sizeof(steps[0]), ROUNDS = 20 };
     int64 first = RawInput::GetEventCount(), start = Now(), wheel = RawInput::GetWheel();
     unsigned int changes = RawInput::GetChanges(0x11);
+    const RawInput::Motion before = RawInput::GetMotion();
     for (int round = 0; round < ROUNDS; ++round) {
-        INPUT inputs[STEPS];
+        INPUT inputs[STEPS + 1] = {Move(round % 4 < 2 ? 3 : -3, 1)};  // each round moves the mouse first
         for (int i = 0; i < STEPS; ++i)
-            inputs[i] = steps[i].input;
+            inputs[i + 1] = steps[i].input;
         if (round % 2)
-            SendInput(STEPS, inputs, sizeof(INPUT));  // at once
+            SendInput(STEPS + 1, inputs, sizeof(INPUT));  // at once
         else
             for (const INPUT& input : inputs)
                 Send(input);
@@ -283,7 +284,7 @@ static void Keys() {
     Settle();
     Check(RawInput::GetEventCount() - first == STEPS * ROUNDS, "keys, buttons and wheel steps",
           RawInput::GetEventCount() - first, STEPS * ROUNDS);
-    int64 wrong = 0, untimely = 0, last = start;
+    int64 wrong = 0, untimely = 0, misplaced = 0, last = start;
     for (int i = 0; i < STEPS * ROUNDS; ++i) {
         RawInput::Event e = {};
         const Step& want = steps[i % STEPS];
@@ -292,9 +293,13 @@ static void Keys() {
         if (e.time < last || Microseconds(e.time - end) > 100000)
             ++untimely;
         last = e.time;
+        int round = i / STEPS;
+        if (e.x - before.x != (round % 4 == 0 || round % 4 == 2 ? 3 : round % 4 == 1 ? 6 : 0) || e.y - before.y != round + 1)
+            ++misplaced;
     }
     Check(!wrong, "of them out of order", wrong, 0);
     Check(!untimely, "with a wrong time", untimely, 0);
+    Check(!misplaced, "with the mouse elsewhere", misplaced, 0);
     Check(RawInput::GetWheel() - wheel == 90 * ROUNDS, "wheel", RawInput::GetWheel() - wheel, 90 * ROUNDS);
     Check(RawInput::GetChanges(0x11) - changes == 2 * ROUNDS, "changes of W", RawInput::GetChanges(0x11) - changes, 2 * ROUNDS);
     int64 down = 0;

@@ -32,6 +32,7 @@ public:
     }
     __forceinline float GetFocusFireFlickStickThreshold() const { return CallVirtual<float>(this, 0x138); }
     __forceinline float GetIntuitionIronsightLookSensitivityFactor() const { return CallVirtual<float>(this, 0x178); }
+    __forceinline uint32 GetMaxRayCastsPerFrame() const { return CallVirtual<uint32>(this, 0x378); }  // our name
     __forceinline void OnTriggerReleased(float time) { CallVirtual<void>(this, 0x400, time); }  // our name
 
 private:
@@ -53,6 +54,7 @@ public:
     __forceinline static CPlayerParamsService* GetInstance() {
         return IGameModeManager::HasCurrentGameMode() ? ms_currentGameModeInstance : nullptr;
     }
+    __forceinline float GetBulletSpreadMultiplier() const { return CallVirtual<float>(this, 0x440); }  // our name
     __forceinline const SMoveInputs& GetMoveInputs() const { return CallVirtual<const SMoveInputs&>(this, 0x4E0); }
 
 private:

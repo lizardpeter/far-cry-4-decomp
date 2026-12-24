@@ -26,15 +26,29 @@ struct LatchAccess {
         turn.down = down > 0.0f ? down : 0.0f;
         return !beautifier.m_enableYawLimits;
     }
+    static bool Limit(const CPawnBeautifierFirst& beautifier, float& pitch) {
+        const float highest = beautifier.m_maxLookAngle[0].m_value, lowest = beautifier.m_minLookAngle[0].m_value;
+        pitch = pitch > highest ? highest : pitch < lowest ? lowest : pitch;
+        return !beautifier.m_enableYawLimits;
+    }
 };
+
+static CPawnBeautifierFirst* GetBeautifier(CPawn& pawn) {
+    CPawnBeautifierComponent* component = pawn.GetEntity().GetPtr()->GetComponent<CPawnBeautifierComponent, 2>();
+    return component ? component->GetContextBeautifier<CPawnBeautifierFirst>() : nullptr;
+}
+
+bool LimitLookPitch(CPawn& pawn, float& pitch) {
+    CPawnBeautifierFirst* beautifier = GetBeautifier(pawn);
+    return beautifier && LatchAccess::Limit(*beautifier, pitch);
+}
 
 bool LatchTurnPerCount(CPawn& pawn, LatchTurn& turn) {
     CPawnInputListener& listener = pawn.GetInputListener();
     MouseSides sides;
     if (!RawInput::GetGameMotion().isTaking || !MouseTurnsView(listener, sides))
         return false;
-    CPawnBeautifierComponent* component = pawn.GetEntity().GetPtr()->GetComponent<CPawnBeautifierComponent, 2>();
-    CPawnBeautifierFirst* beautifier = component ? component->GetContextBeautifier<CPawnBeautifierFirst>() : nullptr;
+    CPawnBeautifierFirst* beautifier = GetBeautifier(pawn);
     if (!beautifier || !LatchAccess::GetRoom(*beautifier, pawn.GetDesiredData().m_lookAngles[0].m_value, turn))
         return false;
 
