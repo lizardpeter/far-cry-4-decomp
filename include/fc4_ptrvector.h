@@ -21,5 +21,6 @@ public:
             end = MoreItems(end, 1);
         *end = value;
     }
+    __forceinline void Append(T* value) { *MoreItems(End(), 1) = value; }  // where the original calls MoreItems always
     __forceinline void PopBack() { m_properties.m_size--; }
 };

@@ -1,6 +1,6 @@
-// Gear::Shears::Control (partial): the scheduler, as far as a fiber gives way to it.
+// Gear::Shears::Control (partial): owns the job system. Made in place in g_ControlObjBuffer.
 #pragma once
-#include "fc4.h"
+#include "external/gear/shears/hardwareinfo.h"
 
 namespace Gear {
 namespace Shears {
@@ -37,9 +37,8 @@ FC4_SIZE(ShearsFunctorR<bool>, 0x20);
 class Control {
 public:
     static __forceinline Control& GetInstance();  // our name
-    void YieldToFiber(ShearsFunctorR<bool> condition);  // comes back when it is true
+    void YieldToFiber(ShearsFunctorR<bool> condition);  // runs other tasks until it is true; only on a worker
 };
-FC4_EXTERN unsigned char g_ControlObjBuffer[];
 __forceinline Control& Control::GetInstance() { return *reinterpret_cast<Control*>(g_ControlObjBuffer); }
 }  // namespace Shears
 }  // namespace Gear

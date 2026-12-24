@@ -57,6 +57,8 @@ protected:
     bool InternalSetAffinity() override;
     void InternalSetThreadName() override;
 
+    __forceinline static bool IsQuitRequested() { return m_quitRequest; }  // our name
+
 private:
     static bool m_enableFloatExceptions;
     static volatile bool m_quitRequest;

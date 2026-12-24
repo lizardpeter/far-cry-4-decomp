@@ -30,28 +30,30 @@ jobs:
       - run: python3 tools/fetch_originals.py pc_proto originals --only exe
       - run: python3 tools/build_enhanced.py
       - run: python3 tests/enhanced/run.py
+      - run: python3 tests/enhanced/native/model.py
       - run: python3 tests/enhanced/native/build.py
       - uses: actions/upload-artifact@v4
-        with:
-          name: native-tests
-          path: build/native/*.exe
-          if-no-files-found: error
+        with: {name: native-tests, path: build/native/*.exe, if-no-files-found: error}
       - uses: actions/upload-artifact@v4
         with:
           name: fc4-enhanced-pc_proto
           path: build/pc_proto/enhanced/XINPUT9_1_0.dll
           if-no-files-found: error
 
-  presentation:  # the swap chains, resizes and window modes of enhanced/present on real DXGI, with a software device
+  # The replacements that need Windows itself, without the game (tests/enhanced/native/build.py).
+  native:
     needs: build
     runs-on: windows-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: {program: [present_test, stress]}
     steps:
       - uses: actions/download-artifact@v4
         with: {name: native-tests, path: .}
       - shell: pwsh
         run: |
-          ./present_test.exe | Tee-Object present_test.log
+          & "./${{ matrix.program }}.exe"
           if ($LASTEXITCODE) { throw "$LASTEXITCODE checks failed" }
 
   windows:

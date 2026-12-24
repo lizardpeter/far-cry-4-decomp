@@ -89,7 +89,7 @@ own resolution (P0047).
 - `tests/enhanced/test_present.py`, in the emulator with fake COM objects, windows and display: every step down, the wait's
   counting, buffers released before a resize, the choice of modes, Alt+Enter, focus, refusal, Reflex's calls.
 - `tests/enhanced/native/present_test.cpp`, a program around `enhanced/present` with two threads as in the game. Under Wine 9
-  all its checks pass, but Wine has no waitable Direct3D 11 swap chain, so there the wait is untested. The `presentation` job of
+  all its checks pass, but Wine has no waitable Direct3D 11 swap chain, so there the wait is untested. The `native` job of
   `.github/workflows/enhanced.yml` runs it on Windows.
 
 **Not tested:** the game itself with this, real graphics cards, monitors above 60 Hz, several monitors, Reflex on an

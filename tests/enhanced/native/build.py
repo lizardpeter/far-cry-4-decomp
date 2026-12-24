@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build the native tests of enhanced/present: build/native/present_test.exe, for any 64-bit Windows.
+"""Build the native tests: the same sources as the game's DLL, with a program around them instead of the game.
 
-    python3 tests/enhanced/native/build.py
+    python3 tests/enhanced/native/build.py [program...] && wine build/native/<program>.exe
 
-Needs clang, lld and llvm, no SDK. The same sources as the game's DLL, with a program around them instead of the game.
+They run on any 64-bit Windows, or on Wine; the exit code is the number of failures. Needs clang, lld and llvm, no SDK.
 """
 import sys
 from pathlib import Path
@@ -12,35 +12,42 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 from build_recon import CFLAGS, compile_one, nm, run  # noqa: E402
 
-SOURCES = ["tests/enhanced/native/present_test.cpp", "enhanced/present/present.cpp", "enhanced/present/window.cpp",
-           "enhanced/present/reflex.cpp"]
-KERNEL32 = """CloseHandle CreateEventA CreateThread ExitProcess GetModuleHandleW GetProcAddress GetStdHandle GetTickCount
-LoadLibraryExW LoadLibraryW Sleep VirtualAlloc VirtualFree WaitForSingleObject WriteFile""".split()
-DLLS = {"D3D11CreateDevice": "d3d11"}
+GEAR = "enhanced/external/technology-group/framework/gear/private/src/thread/ms/"
+PROGRAMS = {
+    "present_test": ["enhanced/present/present.cpp", "enhanced/present/window.cpp", "enhanced/present/reflex.cpp"],
+    # threads that share the locks, pools, heap and reads; writes a file of 16 MB in the current folder
+    "stress": [GEAR + "spinlock.cpp", GEAR + "adaptivelock.cpp", "enhanced/code/platforms/win32/core/mem/memmngprivateplatform.cpp",
+               "enhanced/code/core/basic/decompress.cpp", "enhanced/code/core/file/archive.cpp", "enhanced/threads/topology.cpp"],
+}
+DLLS = {"D3D11CreateDevice": "d3d11"} | dict.fromkeys("""
+    CallWindowProcA CreateWindowExA DefWindowProcA DestroyWindow DispatchMessageA GetAsyncKeyState GetForegroundWindow GetMessageA
+    GetRawInputBuffer GetRawInputData GetSystemMetrics GetWindowRect GetWindowThreadProcessId IsIconic KillTimer MapVirtualKeyA
+    PeekMessageA PostMessageA RegisterClassA RegisterRawInputDevices SendInput SetCursorPos SetForegroundWindow SetTimer
+    SetWindowLongPtrA ShowWindow SystemParametersInfoA TranslateMessage wsprintfA""".split(), "user32")  # the rest: kernel32
 
 
 def main():
-    out = ROOT / "build" / "native"
-    out.mkdir(parents=True, exist_ok=True)
-    CFLAGS.append(f"-I{ROOT / 'enhanced'}")
-    objs, defined, undefined = [], set(), set()
-    for src in SOURCES:
-        obj = out / (Path(src).stem + ".obj")
-        if not compile_one((ROOT / src, obj)):
-            sys.exit(1)
-        objs.append(obj)
-        defined |= {n for n, _ in nm(obj, "--defined-only")}
-        undefined |= {n for n, _ in nm(obj, "--undefined-only")}
-    libs = {}
-    for name in sorted(n.removeprefix("__imp_") for n in undefined - defined):
-        libs.setdefault("kernel32" if name in KERNEL32 else DLLS.get(name, "user32"), []).append(name)
-    for dll, names in libs.items():
-        (out / f"{dll}.def").write_text(f"LIBRARY {dll}.dll\nEXPORTS\n" + "".join(f"  {n}\n" for n in names))
-        run("llvm-dlltool", "-m", "i386:x86-64", "-d", out / f"{dll}.def", "-l", out / f"{dll}.lib")
-    exe = out / "present_test.exe"
-    run("lld-link", "/subsystem:console", "/entry:Start", "/nodefaultlib", f"/out:{exe}", *objs,
-        *(out / f"{d}.lib" for d in libs))
-    print(exe.relative_to(ROOT))
+    CFLAGS.extend([f"-I{ROOT / 'enhanced'}", "-mno-stack-arg-probe"])
+    for program in sys.argv[1:] or PROGRAMS:
+        out = ROOT / "build/native" / program
+        out.mkdir(parents=True, exist_ok=True)
+        objs = []
+        for src in [f"tests/enhanced/native/{program}.cpp", *PROGRAMS[program]]:
+            objs.append(out / (Path(src).stem + ".obj"))
+            if not compile_one((ROOT / src, objs[-1])):
+                sys.exit(1)
+        defined = {n for o in objs for n, _ in nm(o, "--defined-only")}
+        wanted = {n.removeprefix("__imp_") for o in objs for n, _ in nm(o, "--undefined-only") if n not in defined}
+        libs = {}
+        for name in sorted(n for n in wanted if n[0].isalpha()):  # others are the linker's to complain about
+            libs.setdefault(DLLS.get(name, "kernel32"), []).append(name)
+        for dll, names in libs.items():
+            (out / f"{dll}.def").write_text(f"LIBRARY {dll}.dll\nEXPORTS\n" + "".join(f"  {n}\n" for n in names))
+            run("llvm-dlltool", "-m", "i386:x86-64", "-d", out / f"{dll}.def", "-l", out / f"{dll}.lib")
+        exe = ROOT / "build/native" / f"{program}.exe"
+        run("lld-link", "/subsystem:console", "/entry:Main", "/nodefaultlib", "/opt:ref", "/stack:0x100000,0x100000", f"/out:{exe}",
+            *objs, *(out / f"{d}.lib" for d in libs))
+        print(exe.relative_to(ROOT))
 
 
 if __name__ == "__main__":

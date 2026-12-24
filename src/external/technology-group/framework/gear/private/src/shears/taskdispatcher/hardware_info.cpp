@@ -1,8 +1,61 @@
 #include "external/gear/shears/hardwareinfo.h"
 #include "external/gear/core/runtimeconfig.h"
+#include "external/gear/system/platform.h"
+#include "fc4_win32.h"
+
+struct SystemInfo {  // SYSTEM_INFO
+    uint32 dwOemId;
+    uint32 dwPageSize;
+    void* lpMinimumApplicationAddress;
+    void* lpMaximumApplicationAddress;
+    uint64 dwActiveProcessorMask;
+    uint32 dwNumberOfProcessors;
+    uint32 dwProcessorType;
+    uint32 dwAllocationGranularity;
+    unsigned short wProcessorLevel;
+    unsigned short wProcessorRevision;
+};
+FC4_WINAPI void GetSystemInfo(SystemInfo* info);
+FC4_WINAPI int SetProcessAffinityMask(void* process, uint64 mask);
 
 namespace Gear {
 namespace Shears {
+// 181CF7140  external/technology-group/framework/gear/private/src/shears/taskdispatcher/hardware_info.cpp:28
+HardwareInfo::HardwareInfo() {
+    void* process = GetCurrentProcess();
+    uint64 processMask, systemMask = 1;
+    GetProcessAffinityMask(process, &processMask, &systemMask);
+    SetProcessAffinityMask(process, systemMask);
+
+    SystemInfo system;
+    GetSystemInfo(&system);
+    m_physicalCoreNum = system.dwNumberOfProcessors;
+    m_logThreadPerCore = 1;
+    uint32 eax, ebx, ecx, edx;
+    __asm__("cpuid" : "=a"(eax), "=b"(ebx), "=c"(ecx), "=d"(edx) : "a"(1), "c"(0));
+    if (edx & 1u << 28) {  // taken for two threads in each core, but every processor with several cores has it
+        m_physicalCoreNum >>= 1;
+        m_logThreadPerCore = 2;
+    }
+    m_satelliteCount = 0;
+    m_GPUCount = 1;
+
+    CPUCache cache;
+    cache.GetCacheInfo();
+    m_L1DCacheLine = Platform::GetRef().m_cacheLineSize;
+    m_L1DCache = Platform::GetRef().m_cacheSizes[0];
+    m_L2Cache = Platform::GetRef().m_cacheSizes[1];
+    m_L1DCacheLine = cache.m_L1DCacheLine ? cache.m_L1DCacheLine : m_L1DCacheLine;
+    m_L1DCache = cache.m_L1DCache ? cache.m_L1DCache : m_L1DCache;
+    m_L2Cache = cache.m_L2Cache ? cache.m_L2Cache : m_L2Cache;
+    m_L3Cache = cache.m_L3Cache ? cache.m_L3Cache : m_L3Cache;  // not set yet
+    m_L1DCacheLine = m_L1DCacheLine ? m_L1DCacheLine : 64;
+    m_L1DCache = (m_L1DCache ? m_L1DCache : 16) << 10;
+    m_L2Cache = (m_L2Cache ? m_L2Cache : 256) << 10;
+    m_L3Cache <<= 10;
+    BuildStructure();
+}
+
 // 181CF1E90  external/technology-group/framework/gear/private/src/shears/taskdispatcher/hardware_info.cpp:156
 void HardwareInfo::BuildStructure() {
     uint32 cores = m_physicalCoreNum;

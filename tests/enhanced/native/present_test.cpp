@@ -230,7 +230,7 @@ static void CheckSizes(const char* name, bool wholeMonitor) {
         Check(client.right == long(s_width) && client.bottom == long(s_height), "no scaling: the client area is the picture's size");
 }
 
-extern "C" void Start() {
+extern "C" void Main() {
     CreateThread(nullptr, 0, Watchdog, nullptr, 0, nullptr);
     s_isWine = GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version") != nullptr;
     PresentSetDpiAwareness();

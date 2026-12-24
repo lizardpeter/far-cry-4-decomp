@@ -31,6 +31,24 @@ public:
 };
 FC4_SIZE(LogicalThreadInfo, 0x30);
 
+// The sizes of the caches, as CPUID gives them. Member names are ours.
+struct CPUCache {
+    void GetCacheInfo();
+    void FillCacheInfoIntel();
+    void FillCacheInfoOthers();
+
+    uint32 unk_0[3];
+    uint32 m_L1DCache;  // KB
+    uint32 unk_10;
+    uint32 m_L1DCacheLine;
+    uint32 unk_18;
+    uint32 m_L2Cache;  // KB
+    uint32 unk_20[2];
+    uint32 m_L3Cache;  // KB
+    uint32 unk_2C[2];
+};
+FC4_SIZE(CPUCache, 0x34);
+
 class HardwareInfo {
 public:
     enum { kMaxCores = 32, kMaxThreads = 32 };  // our names
@@ -61,6 +79,7 @@ public:
     }
 
 private:
+    HardwareInfo();
     void BuildStructure();
 };
 FC4_OFFSET(HardwareInfo, m_threadCount, 0x6C);
@@ -69,7 +88,7 @@ FC4_SIZE(HardwareInfo, 0x690);
 
 FC4_EXTERN unsigned char g_ControlObjBuffer[];  // the Control object, made in place
 
-__forceinline const HardwareInfo& GetHardwareInfo() {  // our name for Control::Get().GetHardwareInfo()
+__forceinline const HardwareInfo& GetHardwareInfo() {  // our name for Control::GetInstance().GetHardwareInfo()
     return *(const HardwareInfo*)(g_ControlObjBuffer + 0x4B0);
 }
 }  // namespace Shears

@@ -25,6 +25,7 @@ public:
     static TaskAffinity m_affinitySatellite;
 
 private:
+    friend class Executor;
     static void InitDefaultAffinity();
 
     uint32 m_affinityMask;
