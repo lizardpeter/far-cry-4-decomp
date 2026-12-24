@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 from build_recon import CFLAGS, compile_one, nm, run  # noqa: E402
+from tables import read_tsv  # noqa: E402
 
 GEAR = "enhanced/external/technology-group/framework/gear/private/src/thread/ms/"
 PROGRAMS = {
@@ -21,11 +22,22 @@ PROGRAMS = {
     "stress": [GEAR + "spinlock.cpp", GEAR + "adaptivelock.cpp", "enhanced/code/platforms/win32/core/mem/memmngprivateplatform.cpp",
                "enhanced/code/core/basic/decompress.cpp", "enhanced/code/core/file/archive.cpp", "enhanced/threads/topology.cpp"],
 }
-DLLS = {"D3D11CreateDevice": "d3d11"} | dict.fromkeys("""
-    CallWindowProcA CreateWindowExA DefWindowProcA DestroyWindow DispatchMessageA GetAsyncKeyState GetForegroundWindow GetMessageA
-    GetRawInputBuffer GetRawInputData GetSystemMetrics GetWindowRect GetWindowThreadProcessId IsIconic KillTimer MapVirtualKeyA
-    PeekMessageA PostMessageA RegisterClassA RegisterRawInputDevices SendInput SetCursorPos SetForegroundWindow SetTimer
-    SetWindowLongPtrA ShowWindow SystemParametersInfoA TranslateMessage wsprintfA""".split(), "user32")  # the rest: kernel32
+# Which DLL a Windows function is in: the game's DLL's list, and what only the tests use.
+DLLS = {r["name"]: r["dll"].removesuffix(".dll").lower() for r in read_tsv(ROOT / "enhanced/runtime/imports.tsv")}
+for dll, names in {
+        "d3d11": """
+            D3D11CreateDevice""",
+        "kernel32": """
+            CreateThread DeleteCriticalSection DeleteFileW EnterCriticalSection ExitProcess
+            GetCurrentProcessId GetStdHandle GetTickCount InitializeCriticalSection LeaveCriticalSection
+            QueryPerformanceCounter QueryPerformanceFrequency SetThreadPriority WaitForMultipleObjects""",
+        "user32": """
+            CreateWindowExA DefWindowProcA DestroyWindow DispatchMessageA GetClientRect GetForegroundWindow
+            GetMonitorInfoA GetSystemMetrics GetWindowLongPtrA GetWindowThreadProcessId MonitorFromWindow
+            PeekMessageA PostMessageA RegisterClassA SendInput SetCursorPos SetForegroundWindow
+            SetWindowLongA SetWindowPos ShowWindow SystemParametersInfoA TranslateMessage wsprintfA""",
+}.items():
+    DLLS.update(dict.fromkeys(names.split(), dll))
 
 
 def main():
@@ -42,7 +54,9 @@ def main():
         wanted = {n.removeprefix("__imp_") for o in objs for n, _ in nm(o, "--undefined-only") if n not in defined}
         libs = {}
         for name in sorted(n for n in wanted if n[0].isalpha()):  # others are the linker's to complain about
-            libs.setdefault(DLLS.get(name, "kernel32"), []).append(name)
+            if name not in DLLS:
+                sys.exit(f"{program}: which DLL is {name} in?")
+            libs.setdefault(DLLS[name], []).append(name)
         for dll, names in libs.items():
             (out / f"{dll}.def").write_text(f"LIBRARY {dll}.dll\nEXPORTS\n" + "".join(f"  {n}\n" for n in names))
             run("llvm-dlltool", "-m", "i386:x86-64", "-d", out / f"{dll}.def", "-l", out / f"{dll}.lib")

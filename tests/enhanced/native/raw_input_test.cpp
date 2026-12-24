@@ -310,8 +310,8 @@ extern "C" void Main() {
     int acceleration[3] = {}, none[3] = {};
     SystemParametersInfoA(3, 0, acceleration, 0);  // SPI_GETMOUSE
     SystemParametersInfoA(4, 0, none, 0);          // SPI_SETMOUSE
-    // WS_EX_TOPMOST; WS_POPUP | WS_VISIBLE
-    void* window = CreateWindowExA(8, "STATIC", "fc4 raw input test", 0x90000000, 0, 0, 600, 400, nullptr, nullptr, nullptr,
+    // WS_EX_TOPMOST; WS_POPUP | WS_VISIBLE | SS_NOTIFY, without which clicks go through the window
+    void* window = CreateWindowExA(8, "STATIC", "fc4 raw input test", 0x90000100, 0, 0, 600, 400, nullptr, nullptr, nullptr,
                                    nullptr);
     Check(RawInput::Start(RawInput::MOUSE), "the mouse is registered", 1, 1);
     Check(RawInput::Start(RawInput::KEYBOARD), "the keyboard is registered", 1, 1);
@@ -320,10 +320,10 @@ extern "C" void Main() {
         SystemParametersInfoA(4, 0, acceleration, 0);
         ExitProcess(g_failures);
     }
-    SetCursorPos(300, 200);
-    Settle();
     Movement();
     Latency();
+    SetCursorPos(300, 200);  // the clicks are for this window, wherever the movement took the cursor
+    Settle();
     Keys();
 
     // Without a window in front nothing counts.
