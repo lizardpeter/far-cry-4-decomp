@@ -1,0 +1,22 @@
+// NVIDIA Reflex, for g_settings.reflex: the driver delays the start of a frame until the GPU can use it, and learns from
+// the markers when each part ran. Nothing happens on other GPUs, or as long as nobody calls EnhancedReflexBeginFrame.
+#pragma once
+
+struct ID3D11Device;
+
+enum EReflexMarker {  // NV_LATENCY_MARKER_TYPE
+    kReflexSimulationStart, kReflexSimulationEnd, kReflexRenderSubmitStart, kReflexRenderSubmitEnd,
+    kReflexPresentStart, kReflexPresentEnd, kReflexInputSample, kReflexTriggerFlash,
+};
+
+void EnhancedReflexInitialize(ID3D11Device* device);
+
+// Engine thread, at the start of a frame, after EnhancedWaitForPresent and before any limiter: sleeps as long as the driver
+// says, gives the frame its number and marks its simulation's start.
+void EnhancedReflexBeginFrame();
+// Engine thread, while the render thread is idle: marks the simulation's end; the render thread's markers are for this
+// frame from now on. (Called by P0045 in CEnginePipelineTiming::PreStartRenderThread.)
+void EnhancedReflexHandOver();
+// Simulation and input markers count for the engine thread's frame, submission and present for the render thread's.
+void EnhancedReflexMarker(EReflexMarker marker);
+bool EnhancedReflexIsOn();

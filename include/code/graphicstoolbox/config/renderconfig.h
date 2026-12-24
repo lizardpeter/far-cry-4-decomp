@@ -4,6 +4,11 @@
 
 class CRenderConfig {
 public:
+    enum EWindowMode { FullScreen, Windowed, Borderless };  // our names
+    enum EAspectRatio { AspectRatioAny, AspectRatio5_4, AspectRatio4_3, AspectRatio16_10, AspectRatio16_9, AspectRatioMultiMonitor = 6 };  // our names
+
+    EWindowMode GetWindowMode() const;
+    void SetWindowMode(EWindowMode mode);
     static __forceinline CRenderConfig* GetInstance() { return ms_instance; }
     uint32 GetResolutionX() const;
     uint32 GetResolutionY() const;
@@ -13,7 +18,9 @@ public:
     // Whether a wide picture is boxed into 16:9. Never across several monitors.
     uint32 IsForceWidescreenNotMultimonitor() const;
 
-    unsigned char unk_0[0x28];
+    unsigned char unk_0[0x20];
+    uint32 m_resolutionX;
+    uint32 m_resolutionY;
     uint32 m_startFullscreen;
     uint32 m_useD3D11;
     uint32 m_borderless;
@@ -21,7 +28,7 @@ public:
     uint32 m_vsyncTearWindow;  // "VSyncWindow", percentage; only the Xbox 360 device uses it
     uint32 m_vsyncMode;        // "VSyncMode"; not in the Xbox 360 build
     uint32 m_refreshRate;
-    uint32 unk_44;
+    EAspectRatio m_aspectRatio;  // of the resolution, for the menu; 0 for the monitor's
     uint32 m_forceWidescreenLetterbox;
     uint32 m_forceWidescreenFOV;          // fields of view are for 16:9 and widen with the picture
     uint32 m_overrideForceWidescreenFOV;  // no they don't
@@ -35,6 +42,7 @@ protected:
     FC4_EXTERN_MEMBER CRenderConfig* ms_instance;
 };
 FC4_OFFSET(CRenderConfig, m_startFullscreen, 0x28);
+FC4_OFFSET(CRenderConfig, m_resolutionX, 0x20);
 FC4_OFFSET(CRenderConfig, m_refreshRate, 0x40);
 FC4_OFFSET(CRenderConfig, m_forceWidescreenLetterbox, 0x48);
 FC4_OFFSET(CRenderConfig, m_fovScaleFactor, 0x54);

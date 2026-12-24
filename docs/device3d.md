@@ -42,9 +42,18 @@ depth and a colour view.
 
 ## Swap chains
 
+This is the original's. The enhanced build replaces nearly all of it: [presentation.md](presentation.md).
+
 `Initialize` (1801897C0): `CreateDXGIFactory` (DXGI 1.0), the first adapter, `D3D11CreateDevice` with no flags and feature
 levels 11.0, 10.1, 10.0. A device without 11.0, a GTX 560 or a GTX 590 gets the quality limits called "compute".
 `MakeWindowAssociation(NO_PRINT_SCREEN)` leaves Alt+Enter to DXGI.
+
+Window modes are `CRenderConfig`'s `Fullscreen` and `Borderless` (`GetWindowMode` 18011F240: 0 full screen, 1 window,
+2 borderless). Display modes come from `systemdetection64.dll` (`CRenderCaps::DetectAvailableResolutions` 18018B1F0): sizes of
+800 and wider with 32 bits, each with its refresh rates as whole numbers, in vectors that grow. Nothing here limits the
+rate or the number of modes. The monitor's size is taken to be the largest width and height among them. A new profile's
+resolution is chosen by a score for the graphics card (`FetchOptimalResolution` 1819AAD10): the first of the monitor's
+aspect ratio between 0.48, 0.92, 1.76, 2.07 or 2.3 million pixels and twice that. The program doesn't declare itself DPI-aware.
 
 There is one swap chain for each window, in `m_swapChains`; `GetSwapChain(window)` hands out counted slots and
 `GetSwapChainSurface` makes the swap chain at its first use. Its description is `SetupVideoMode`'s (180179310):
@@ -79,6 +88,15 @@ procedure, does call `ResizeBuffers`, without dropping them.
 switch in `UpdateIsInFullscreen`); the window hears of it by message 0x793. `UpdateIsBorderless` (180179D50) changes the
 window's style on one frame and its size and position on the next, from the render thread, only when
 `CPlatformContext`'s byte at +0x28 allows it.
+
+**Who changes the mode.** A changed setting makes `SAR_NeedsReset` (1802FAAE0, engine thread) true, and `ResetDevice` runs while
+the render thread is idle. Alt+Enter reaches both DXGI and the game (`WndProc` → `ToggleFullscreen` 18030B4A0); only DXGI's switch
+has an effect, which `UpdateIsInFullscreen` follows. It follows the loss of full screen by Alt+Tab the same way, so
+the game stays in a window afterwards. A device that is really lost is never made again: `SynchronizeAndRender`
+(18034A3F0) loops for as long as `GetReadyLevel` says so.
+
+**Who refers to the back buffer.** `m_texture` and `m_surface` of the swap chain's slot. The renderer takes it from
+`GetSwapChainSurface` for the time of a view (`RenderAllActiveViewport` 1802BC320) or to read its size (180292940, 180292A30).
 
 **Latency.** The layer never asks for `IDXGIDevice1`, so `SetMaximumFrameLatency` is not called: DXGI's default of three queued
 frames holds. The only limit is `CGPUTiming` (1803EBC10): with `GPUMaxBufferedFrames` = n > 0 it ends an event query
