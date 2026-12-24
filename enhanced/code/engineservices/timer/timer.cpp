@@ -1,4 +1,5 @@
 #include "code/engineservices/timer/timer.h"
+#include "dev/commands.h"
 #include "framepacing/framepacer.h"
 #include "runtime/enhanced.h"
 
@@ -21,6 +22,7 @@ static double GetCounterTime() { return (double)(PerformanceTicks() - s_timerVar
 // the branch for a locked frame rate, which can't run in this build, and the snap to 60 Hz steps, which has no tolerance.
 void CTimer::Update() {
     WaitForFrameStart();
+    RunDevCommands();
 
     ++m_ulFrameCounter;
     bool unlocked = false;

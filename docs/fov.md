@@ -99,6 +99,6 @@ ocean (180327485, as a lower limit). The enhanced build cancels it in the camera
 
 ## Tested
 
-`tests/enhanced/test_fov.py`, in the emulator: the original's `CCameraPawnComponent::Update` with the two replaced
+At `fov=120` on a 4:3 picture, in play ([enhanced build](enhanced-build.md#checked)). The rest is `tests/enhanced/test_fov.py`, in the emulator: the original's `CCameraPawnComponent::Update` with the two replaced
 functions redirected as in the game, then the original's conversion to the renderer's camera, and the tangents in its
 projection matrix, for settings, screens and zooms. Nothing here has been seen in the running game.

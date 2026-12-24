@@ -16,7 +16,8 @@
     X(int,   late_latch,       1,       0,      1,       "Turn the view by the newest mouse movement just before the frame is drawn") \
     X(int,   run_jobs_while_waiting, 0, 0,    1,       "1: a thread that waits for jobs runs some of them meanwhile. Not tried in play yet") \
     X(int,   reflex,           1,       0,      2,       "NVIDIA Reflex: 0 off, 1 on, 2 on with boost") \
-    X(int,   renderer,         0,       0,      1,       "0: Direct3D 11. 1: Vulkan, not finished yet")
+    X(int,   renderer,         0,       0,      1,       "0: Direct3D 11. 1: Vulkan, not finished yet") \
+    X(int,   commands,         0,       0,      1,       "For testing. 1: run the commands in fc4_command.txt")
 
 struct EnhancedSettings {
 #define X(type, name, initial, lowest, highest, text) type name;
