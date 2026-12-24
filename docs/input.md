@@ -93,7 +93,7 @@ kept. It publishes three things that only grow, for any number of consumers (`en
 - `GetMotion`: counts of all mice since the start, two 64-bit sums, always from the same moment, with the time of the newest.
   Positions (`MOUSE_MOVE_ABSOLUTE`: tablets, remote desktops, virtual machines) become differences in pixels, per device.
 - `GetChanges(code)`: how often each key or button went down or up. Odd is down. `GetWheel`: the wheel's sum.
-- `GetEvent`: the last 1,024 changes in order, with their `QueryPerformanceCounter` times.
+- `GetEvent`: the last 1,024 changes in order, with their `QueryPerformanceCounter` times and the mouse's totals at each.
 
 **One frame of a consumer** is the difference to what it saw last. So nothing is lost at any polling rate, DPI or frame rate,
 nothing is taken twice, and the late latch can read the same counts as the simulation. `GetGameMotion` is what the simulation

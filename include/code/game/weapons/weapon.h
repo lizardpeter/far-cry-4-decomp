@@ -55,7 +55,9 @@ public:
     int m_fireStrategy;
     char unk_1C0[0x1EC - 0x1C0];
     CNoCaseStringID m_ammoType;
-    char unk_1F0[0x210 - 0x1F0];
+    char unk_1F0[4];
+    int m_ammoPerShot;
+    char unk_1F8[0x210 - 0x1F8];
     uint32 m_clipsForSelfDestruct;
     char unk_214[0x384 - 0x214];
     float m_ironsightRecoilFactor;
@@ -66,8 +68,12 @@ public:
     char unk_417[0x430 - 0x417];
     bool m_canFocusFire;
     bool m_canQuickFire;
-    char unk_432[0x117C - 0x432];
+    char unk_432[0x1134 - 0x432];
+    CStringID m_ironsightBone;  // the reticle: shots go through it
+    char unk_1138[0x117C - 0x1138];
     bool m_isMountedWeapon;
+    char unk_117D[0x11A8 - 0x117D];
+    bool m_hasInfiniteClip;  // our name
 
 private:
     static __declspec(dllimport) const CStringID m_fireRateModeList[];
@@ -92,6 +98,8 @@ public:
 class CWeaponAttachmentComponent : public CEntityComponent {
 public:
     static const SHierarchyInfo* GetClassHierarchyInfo();
+    bool IsReticleActive() const;
+    bool GetReticleWorldPosition(ndVec_tpl<float, 3>& pos) const;
 
     char unk_18[0x5C - 0x18];
     struct {
@@ -151,7 +159,12 @@ public:
         __forceinline const CWeaponPropertiesCommon* GetWeaponProperties() const;  // our names, as the next
         __forceinline CWeaponFireStrategy* GetWeaponFireStrategy() const;
 
-        char unk_00[0x3C];
+        bool GetWeaponOrAttachementBoneLocalPos(const CStringID& bone, ndVec_tpl<float, 3>* pos) const;
+
+        char unk_00[0x1C];
+        int m_shotsCounterInCover;  // our names, as the next
+        int m_shotsCounterWithoutCover;
+        char unk_24[0x3C - 0x24];
         int m_hitsCounterWithoutCover;
         int m_hitsCounterInCover;
         char unk_44[0x10];
@@ -186,7 +199,11 @@ public:
         float m_maxBulletSpread;
         float m_currentBaseSpread;
         float m_movementSpread;
-        char unk_274[0x3B0 - 0x274];
+        char unk_274[0x32C - 0x274];
+        ndAngle3<float> m_aimAngles;  // our names: seen from the camera, if it isn't straight ahead
+        char unk_338[0x344 - 0x338];
+        bool m_hasAimAngles;
+        char unk_345[0x3B0 - 0x345];
         CPawnFOV m_ironsightFOV;
         CPawnFOV m_ironsightNearFOVDegrees;
         char unk_410[0x18];
@@ -206,6 +223,7 @@ public:
 
     bool IsEquipped();
     bool IsReloadRequired();
+    CWeaponAttachmentComponent* GetReticleAttachment() const;
     bool SendNoMoreAmmoSignalIfUnusable(float expectedFireTime);
     void SetUseRateOverride(float fireRate);
     void PrepareToUse(CPawn* user);

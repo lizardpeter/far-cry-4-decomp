@@ -40,6 +40,7 @@ class CBindingComponent : public CEntityComponent {
     void SetLocalMatrix(const Matrix44_tpl<float>& matrix);
     __forceinline const Matrix44_tpl<float>& GetLocalMatrix() const { return m_localMatrix; }
     void GetWorldMatrix(Matrix44_tpl<float>& matrix);
+    void GetBindingOffsetTransform(Matrix44_tpl<float>& transform);
 
     bool IsBound() const;
     __forceinline bool IsLogicalBind() const { return m_logicalBind; }

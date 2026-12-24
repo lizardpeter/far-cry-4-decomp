@@ -26,7 +26,9 @@ public:
     int m_stance;  // EStanceCrouch is 1
     char unk_12C[0x148 - 0x12C];
     ndVec_tpl<float, 3> m_worldSpeed;
-    char unk_154[0x1D4 - 0x154];
+    char unk_154[0x1B0 - 0x154];
+    ndAngle3<float> m_ironsightOffset;  // our name
+    char unk_1BC[0x1D4 - 0x1BC];
     float m_lookStickValues[2];
 };
 FC4_OFFSET(CPawnDataContainer, m_lookStickValues, 0x1D4);
