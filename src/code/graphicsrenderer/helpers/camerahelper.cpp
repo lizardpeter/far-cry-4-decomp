@@ -40,6 +40,25 @@ void CCameraHelper::ConvertSceneToControlCamera(const CSimpleCamera& sceneCamera
     controlCamera.Update(false);
 }
 
+// 180235580  camerahelper.cpp:213
+void CCameraHelper::ComputeCamVectorScalesAndOffset(const CControlCamera& camera,
+                                                    CShaderParameter<ndVec_tpl<float, 3>>& scaleX,
+                                                    CShaderParameter<ndVec_tpl<float, 3>>& scaleY,
+                                                    CShaderParameter<ndVec_tpl<float, 3>>& offset) {
+    float tanX, tanY;
+    GetHalfFovTanXY(camera.GetFOV(), camera.GetProjectionRatio(), tanX, tanY);
+    const ndVec_tpl<float, 3> right = -camera.GetLeftVector() * tanX;
+    const ndVec_tpl<float, 3> up = camera.GetUpVector() * tanY;
+    const ndVec_tpl<float, 3>& front = camera.GetFrontVector();
+    const float zMax = camera.GetZMax();
+    const Matrix44_tpl<float>& zoom = camera.GetZoomMatrix();
+    const float invZoomX = 1.0f / zoom.m[0].x, invZoomY = 1.0f / zoom.m[1].y;
+    const float offsetX = -(invZoomX * zoom.m[3].x), offsetY = -(invZoomY * zoom.m[3].y);
+    scaleX = right * invZoomX * zMax;
+    scaleY = up * invZoomY * zMax;
+    offset = (right * offsetX + front + up * offsetY) * zMax;
+}
+
 // 18023DA10  camerahelper.cpp:260
 void CCameraHelper::ApplyCullingCameraAdjustments(CControlCamera& cullingCamera, const CControlCamera& renderCamera,
                                                   const CSceneRendererConfig& sceneRendererConfig) {

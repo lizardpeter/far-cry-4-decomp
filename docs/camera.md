@@ -91,11 +91,16 @@ so scripted views ignore the option.
 
 ## What a late latch has to update
 
+Built, see [late-latch.md](late-latch.md): it turns the direction where step 7 takes it from the scene camera, so that all
+of the following is made from the turned view, and nothing has to be updated afterwards. This list is for a latch that comes
+later than that.
+
 The angles can't be written into the pawn's data late: the view is an animated bone's rotation, already evaluated. What
 can be applied late is the difference that new input makes. Yaw turns the view about the world's z axis, pitch about the
-camera's own x axis. The position, sway, recoil and shake stay as simulated. New input has to go through the
-same inversion, sensitivity and limits as steps 1 to 3, and the simulation must still get it in its next frame, once.
-Leave it out where the view isn't the player's: during a blend, a look-at, a locked position, or cinematics.
+camera bone's x axis, which is the camera's own while no offset (sway, recoil, shake) is on it. The position and the offsets
+stay as simulated. New input has to go through the same inversion, sensitivity and limits as steps 1 to 3, and the simulation
+must still get it in its next frame, once. Leave it out where the view isn't the player's: during a blend, a look-at, a
+locked position, or cinematics.
 
 The difference has to be applied to, in `CControlCamera` (rendering camera at +0x440):
 
@@ -128,14 +133,16 @@ fractions), 0x340 to 0x380 (clip distances, depth, size of the near plane).
 
 Also:
 
-- **The weapon's pass** has its own set of constants and needs the same rotation, or the weapon swims against the world.
+- **The weapon's pass** has its own set of constants. Weapon and hands stand where the simulation put them for its own
+  view, so this set must keep that view, now and as the previous one. With the turned view they would trail behind on the
+  screen.
 - **The previous camera.** Next frame's (+0x860, constants `m_viewRotProjectionMatrix_Previous` at 0x210
   and the previous position at 0x2A0) must be the one that was drawn, not the
   simulated one, or motion vectors and temporal filters are wrong.
 - **Culling** ran with the old camera (+0x20). Either widen its frustum by the largest rotation the latch may add, or
   accept missing objects at the edges.
-- **Whatever was computed from the old view** before the latch: deferred lighting's view vectors (`180235580`), fog, and
-  anything put into view space on the CPU. Latch before these are filled, or refill them.
+- **Whatever was computed from the old view** before the latch: deferred lighting's view vectors (`180235580`) and
+  anything put into view space on the CPU. Latch before these are filled, or refill them. Fog isn't concerned: it uses the camera's height and clip distances.
 - **The HUD** uses the camera of the frame before and lags by one more latch.
 
 ## Defects
@@ -151,5 +158,8 @@ list is in `records/bugs.tsv`.
 `code/core/math`, `code/graphicstoolbox/camera.cpp`, `controlcamera.cpp` and `camera/simplecamera.cpp`,
 `cameracomponent.cpp`, `code/game/camera/camerapawncomponent.cpp` and `cameragamecomponent.cpp`, all without
 constructors and property registration where these belong to components, and parts of `projectionmatrix.cpp`,
-`camerahelper.cpp` and `camerashakeandrumblecomponent.cpp`. Steps 1 to 4 and 6 to 8 beyond these were read, not
-reconstructed: their addresses and offsets come from the disassembly and are not tested.
+`camerahelper.cpp` and `camerashakeandrumblecomponent.cpp`. Of steps 7 and 8:
+`code/graphicsrenderer/renderer/framerenderer/highlevelviewinfo.cpp` (our name), `viewportshaderparameterprovider.inl`, the
+second half of the fog (`scenerendererframegraph.cpp`), and the way to the GPU (`shaderparameterprovider.cpp`, our name). Steps
+1 to 4 and 6, and `CHighLevelViewInfo::Initialize`, were read, not reconstructed: their addresses and offsets come from the
+disassembly.

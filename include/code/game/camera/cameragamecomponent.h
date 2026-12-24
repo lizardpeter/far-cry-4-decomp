@@ -21,6 +21,7 @@ public:
     void UpdateLookAt(float deltaTime);
     // Turns quat towards what is looked at, as seen from vOrigin.
     void BlendLookAnglesWithLookAt(const ndVec_tpl<float, 3>& vOrigin, Gear::Quaternion4<float>& quat);
+    __forceinline bool IsLookingAt() const { return m_lookAtInfo.Size() != 0; }  // our name; true while it blends back too
 
 private:
     // One of the rotations that are blended by weight.
