@@ -1,0 +1,9 @@
+# libpng, CCompressedFile and Edge zlib use it. Licence: README, zlib.h
+source = "https://github.com/madler/zlib"
+archive = "https://github.com/madler/zlib/archive/refs/tags/v1.2.3.tar.gz"
+archive_sha256 = "2134178c123ea8252fd6afc9b794d9a2df480ccd030cc5db720a41883676fc2e"
+strip = "zlib-1.2.3/"
+sources = ["adler32.c", "crc32.c", "deflate.c", "inffast.c", "inflate.c", "inftrees.c", "trees.c", "zutil.c"]
+lib = "zlib"
+
+absent = ["compressBound"]

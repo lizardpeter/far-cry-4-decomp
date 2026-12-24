@@ -1,0 +1,38 @@
+function	ret	args	blocks	calls
+?cJSON_strcasecmp@@YAHPEBD0@Z	u32	pp	13	built:8,11,17,19,34,74
+?cJSON_static_free@@YAXPEAX@Z	void	p	1	text0:0 text10:19 text13:10 bad6:1 number6:0
+?cJSON_static_malloc@@YAPEAX_K@Z	ptr	p	1	text0:0 text10:10 text11:77 bad20:8 number0:1
+?cJSON_strdup@@YAPEADPEBD@Z	ptr	p	6	text0:0,2 text11:9 built:10,14
+cJSON_InitHooks	void	p	2	built:0
+cJSON_Delete	void	p	14	text0:0 text11:1 text13:2 bad1:0 bad4:1 bad16:1 built:7
+?parse_number@@YAPEBDPEAUcJSON@@PEBD@Z	ptr	pp	26	text9:0 text13:0,4,9,10,11 bad21:0 number14:0 number19:0
+?print_number@@YAPEADPEAUcJSON@@@Z	ptr	p	20	text9:0 bad20:0 built:2,4 number3:0 number5:1 number8:1 number12:0
+?parse_hex4@@YAIPEBD@Z	u32	p	37	text12:0,1,2,3,4,8,9,10,11,12
+?parse_string@@YAPEBDPEAUcJSON@@PEBD@Z	ptr	pp	54	text3:0 text11:3 text12:1,3 bad6:0 bad8:0 bad9:0 bad15:0 bad21:0
+?print_string_ptr@@YAPEADPEBD@Z	ptr	p	30	text3:1 text11:2 text12:3 built:2,12
+?parse_array@@YAPEBDPEAUcJSON@@PEBD@Z	ptr	pp	38	text7:0 text9:0 text11:1 text13:0 bad2:0 bad3:0 bad4:0 bad20:0
+?print_array@@YAPEADPEAUcJSON@@HH@Z	ptr	ppp	37	text9:0,2 text11:0,10,13 built:2
+cJSON_GetArraySize	u32	p	4	built:0,1
+cJSON_GetArrayItem	ptr	pp	5	built:0,2,3,4,6
+cJSON_GetObjectItem	ptr	pp	16	built:0,1,2,3,5
+cJSON_AddItemToArray	void	pp	6	built:0,1
+cJSON_AddItemToObject	void	ppp	8	built:0,2,8,10,12,13
+cJSON_DetachItemFromObject	ptr	pp	18	built:0,1,2,4,5,6,7
+cJSON_DeleteItemFromObject	void	pp	2	built:0,1
+cJSON_CreateNull	ptr		3	built:0
+cJSON_CreateTrue	ptr		3	built:0
+cJSON_CreateFalse	ptr		3	built:0
+cJSON_CreateNumber	ptr	d	3	built:0,1,2,4,5
+cJSON_CreateString	ptr	p	4	built:0
+cJSON_CreateArray	ptr		3	built:0
+cJSON_CreateObject	ptr		3	built:0,1
+cJSON_CreateIntArray	ptr	pp	11	built:0,1
+cJSON_CreateStringArray	ptr	pp	16	built:0,1
+cJSON_Duplicate	ptr	pp	21	text9:0,2 text11:1,13 text13:0 number3:0 number19:0 number22:0
+?parse_value@@YAPEBDPEAUcJSON@@PEBD@Z	ptr	pp	22	text0:0 text1:0 text2:0 text3:0 text5:0 text6:0 text9:1 text11:0 bad0:0 bad2:0 bad6:0 none:0 number9:0
+?print_value@@YAPEADPEAUcJSON@@HH@Z	ptr	ppp	18	text1:0 text2:0 text3:0 text5:0 text6:0 text9:1,6 text10:4,9 text13:0 number4:1 number6:0
+?parse_object@@YAPEBDPEAUcJSON@@PEBD@Z	ptr	pp	64	text6:0 text11:0,3 bad6:0 bad7:0 bad8:0 bad9:0 bad10:0 bad11:0 bad22:0
+?print_object@@YAPEADPEAUcJSON@@HH@Z	ptr	ppp	72	text6:0,1,2 text10:0 text11:2,5,7,10
+cJSON_Parse	ptr	p	12	text2:0 text13:0 number1:0 number3:0 number9:0 number18:0
+cJSON_Print	ptr	p	1	text0:0 text11:0 number7:0 number14:0 number19:0
+cJSON_PrintUnformatted	ptr	p	1	text0:0,1 text6:1 text7:1 number20:0

@@ -1,0 +1,32 @@
+--- a/cJSON.c
++++ b/cJSON.c
+@@ -43,8 +43,12 @@
+ 	return tolower(*(const unsigned char *)s1) - tolower(*(const unsigned char *)s2);
+ }
+ 
+-static void *(*cJSON_malloc)(size_t sz) = malloc;
+-static void (*cJSON_free)(void *ptr) = free;
++static void *cJSON_static_malloc(size_t sz) {return malloc(sz);}
++static void cJSON_static_free(void *ptr) {free(ptr);}
++
++static void *(*cJSON_malloc)(size_t sz) = cJSON_static_malloc;
++static void (*cJSON_free)(void *ptr) = cJSON_static_free;
++static bool s_IsHooksSet = false;
+ 
+ static char* cJSON_strdup(const char* str)
+ {
+@@ -60,10 +64,12 @@
+ void cJSON_InitHooks(cJSON_Hooks* hooks)
+ {
+     if (!hooks) { /* Reset hooks */
+-        cJSON_malloc = malloc;
+-        cJSON_free = free;
++        cJSON_malloc = cJSON_static_malloc;
++        cJSON_free = cJSON_static_free;
++        s_IsHooksSet = false;
+         return;
+     }
++    s_IsHooksSet = true;
+ 
+ 	cJSON_malloc = (hooks->malloc_fn)?hooks->malloc_fn:malloc;
+ 	cJSON_free	 = (hooks->free_fn)?hooks->free_fn:free;

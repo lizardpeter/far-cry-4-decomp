@@ -1,0 +1,185 @@
+function	ret	args	blocks	calls
+png_create_read_struct_2	u32	ppppppp	37	rgb8_back1:0 rgb16_tograyflat:0 pal2_togray:0 pal4_back:0 old:0 older:0
+png_read_info	void	pp	88	gray2_laced:0 gray8_back2:0 ga16_tograyflat:0 rgba8_gammalow:0 chunks_kept:0 srgb:0 pal_chunks:0 no_data:0 not_png:0 not_binary:0 no_palette:0
+png_read_row	void	ppp	80	gray1_laced:1,9,23,27,36,54 gray2_gamma:4 gray16_laced:53 pal2:3 rgba8_laced:31 mng:8 behind_gAMA:0 behind_zTXt:0 data_bad:0 data_short:2
+png_read_image	void	pp	10	gray1_swap:0 gray8_swap:0 gray16_swap:0 ga16_swap:0 rgba8_swap:0
+png_read_destroy	void	ppp	37	gray8_back0:0 gray16_togray:0 rgb16_swap:0 ga16_back3:0 rgba8_swap:0
+png_create_read_struct	u32	pppp	2	gray1:0 gray8_laced:0 pal2_back0:0 crc_hIST:0 first_pCAL:0
+png_destroy_read_struct	void	ppp	10	gray1:0 gray1_tograyflat:0 gray8_gamma:0 pal2_back3:0 srgb_after:0
+png_set_sig_bytes	void	pp	3	mng:0 mng16:0 mnga:0 sig:0 sig_all:0
+png_sig_cmp	u32	ppp	7	gray1:0 gray16_expandlaced:0 rgba16_back3:0 first_gAMA:0 first_sPLT:0
+png_zalloc	u32	ppp	3	gray1:0 gray8_back2:1 pal4_expandlaced:0 ga16_expand:0 to_flush:0
+png_zfree	void	pp	1	gray1:0 gray4_togray:0 gray16_back3:1 warning:2 to_gray1_invert:4
+png_reset_crc	void	p	2	gray1:0 pal1_gammalow:0 pal4:3 pal4_togray:0 to_ga8_laced:1
+png_calculate_crc	void	ppp	7	gray1:0 rgba8_laced:5 behind_iCCP:0 crc_sCAL:1 forgiving:0,2 head_big:0
+png_info_init_3	void	pp	4	gray1:0 ga8_gamma:1 ga16_back2:0 to_gray4_laced:0 to_pal8:0
+png_free_data	void	pppp	66	gray1_togray:1 gray4_gammalow:2 gray16_expand:0 pal4_togray:3 chunks:0,1 chunks_kept:7,8,11 chunks_late:11 to_pal1_chunks:8
+png_info_destroy	void	pp	6	gray1:0 gray4_back0:0 gray16_expandlaced:0 pal2_togray:0 mng:0 chunks_kept:0
+png_handle_as_unknown	u32	pp	7	gray2_back0:0 pal2_back1:0 ga16_laced:0 chunks_kept:0,9 behind_zTXt:0
+png_create_info_struct	u32	p	5	gray1:0 chunks_late:0 first_bKGD:0 to_gray16_filler1:0 to_rgb16_filler1:0
+png_format_buffer	void	ppp	10	crc_iCCP:0 crc_sCAL:0 crc_tEXt:0 first_teSt:0 name:0
+png_default_error	void	pp	5	rgb8_strict:0 behind_sBIT:0 behind_PLTE:0 first_pHYs:0 behind_sPLT:0
+png_set_error_fn	void	pppp	2	gray1:0 rgb16_laced:0 chunks:0 to_gray16_packed:0 to_pal8:0
+png_error	void	pp	4	rgb8_strict:0 behind_pHYs:0 head_mix:0 head_method:0 data_more:0
+png_warning	void	pp	4	chunks:0 chunks_late:1 rgb_odd:0 crc_zTXt:0 to_rgba8_chunks:2
+png_chunk_error	void	pp	3	crc_PLTE:0 header_crc:0 name:0 critical:0
+png_chunk_warning	void	pp	5	crc_gAMA:0 crc_cHRM:0 crc_bKGD:0 crc_oFFs:0 warning:1
+png_write_info_before_PLTE	void	pp	27	to_gray1:0 to_gray1_chunks:0 to_gray1_packed:0 to_gray4_invert:0 to_gray8_packed:0 to_gray16_chunks:0 to_bad:0
+png_write_info	void	pp	47	to_gray1:0 to_gray16:0 to_rgb16_laced:0 to_pal1_chunks:0 to_pal1_packed:0 to_pal8_laced:0
+png_write_end	void	pp	21	to_gray1_chunks:0 to_gray4_packed:0 to_gray16_chunks:0 to_pal8_invert:0 to_rgba16_turned:0 to_nothing:0
+png_write_row	void	pp	42	to_gray1_laced:9,10,18,27,28,36,45,46,51,54 to_gray4_turned:2 to_gray8_laced:0 to_pal4:4 to_ga8_packed:6 to_mng:0
+png_write_flush	void	p	9	to_flush:0,3
+png_write_destroy	void	p	18	to_gray1:0 to_rgb8_filler1:0 to_rgb16:0 to_rgb16_laced:0 to_ga8_packed:0
+png_set_filter_heuristics	void	ppppp	14	to_gray1:0 to_gray2:0 to_gray4_invert:0 to_pal2:0 to_odd4:0
+png_create_write_struct_2	u32	ppppppp	30	to_gray1:0 to_gray1_chunks:0 to_rgb8_invert:0 to_rgb16_chunks:0 to_rgba16_laced:0 to_old:0
+png_destroy_write_struct	void	pp	10	to_gray1:0 to_gray8:0 to_gray8_filler1:0 to_pal1_laced:0 to_pal4:0
+png_set_bgr	void	p	2	setters:0
+png_set_swap	void	p	3	setters:0
+png_set_interlace_handling	u32	p	4	gray1:0 gray1_laced:0 gray2_expand:0 ga16_back:0 rgba8_back0:0 behind_PLTE:0
+png_set_filler	void	ppp	10	gray1_tograyflat:0 gray8_tograyflat:0 rgb8_tograyflat:0 pal2_tograyflat:0 to_gray8_filler0:0 to_gray8_filler1:0 to_rgb8_filler0:0
+png_do_invert	void	pp	17	gray1_unpack:0 pal8_unpack:2 ga8_unpack:0 ga16_unpack:0 rgba16_unpack:1 to_pal8_turned:0 to_rgba16_turned:6
+png_do_swap	void	pp	5	gray8_unpack:8 gray16_unpack:0 pal1_unpack:1 to_gray4_turned:3 to_rgb8_turned:2
+png_do_packswap	void	pp	11	gray1_swap:0,5 gray2_swap:4 gray4_swap:0 gray8_swap:7 rgb8_swap:12 pal4_swap:8
+png_do_strip_filler	void	ppp	50	gray8_swap:0 pal4_swap:0 pal8_swap:5 ga8_swap:0 rgba8_swap:0 rgba16_swap:0 to_gray8_filler0:0 to_gray16_filler0:0 to_gray16_filler1:0 to_rgb8_filler0:0 to_rgb8_filler1:1 to_rgb16_filler0:0
+png_do_bgr	void	pp	23	gray2_unpack:7 rgb8_unpack:0,3 rgb16_unpack:0 rgba8_unpack:0 rgba16_unpack:0 to_gray4_turned:8 to_pal1_turned:8
+png_set_bKGD	void	ppp	3	chunks:0 gray_chunks:0 to_rgb16_chunks:0 to_pal1_chunks:0 to_rgba8_chunks:0
+png_set_cHRM	void	ppdddddddd	23	chunks:0 chunks_kept:0 srgb:0 pal_chunks:0 to_ga8_chunks:0 to_bad:0,1
+png_set_cHRM_fixed	void	pppppppppp	20	chunks:0 chunks_twice:0 to_gray16_chunks:0 to_ga16_chunks:0 to_rgba16_chunks:0 to_bad:0
+png_set_gAMA	void	ppd	9	chunks:0 chunks_twice:0 to_gray16_chunks:0 to_rgb16_chunks:0 to_pal1_chunks:0 to_bad:1
+png_set_gAMA_fixed	void	ppp	10	chunks:0 chunks_kept:0 chunks_twice:0 pal_chunks:0 to_ga16_chunks:0 to_bad:0
+png_set_hIST	void	ppp	13	chunks_late:0 to_gray1_chunks:0 to_gray2_chunks:0 to_gray8_chunks:0 to_pal2_chunks:0 to_bad:0
+png_set_IHDR	void	ppppppppp	54	pal1:0 ga16_laced:0 rgba8_back3:0 mnga16:0 crc_data:0 head_no_size:0 head_big:0 head_depth:0 head_color:0 head_mix:0 head_lace:0 head_method:0 head_filter:0 to_part:0
+png_set_oFFs	void	ppppp	3	chunks:0 chunks_kept:0 to_gray8_chunks:0 to_pal2_chunks:0 to_ga8_chunks:0
+png_set_pCAL	void	ppppppppp	23	chunks:0 chunks_twice:0 to_gray1_chunks:0 to_gray2_chunks:0 to_rgba8_chunks:0
+png_set_sCAL	void	pppdd	3	chunks:0 chunks_kept:0 to_gray2_chunks:0 to_rgb8_chunks:0 to_ga8_chunks:0
+png_set_pHYs	void	ppppp	3	chunks:0 to_gray8_chunks:0 to_pal2_chunks:0 to_pal4_chunks:0 to_bad:0
+png_set_PLTE	void	pppp	10	pal1:0 pal1_togray:0 pal4_togray:0 pal8_expandlaced:0 to_pal8_packed:0
+png_set_sBIT	void	ppp	3	chunks:0 chunks_late:0 gray_chunks:0 rgba_chunks:0 to_rgba8_chunks:0
+png_set_sRGB	void	ppp	3	srgb:0 srgb_after:0 to_gray16_chunks:0 to_rgb16_chunks:1 to_ga16_chunks:1
+png_set_sRGB_gAMA_and_cHRM	void	ppp	8	srgb:0 srgb_after:0 to_gray16_chunks:0 to_rgb16_chunks:0 to_ga16_chunks:0
+png_set_iCCP	void	pppppp	16	srgb:0 iccp:0 odd_iccp:0 to_gray1_chunks:0 to_rgba8_chunks:0 to_bad:0
+png_set_text_2	u32	pppp	34	chunks_kept:4 to_gray8_chunks:0 to_ga8_chunks:0 to_rgba8_chunks:0 to_bad:0,1
+png_set_tIME	void	ppp	4	chunks:0 chunks_kept:0 to_gray4_chunks:0 to_rgba8_chunks:0 to_bad:0
+png_set_tRNS	void	ppppp	11	gray1:0 pal2_expandlaced:0 pal2_back0:0 pal2_back1:0 gray8_bit_trans:0 to_gray16_chunks:0 to_pal1_chunks:0
+png_set_sPLT	void	pppp	17	chunks_late:0 left:1 to_gray1_chunks:0 to_rgb8_chunks:0 to_part:0
+png_set_unknown_chunks	void	pppp	15	to_gray1_chunks:0 to_gray8_chunks:0 to_rgb8_chunks:0 to_rgba8_chunks:0 to_part:0
+png_set_text	void	pppp	3	to_gray1_chunks:0 to_gray2_chunks:0 to_gray4_chunks:0 to_gray8_chunks:0 to_pal8_chunks:0
+png_set_strip_alpha	void	p	2	setters:0
+png_do_unpack	void	pp	25	gray1_unpack:0,8 gray2_unpack:0 gray4_unpack:0 gray8_unpack:0 pal2_unpack:0 ga16_unpack:5 rgba16_unpack:0
+png_do_unshift	void	ppp	32	gray2_swap:4 gray4_swap:0 gray8_swap:0 rgb16_swap:0,8 pal1_swap:0 pal8_swap:17 ga16_swap:11 rgba16_swap:7
+png_do_chop	void	pp	6	gray1_expand:0 gray1_gammalow:8 gray2_expand:8 gray16_expand:0 pal1_gammalow:0 pal2_gammalow:7
+png_do_read_swap_alpha	void	pp	20	gray4_unpack:6 gray16_unpack:5 pal2_unpack:3 pal8_unpack:8 ga8_unpack:0 ga16_unpack:0 rgba8_unpack:0 rgba16_unpack:0
+png_do_read_invert_alpha	void	pp	20	gray2_unpack:0 gray4_unpack:1 rgb8_unpack:3 pal4_unpack:4 ga8_unpack:0 ga16_unpack:0 rgba8_unpack:0 rgba16_unpack:0
+png_do_read_filler	void	pppp	23	gray1_expandlaced:0,9 gray4_expandlaced:7 gray8_tograyflat:0 gray16_tograyflat:0 pal1_expandlaced:3 pal2_expandlaced:1 setters:0
+png_do_gray_to_rgb	void	pp	23	gray1_expand:0 gray1_back2:0 gray4_back2:4 gray8_back2:5 gray16_expand:0 pal1_back2:6 pal8_expand:5 ga8_expand:0 ga16_expand:0
+png_do_rgb_to_gray	u32	ppp	73	gray1_togray:0 gray2_tograyflat:5 gray16_tograyflat:4 rgb8_togray:0,2 rgb8_tograyflat:0,2 rgb16_togray:0,2 rgb16_tograyflat:0,2 pal4_togray:2 pal8_tograyflat:4 rgba8_tograyflat:0,2 rgba16_togray:0,2,4 rgba16_tograyflat:0,2
+png_do_background	void	pppppppppppp	204	gray1_back:1 gray1_back1:1 gray2_back:1 gray2_back0:1 gray4_back:2 gray4_back0:2 gray8_back2:0,1 gray16_back:0 gray16_back0:0 gray16_back2:0,1 rgb8_back:0,1 rgb8_back1:3 rgb16_back:0 rgb16_back2:0 pal2_back1:2 pal4_back3:8 ga8_back:0,1 ga8_back0:0,1 ga16_back:0,1,8 ga16_back0:0,1 ga16_back2:0,1 rgba8_back:0,1 rgba16_back:0,1 gray8_bit_trans:1
+png_do_gamma	void	ppppp	55	gray1_gamma:0 gray2_gammalow:0,8 gray4_gammalow:0 gray8_gamma:6 gray16_gamma:0 rgb8_gamma:0 rgb16_gamma:0 ga8_gamma:0 ga16_gamma:0 rgba8_gamma:0,4 rgba8_gammalow:7 rgba16_gamma:0
+png_do_expand_palette	void	ppppp	34	pal1_expand:0 pal1_expandlaced:12 pal2_expand:0 pal4_expand:2 pal4_back1:7 pal8_expand:0,3 pal8_gamma:4
+png_do_expand	void	ppp	66	gray1_expand:0 gray2_expand:0 gray4_expandlaced:7 gray4_back3:6 gray8_expand:2 gray16_expandlaced:0 rgb8_expand:0 rgb8_expandlaced:0,1 rgb16_expandlaced:0 rgba8_back3:7 rgba16_expand:4
+png_do_dither	void	pppp	23	rgb8_dither:0,4 rgba8_dither:0,7 pal8_dither:0,4
+png_build_gamma_table	void	p	70	gray1_togray:0 gray16_gamma:0 gray16_gammalow:0 gray16_togray:0 rgb16_gamma:0 rgb16_back0:0 pal1_back2:0 ga16_back2:0 rgba8_back0:0
+png_do_read_intrapixel	void	pp	19	mng:0,2 mng16:0,1 mnga:0,1 mnga16:0,4
+png_init_read_transformations	void	p	117	gray1_back1:0 gray1_back2:0 gray2_back1:0 gray4_swap:0 gray4_back3:0 gray8_back2:0 gray16_back1:0 pal1_swap:0 pal1_gamma:0 pal1_back:0 pal1_back1:0 pal1_back2:0 pal2_back2:0 pal2_back3:0 pal4:0
+png_do_read_transformations	void	p	60	gray1_expandlaced:0 gray1_unpack:0 gray1_swap:0 gray1_gamma:0 gray1_back2:0 gray2_unpack:4 gray4_back0:2 rgb8_togray:2 pal1_expand:0 pal2_laced:10 ga8_back1:0 rgba8_gamma:3 rgb8_dither:0 rgb8_strict:2
+png_write_data	void	ppp	2	to_gray1:0 to_rgb8:6 to_rgb16_filler1:9 to_rgba8_invert:6 to_mng:5
+png_default_write_data	void	ppp	4	to_gray1:0 to_gray8_invert:6 to_gray16_turned:9 to_pal4_invert:14 to_heuristics:10
+png_flush	void	p	3	to_flush:0,2
+png_default_flush	void	p	4	to_flush:0
+png_set_write_fn	void	pppp	3	to_gray1:0 to_gray8_invert:0 to_gray16:1 to_gray16_turned:0 to_pal4_packed:1
+png_get_image_width	u32	pp	3	gray1:0 gray8:0 rgb8_back3:0 crc_cHRM:0 crc_zTXt:0
+png_get_image_height	u32	pp	3	gray1:0 gray4_togray:0 ga8_expandlaced:0 ga8_back0:0 rgba8_back1:0
+png_get_bit_depth	u32	pp	3	gray1:0 gray1_togray:0 rgb8_back1:0 pal2_expand:0 ga16_expandlaced:0
+png_get_color_type	u32	pp	3	gray1:0 gray4:0 pal2:0 ga8_back1:0 filter5:0
+png_get_channels	u32	pp	3	gray1:0 gray4_expandlaced:0 gray8_back1:0 pal8_back:0 chunks_twice:0
+png_get_text	u32	pppp	8	gray1:0 pal1_back2:0 pal2_expand:0 rgba16_back2:0 chunks:0 behind_iCCP:0
+png_read_data	void	ppp	2	gray1:0 gray1_unpack:9 pal4_expand:28 ga8_gammalow:8 ga8_tograyflat:3
+png_default_read_data	void	ppp	5	gray1:0 rgba8_back3:17 gray_chunks:30 behind_sCAL:4 first_teSt:5 data_long:6
+png_set_read_fn	void	ppp	3	gray1:0 rgba8_swap:0 rgba_chunks:0 crc_gAMA:1 behind_bKGD:0
+png_create_struct_2	u32	ppp	11	gray1:0,1 gray2_gammalow:0 gray4_gammalow:0 pal1:1 pal1_back1:1
+png_destroy_struct_2	void	ppp	5	gray1:0 rgb8_tograyflat:1 pal1_back2:0 pal4_unpack:1 to_gray1_chunks:1
+png_malloc_default	u32	pp	3	gray1:0 rgb8_gamma:5 pal1_togray:8 pal8_back1:0 to_rgba8:3
+png_free_default	void	pp	4	gray1:0 gray2_back:2 rgb8_tograyflat:5 mng:0 mng16:3
+png_memcpy_check	u32	pppp	3	gray1:0 pal4_laced:11 pal8_laced:12 mng:4 to_gray8_filler0:8
+png_memset_check	u32	pppp	3	gray1:0 gray4_back3:0 pal1_back0:0 rgba16_back2:0 behind_iCCP:0
+png_set_mem_fn	void	pppp	2	gray1:0 pal4_gamma:0 ga8_unpack:0 head_color:0 to_gray8_chunks:0
+png_destroy_struct	void	p	1	to_old:0
+png_malloc	u32	pp	6	gray1:0 gray1_unpack:1 warning:5 head_color:0 to_odd2:1
+png_free	void	pp	5	gray1:0 gray1_back2:1 gray2_expandlaced:3 pal4_gamma:12 to_pal4_laced:18
+png_malloc_warn	u32	pp	3	chunks:0 chunks_kept:28 forgiving:3 to_rgb8_chunks:15 to_pal1_chunks:11
+png_get_int_32	u32	p	1	gray1:0 gray1_tograyflat:6 gray4_back1:1 pal4_swap:0 rgba8:8
+png_get_uint_32	u32	p	1	gray1:0 pal1_back2:3 pal4_togray:6 ga8_laced:0 rgba8_back0:10
+png_get_uint_16	u32	p	1	gray1:0 gray2_gamma:0 gray4_gammalow:0 gray16_swap:0 gray16_togray:0
+png_crc_read	void	ppp	4	gray1:0 pal4_back2:15 ga8_togray:7 behind_sBIT:56 first_pHYs:0
+png_crc_error	u32	p	9	gray1:1 gray2_back0:1 rgb16_laced:1 pal1_gamma:0 chunks_twice:6 forgiving:0,1
+png_decompress_chunk	u32	pppppp	37	chunks:0,1,3 chunks_late:2 iccp:0 odd_iccp:0 left:3
+png_check_chunk_name	void	pp	17	chunks:0 chunks_twice:1 chunks_late:0 name:0 critical:0 left:0
+png_combine_row	void	ppp	62	gray1:0 gray1_laced:1 gray1_expand:0 gray1_expandlaced:0 gray1_swap:0 gray1_togray:8 gray2_laced:1 gray2_swap:0 gray4_laced:1 gray4_swap:0 mng16:2 iccp:6 crc_oFFs:4
+png_do_read_interlace	void	p	66	gray1_laced:0 gray1_expandlaced:0 gray1_swap:0 gray2_laced:0 gray2_swap:0 gray4_laced:0 gray4_swap:0 gray8_laced:6 pal4_expandlaced:4 pal4_swap:7 rgba8_laced:5
+png_read_filter_row	void	ppppp	32	gray1:1 gray1_laced:9 gray1_back3:6 gray4_gammalow:0 gray16:2,3 chunks:1 filter5:0 laced_raw:2
+png_read_start_row	void	p	45	gray1:0 gray1_laced:0 gray1_expandlaced:0 gray1_unpack:0 gray1_back2:0 gray16_back2:0 gray16_back3:0 rgb8_expandlaced:0 pal1_expand:0 pal1_expandlaced:0 rgba16_expand:0 behind_PLTE:0 laced_raw:0
+png_get_uint_31	u32	pp	4	gray1:0 gray4_laced:1 pal8_gammalow:2 behind_sRGB:4 crc_pCAL:4 head_negative:1
+png_crc_finish	u32	pp	13	gray1:0 gray1_togray:1 gray16_expand:2 gray16_unpack:3 crc_sRGB:1 crc_PLTE:1 crc_sCAL:3
+png_handle_IHDR	void	ppp	23	gray1:0 gray1_back0:0 gray8_expand:0 gray8_swap:0 rgb8:0 ga8:0 rgba8:0 ga_chunks:0 head_short:0 head_twice:1
+png_handle_PLTE	void	ppp	27	pal1:0 pal4_togray:0 pal4_back0:0 pal4_back1:0 pal4_back2:0 gray_chunks:0 rgb_odd:0,1 first_PLTE:0
+png_handle_IEND	void	ppp	3	no_data:0
+png_handle_gAMA	void	ppp	29	chunks:0 chunks_kept:0 chunks_twice:1 chunks_late:0 srgb:0 srgb_after:0 pal_chunks:0 rgb_odd:0,1 first_gAMA:0
+png_handle_sBIT	void	ppp	24	chunks_kept:0 chunks_twice:1 chunks_late:0 pal_chunks:0 gray_chunks:0 ga_chunks:0 rgba_chunks:0 rgb_odd:0 first_sBIT:0 left:0
+png_handle_cHRM	void	ppp	54	chunks_kept:0 chunks_twice:1 chunks_late:0 srgb:0 srgb_after:0 pal_chunks:0 rgb_odd:0 crc_cHRM:0 first_cHRM:0
+png_handle_sRGB	void	ppp	31	srgb:1 srgb_after:0 rgb_odd:0,1 crc_sRGB:0 first_sRGB:0
+png_handle_iCCP	void	ppp	31	srgb:0 iccp:0 odd_iccp:0,1,3 crc_iCCP:0 first_iCCP:0
+png_handle_sPLT	void	ppp	32	chunks:0,1 chunks_twice:2 chunks_late:1 pal_chunks:1 crc_sPLT:0 first_sPLT:0 left:0
+png_handle_tRNS	void	ppp	38	gray1:0 gray16_back3:0 rgb8:0 pal1:0 pal2_unpack:0 pal2_back2:0 pal8_back1:0 pal_odd:0 gray_chunks:1 ga_chunks:0 rgb_odd:0 first_tRNS:0
+png_handle_bKGD	void	ppp	38	chunks:0 chunks_kept:0 chunks_twice:1 chunks_late:0 pal_chunks:0 pal_odd:0,1,2 gray_chunks:0 crc_bKGD:0 first_bKGD:0 left:0
+png_handle_hIST	void	ppp	23	chunks_late:0 pal_chunks:0 pal_odd:0,1 crc_hIST:0 first_hIST:0
+png_handle_pHYs	void	ppp	17	chunks:0 chunks_kept:0 chunks_twice:0,1 chunks_late:0 crc_pHYs:0 first_pHYs:0
+png_handle_oFFs	void	ppp	17	chunks:0 chunks_kept:0 chunks_twice:0,1 pal_chunks:0 crc_oFFs:0 first_oFFs:0
+png_handle_pCAL	void	ppp	38	chunks:0 chunks_kept:0 chunks_twice:0,1 chunks_late:0 pal_chunks:0 crc_pCAL:0 first_pCAL:0
+png_handle_sCAL	void	ppp	28	chunks:0 chunks_kept:0 chunks_twice:0,1 pal_chunks:0 crc_sCAL:0 first_sCAL:0 left:0
+png_handle_tIME	void	ppp	16	chunks:0 chunks_kept:0 chunks_twice:1 chunks_late:0 crc_tIME:0 first_tIME:0 left:0
+png_handle_tEXt	void	ppp	25	chunks:0,2 chunks_kept:1 chunks_twice:5 pal_chunks:2 crc_tEXt:0 first_tEXt:0 forgiving:0
+png_handle_zTXt	void	ppp	28	chunks:0,1,3 chunks_kept:1 chunks_twice:0 chunks_late:3 crc_zTXt:0 first_zTXt:0 left:3
+png_handle_unknown	void	ppp	20	chunks:0 chunks_kept:0,1 first_teSt:0 name:0 critical:0 no_palette:0
+png_read_finish_row	void	p	39	gray1:8 gray1_laced:8 gray2_back3:0 gray16:8 pal4_back3:1 ga8_gammalow:4 rgba8_dither:7 data_long:8 laced_raw:1
+png_save_uint_32	void	pp	1	to_gray1:0 to_gray16:1 to_rgb16_chunks:9 to_pal4_invert:2 to_custom:2
+png_save_int_32	void	pp	1	to_gray1_chunks:0 to_gray4_chunks:2 to_pal1_chunks:3 to_ga8_chunks:2 to_part:3
+png_save_uint_16	void	pp	1	to_gray1_chunks:0 to_gray2_chunks:9 to_ga8_chunks:33 to_ga16_chunks:0 to_part:284
+png_write_chunk_start	void	ppp	7	to_gray1:0 to_rgb8_packed:2 to_rgb16:2 to_rgb16_filler0:2 to_pal4_chunks:8
+png_write_chunk_data	void	ppp	6	to_gray1:0 to_rgb16_chunks:4 to_pal2_packed:1 to_rgba8_laced:1 to_rgba8_invert:1
+png_write_chunk_end	void	p	4	to_gray1:0 to_gray2_chunks:11 to_pal4_turned:3 to_pal8_laced:1 to_pal8_invert:1
+png_write_sig	void	p	4	to_gray1:0 to_gray8_invert:0 to_gray8_filler1:0 to_rgb8:0 to_rgba8_chunks:0
+png_text_compress	u32	ppppp	12	to_gray1_chunks:0 to_gray4_chunks:0 to_gray8_chunks:1 to_rgba8_chunks:1 to_bad:0
+png_write_compressed_data_out	void	pp	7	to_gray1_chunks:0 to_gray4_chunks:1 to_rgb8_chunks:1 to_pal1_chunks:0 to_ga8_chunks:0
+png_write_PLTE	void	ppp	11	to_pal1:0 to_pal1_packed:0 to_pal2_invert:0 to_pal4:0 to_pal4_turned:0
+png_write_hIST	void	ppp	9	to_pal1_chunks:0 to_pal2_chunks:0 to_pal4_chunks:0 to_pal8_chunks:0 to_part:0
+png_check_keyword	u32	ppp	41	to_gray1_chunks:7 to_gray8_chunks:3 to_rgb8_chunks:4 to_pal1_chunks:7 to_pal8_chunks:3 to_bad:0,1
+png_write_tEXt	void	pppp	16	to_gray1_chunks:0,1 to_rgb8_chunks:1 to_ga8_chunks:1 to_rgba8_chunks:1 to_bad:0,6
+png_write_zTXt	void	ppppp	16	to_gray1_chunks:0 to_gray4_chunks:0 to_pal1_chunks:1 to_rgba8_chunks:1 to_part:0
+png_write_pCAL	void	pppppppp	25	to_gray1_chunks:0 to_gray4_chunks:0 to_gray8_chunks:0 to_pal1_chunks:0 to_pal2_chunks:0
+png_write_start_row	void	p	21	to_gray1_laced:0 to_gray1_invert:0 to_gray2_invert:0 to_gray4_turned:0 to_gray8:0 to_rgb8_filler0:0 to_pal1_invert:0
+png_do_write_interlace	void	ppp	34	to_gray1_laced:8 to_gray2_laced:4 to_gray4_laced:0 to_gray8_laced:0,4 to_gray16_laced:6 to_pal2_laced:7 to_pal8_laced:12
+png_write_chunk	void	pppp	5	to_gray1:0 to_gray16_laced:1 to_rgb16_packed:1 to_pal1_chunks:1 to_pal2_turned:0
+png_write_IHDR	void	pppppppp	60	to_gray8_invert:0 to_gray16_laced:0 to_pal1_invert:0 to_pal4:0 to_ga16:0 to_rgba16_chunks:0 to_rgba16_packed:0 to_heuristics:0 to_custom:0 to_odd:0 to_odd2:0 to_odd3:0 to_odd4:0 to_odd5:0
+png_write_IDAT	void	ppp	14	to_gray1:0 to_gray4_packed:0 to_rgb16_laced:0 to_ga8_chunks:0 to_rgba8_packed:0
+png_write_IEND	void	p	2	to_gray1:0 to_gray2_packed:0 to_gray4:0 to_gray16_filler1:0 to_ga8_chunks:0
+png_write_gAMA	void	pd	3	to_gray1_chunks:0 to_gray8_chunks:0 to_rgb8_chunks:0 to_ga8_chunks:0 to_rgba16_chunks:0
+png_write_sRGB	void	pp	3	to_gray16_chunks:0 to_rgb16_chunks:0 to_ga16_chunks:0 to_rgba16_chunks:0
+png_write_iCCP	void	ppppp	18	to_gray1_chunks:0 to_gray4_chunks:0 to_gray8_chunks:0 to_rgb8_chunks:0 to_pal1_chunks:0
+png_write_sPLT	void	pp	23	to_gray1_chunks:0,1 to_gray2_chunks:0 to_pal2_chunks:0 to_pal4_chunks:0 to_part:0
+png_write_sBIT	void	ppp	21	to_gray1_chunks:0 to_gray4_chunks:0 to_rgb8_chunks:0 to_pal1_chunks:0 to_pal2_chunks:0 to_pal8_chunks:0 to_rgba8_chunks:0 to_part:0
+png_write_cHRM	void	pdddddddd	26	to_gray1_chunks:0 to_gray4_chunks:0 to_pal8_chunks:0 to_ga16_chunks:0 to_bad:0
+png_write_tRNS	void	ppppp	24	to_gray16_chunks:0 to_rgb16_chunks:0 to_pal1_chunks:0 to_pal2_chunks:0 to_pal4_chunks:0 to_pal8_chunks:0 to_ga16_chunks:0 to_rgba16_chunks:0 to_part:0
+png_write_bKGD	void	ppp	20	to_gray1_chunks:0 to_gray4_chunks:0 to_gray8_chunks:0 to_rgb8_chunks:0 to_rgb16_chunks:0 to_pal1_chunks:0 to_pal2_chunks:0 to_rgba16_chunks:0
+png_write_oFFs	void	pppp	7	to_rgb8_chunks:0 to_pal1_chunks:0 to_pal8_chunks:0 to_ga8_chunks:0 to_bad:0
+png_write_sCAL	void	ppdd	9	to_gray1_chunks:0 to_gray2_chunks:0 to_pal2_chunks:0 to_ga8_chunks:0 to_part:0
+png_write_pHYs	void	pppp	7	to_rgb8_chunks:0 to_pal2_chunks:0 to_pal4_chunks:0 to_bad:0 to_part:0
+png_write_tIME	void	pp	12	to_gray1_chunks:0 to_gray8_chunks:0 to_pal2_chunks:0 to_rgba8_chunks:0 to_bad:0 to_part:0
+png_write_finish_row	void	p	15	to_gray1:0 to_gray1_laced:8,62 to_gray1_turned:2 to_rgb16:2 to_ga16_laced:18 to_rgba16_turned:7
+png_write_filtered_row	void	pp	13	to_gray1:0 to_gray16_packed:0 to_rgb16_laced:10 to_pal4_laced:14 to_rgba16_invert:8 to_flush:1 to_custom:0
+png_write_find_filter	void	pp	152	to_gray16:5 to_gray16_turned:0 to_gray16_invert:0 to_pal2:7 to_pal4_turned:1 to_pal8_chunks:3 to_pal8_packed:4 to_heuristics:4
+png_do_pack	void	ppp	8	to_gray1_packed:0,12 to_gray2_packed:8 to_gray8_packed:0,4 to_pal2_packed:6
+png_do_shift	void	ppp	44	to_gray4_turned:0,8 to_gray16_turned:0 to_rgb8_turned:6 to_rgb16_turned:2 to_pal1_turned:0 to_rgba8_turned:0,8
+png_do_write_swap_alpha	void	pp	20	to_gray1_turned:3 to_gray4_turned:8 to_gray8_turned:5 to_pal4_turned:7 to_ga8_turned:0 to_ga16_turned:0 to_rgba8_turned:0 to_rgba16_turned:0
+png_do_write_invert_alpha	void	pp	20	to_rgb8_invert:6 to_rgb16_invert:2 to_ga8_invert:0,1 to_ga16_invert:0 to_rgba8_invert:0 to_rgba16_invert:0,1
+png_do_write_intrapixel	void	pp	15	to_mng:0,1 to_mng16:0,7
+png_do_write_transformations	void	p	21	to_gray1_turned:0 to_gray1_invert:0 to_gray1_packed:0 to_gray8_filler0:0 to_gray16_packed:0 to_rgb16_filler1:0 to_pal4_invert:2 to_ga8_turned:5

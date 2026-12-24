@@ -3,9 +3,10 @@
 
     python3 tools/build_recon.py [--build pc_proto]   ->  build/<build>/recon.dll, defined.tsv, slots.tsv
 
-Every .cpp under src/ is compiled with clang for x64 Windows, MSVC's calling convention and name mangling. Each defined
-function and variable is exported under its decorated name, which is how the tests pair it with the original's (the
-build's MAP; a file static's plain name can occur more than once). Hybrid link: whatever src/ uses but doesn't define yet goes through a slot, exported as `slot$<name>` and
+Every .cpp under src/ is compiled with clang for x64 Windows, MSVC's calling convention and name mangling, and so are the
+open-source libraries under src/external (tools/external.py). Each defined function and variable is exported under its
+decorated name, which is how the tests pair it with the original's (the build's MAP; a file static's plain name can occur
+more than once). Hybrid link: whatever src/ uses but doesn't define yet goes through a slot, exported as `slot$<name>` and
 filled in by whoever loads the DLL: a function with the original's address (it must be in the MAP), an import with the
 original's import, FC4_EXTERN data with the original's address. So a function can be reconstructed and tested before anything it calls is.
 
@@ -19,6 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+import external  # noqa: E402
 from tables import read_tsv, write_tsv  # noqa: E402
 
 # -ffp-contract=off and no fast math: the operations are done as written, which is how the original's order is stated
@@ -101,12 +103,13 @@ def main():
     for r in read_tsv(ROOT / "analysis" / build / "map" / "publics.tsv"):
         original.setdefault(r["name"], []).append(r)
     objs, defined, undefined = [], {}, set()
-    sources = sorted((ROOT / "src").rglob("*.cpp"))
+    sources = sorted(p for p in (ROOT / "src").rglob("*.cpp") if not external.owns(p))
     jobs = [(s, out / "obj" / ("_".join(s.relative_to(ROOT).with_suffix("").parts) + ".obj")) for s in sources]
     with ThreadPoolExecutor(2) as pool:
         if not all(list(pool.map(compile_one, jobs))):
             sys.exit(1)
-    for src, obj in jobs:
+    theirs, addresses = external.build(out, original)
+    for src, obj in jobs + theirs:
         rel = src.relative_to(ROOT)
         objs.append(obj)
         for name, kind in nm(obj, "--defined-only"):
@@ -119,8 +122,11 @@ def main():
     check_prototypes(defined, original)
 
     asm, slots = ["\t.globl _fltused", "\t.data", "_fltused: .long 0"], []
+    absent = external.absent()
     for name in sorted(undefined):
-        if name.startswith("__imp_"):
+        if name.removeprefix("__imp_") in absent and name.removeprefix("__imp_") not in original:
+            asm += ["\t.text", f'\t.globl "{name}"', f'"{name}": int3', "\t.data"]
+        elif name.startswith("__imp_"):
             plain = name.removeprefix("__imp_")
             rows = original.get(plain, [])
             # the MAP has an import's slot; `exit` is a variable of the game's too
@@ -144,9 +150,10 @@ def main():
     run("lld-link", "/dll", "/noentry", "/nodefaultlib", "/opt:noicf", "/base:0x200000000", f"/def:{out / 'exports.def'}",
         f"/out:{out / 'recon.dll'}", out / "slots.obj", *objs)
     write_tsv(out / "defined.tsv", ["name", "kind", "src", "va"],
-              [(n, k, s, ",".join(r["va"] for r in original.get(n, []))) for n, (k, s) in sorted(defined.items())])
+              [(n, k, s, addresses.get(n) or ",".join(r["va"] for r in original.get(n, [])))
+               for n, (k, s) in sorted(defined.items())])
     write_tsv(out / "slots.tsv", ["name", "kind"], slots)
-    known = sum(1 for n in defined if n in original)
+    known = sum(1 for n in defined if n in original or n in addresses)
     print(f"{build}: {len(objs)} files, {len(defined)} symbols defined ({known} of them in the original), "
           f"{len(slots)} taken from it")
 

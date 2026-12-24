@@ -1,0 +1,46 @@
+function	ret	args	blocks	calls
+inflateReset	u32	p	3	un_text:0 un_stored:0 un_gzip:0 un_slices:0 bad_middle:0
+inflateInit2_	u32	pppp	13	un_text:0 un_mixed:0 un_stored:0 un_raw:0 un_drip:0 bad_codes:0
+inflateInit_	u32	ppp	1	un_text:0
+fixedtables	void	p	1	un_fixed:0 un_gzip:0 un_drip:0
+zlib-1.2.3/inflate:updatewindow	u32	pp	16	un_stored:0,1 un_slices:3,4,9,12 un_drip:80 un_room:3
+inflate	u32	pp	233	un_fixed:0 un_stored:2 un_raw:0 un_gzip:0 un_slices:1,3,4,10,11,18 un_drip:46,47,69 un_room:0 bad_header:0 bad_window:0 bad_check:0 bad_block:0 bad_stored:0 bad_codes:0 bad_middle:0
+inflateEnd	u32	p	6	un_text:0
+putShortMSB	void	pp	1	text:0 best:2 slide:1 starved:1 empty:2
+zlib-1.2.3/deflate:flush_pending	void	p	5	text:0 slide:1 slidefast:11 skewed:1 rlefast:1 starved:1
+deflate	u32	pp	71	fast:0 three:0 noise:0 skewed:0 filtered:0 huffman:0 rlefast:0 fixed:0 flushes:0,2,3 starved:1 empty:0
+deflateEnd	u32	p	19	text:0 best:0 fast:0 huffman:0
+zlib-1.2.3/deflate:read_buf	u32	ppp	9	text:0 best:0 three:0 slide:11 noise:0 huffman:0 rle:0
+lm_init	void	p	2	text:0 stored:0 slide:0 noise:0 filtered:0
+zlib-1.2.3/deflate:longest_match	u32	pp	26	text:1 slide:75 slidefast:522 noise:1 skewed:53 flushes:252
+longest_match_fast	u32	pp	14	rle:0,6 rlefast:4
+zlib-1.2.3/deflate:fill_window	void	p	19	three:29 stored:0 slide:19 slidefast:32 filtered:120 huffman:174
+zlib-1.2.3/deflate:deflate_stored	u32	pp	26	stored:0,8,14
+zlib-1.2.3/deflate:deflate_fast	u32	pp	44	fast:0 three:0 slidefast:0,1,14 rlefast:0
+zlib-1.2.3/deflate:deflate_slow	u32	pp	61	text:0 slide:3,8,14 noise:0 filtered:0 huffman:0 rle:0 flushes:0 starved:1
+deflateReset	u32	p	13	text:1 three:0 stored:0 slidefast:0 huffman:0 fixed:0
+deflateInit2_	u32	pppppppp	26	text:0 fast:0 slide:0 noise:0 huffman:0 rlefast:0 starved:0
+zlib-1.2.3/crc32:crc32_little	u32	ppp	13	huffman:0 un_gzip:0
+zcalloc	u32	ppp	1	text:0 flushes:0 un_fixed:0 un_drip:1 bad_block:0
+zcfree	void	pp	1	text:0,3 fast:4 huffman:3 un_text:0
+inflate_fast	void	pp	51	un_text:0 un_mixed:1 un_raw:1 un_gzip:1 un_slices:4,22,43 bad_check:1
+inflate_table	u32	pppppp	60	un_text:0,2 un_mixed:2 un_raw:1 un_gzip:1 un_room:0 bad_middle:2
+zlib-1.2.3/trees:init_block	void	p	7	text:0 best:1 slide:10 skewed:1 huffman:1
+zlib-1.2.3/trees:pqdownheap	void	ppp	12	text:4,20 slidefast:72 skewed:72 huffman:93 fixed:85
+zlib-1.2.3/trees:gen_bitlen	void	pp	28	text:0 fast:1 slide:11 slidefast:1 rle:0 starved:5
+zlib-1.2.3/trees:scan_tree	void	ppp	22	text:0 slidefast:23 filtered:0 rlefast:1 starved:2 empty:1
+zlib-1.2.3/trees:send_tree	void	ppp	46	best:1 slide:12 slidefast:8 skewed:0 filtered:0 huffman:1 rle:1 rlefast:1
+zlib-1.2.3/trees:send_all_trees	void	pppp	17	text:0 slide:1,2,4 filtered:0 huffman:0 starved:0
+zlib-1.2.3/trees:compress_block	void	ppp	31	three:0 filtered:0 rlefast:0 flushes:2,3 empty:0
+set_data_type	void	p	8	text:0 best:0 rle:0 rlefast:0 flushes:0
+bi_reverse	u32	pp	3	text:0 slide:564 filtered:43 huffman:37 rlefast:6
+zlib-1.2.3/trees:bi_flush	void	p	3	flushes:0
+bi_windup	void	p	6	text:0 fast:0 stored:0,10 skewed:0 flushes:0 empty:0
+zlib-1.2.3/trees:copy_block	void	pppp	5	stored:0,3 slide:0 slidefast:0 flushes:0
+_tr_init	void	p	1	text:0 fast:0 slide:0 skewed:0 huffman:0
+zlib-1.2.3/trees:gen_codes	void	ppp	9	text:0 three:2 filtered:0 rlefast:1 fixed:1
+zlib-1.2.3/trees:build_tree	void	pp	24	text:0 slide:7,19 slidefast:10 filtered:0 huffman:2 fixed:0 flushes:8
+zlib-1.2.3/trees:build_bl_tree	u32	p	7	text:0 three:0 slide:4 rle:0 empty:0
+_tr_stored_block	void	pppp	2	stored:0,8 slide:0 slidefast:0 flushes:0
+_tr_align	void	p	6	flushes:0
+_tr_flush_block	void	pppp	29	text:0 fast:0 stored:0 slide:1,2 slidefast:6,11 skewed:0 fixed:0
