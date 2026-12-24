@@ -61,11 +61,14 @@ def main():
         def run(func, item):
             m.reset()
             result = m.call(func, item(World(m)) if callable(item) else item, case["ret"])
-            globals_, heap, observed = m.effects()
-            mine = range(m.recon.base, m.recon.base + m.recon.size)  # what only the enhanced build has isn't the game's
-            out = (result, {a: b for a, b in globals_.items() if a not in mine}, heap, observed)
+            out = (result, *m.effects())
             m.reset()
             return out
+
+        def seen(func, item):
+            result, globals_, heap, observed = run(func, item)
+            mine = range(m.recon.base, m.recon.base + m.recon.size)  # what only the enhanced build has isn't the game's
+            return result, {a: b for a, b in globals_.items() if a not in mine}, heap, observed
 
         def call(item, original=False):
             v, call.globals, call.heap, call.observed = run(va if original else ours, item)
@@ -73,7 +76,7 @@ def main():
 
         call.machine = m
         for i, item in enumerate(case.get("same", [])):
-            if d := difference(run(va, item), run(ours, item)):
+            if d := difference(seen(va, item), seen(ours, item)):
                 failed += 1
                 print(f"FAIL  {name}: input {i} should behave as the original: {d}")
                 break

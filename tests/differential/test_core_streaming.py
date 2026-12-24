@@ -1,4 +1,5 @@
-"""StreamingDevice's queue and loop, and LZO_DecompressInPlace, whose decompressor is a model."""
+"""StreamingDevice's queue and loop. `unpack` and `lzo` are for tests/enhanced/test_streaming.py: LZO_DecompressInPlace with
+a model of the decompressor, which can fail."""
 import struct
 
 LOCK, DEVICE = "@AdaptiveLock@Gear@@", "@StreamingDevice@@"
@@ -76,7 +77,4 @@ CASES = [
      "fakes": {"?UpdateStreamingThread" + DEVICE + "AEAAXXZ": log("UpdateStreamingThread", 1),
                "?UpdateAudioStreams" + DEVICE + "AEAAXXZ": log("UpdateAudioStreams", 1),
                "?Sleep@System@Gear@@YAXK@Z": log("Sleep", 1)}},
-    {"name": "?LZO_DecompressInPlace@@YA_NPEAXK0K@Z", "ret": "bool", "imports": IMPORTS, "fakes": {"lzo1x_decompress": lzo, **BUFFER},
-     "inputs": [unpack(80, 20), unpack(80, 20, buffered=True), unpack(80, 20, result=-6), unpack(80, 20, written=79),
-                unpack(80, 20, result=-5, written=10), unpack(5, 0)]},
 ]
