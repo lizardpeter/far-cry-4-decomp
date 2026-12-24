@@ -42,4 +42,9 @@ template <class StringType> StringType GetParentDirectory(const StringType& strF
 template <class T> bool ReplaceTag(ndString& sourceStr, const ndString& tag, T value);
 template <class T> bool ReplaceTag(ndWString& sourceStr, const ndWString& tag, T value);
 
+// What is between the separators, added to the array; nothing for an empty last part.
+template <class ContainerType>
+void SplitIntoArray(const typename ContainerType::value_type& source, const typename ContainerType::value_type& separator,
+                    ContainerType& array);
+
 }  // namespace ndStringUtils

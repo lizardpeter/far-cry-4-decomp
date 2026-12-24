@@ -17,6 +17,9 @@ public:
         return *this;
     }
 
+    __forceinline F GetDegrees() const { return m_value * ms_180OnPi; }
+    __forceinline void SetDegrees(F degrees) { m_value = degrees * ms_PiOn180; }
+
     // Into [0, 2 pi).
     void Snap();
     // Into (-pi, pi].
@@ -33,6 +36,8 @@ public:
         return ndAngle(difference * lambda + a.m_value);
     }
 
+    static constexpr F ms_180OnPi = F(57.295779513082321);
+    static constexpr F ms_PiOn180 = F(0.017453292519943296);  // our name
     static constexpr F PI = F(3.1415926535897932);
     static constexpr F HALF_PI = F(1.5707963267948966);
     static constexpr F TWO_PI = F(6.2831853071795865);

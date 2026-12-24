@@ -52,11 +52,14 @@ public:
     // Null for a document without nodes. The size isn't checked.
     static CReadOnlyXmlNode* LoadNodesFromBuffer(const signed char* buffer, uint32 size);
     static void SaveToFile(IFile* file, const CReadOnlyXmlNode* node);
+    static XmlNodeRef CreateReadOnlyXmlNode(XmlConstNodeRef node);  // a copy
+    static void DestroyReadOnlyXmlNode(CReadOnlyXmlNode* node);  // what InitNode made below it
     // `memory` moves past what the node's arrays take.
     void LoadFromBuffer(const signed char*& buffer, signed char*& memory, CReadOnlyXml* xml);
     void saveNodeToFile(IFile* file) const;
 
 private:
+    const XmlConstNodeRef& getInvalidNode() const;
     void setAttrInternal(const char* key, const char* value);
     long findAttr(const char* key) const;  // -1 when there is none
     static __forceinline void ReadPackedSize(const signed char*& buffer, uint32& size) {

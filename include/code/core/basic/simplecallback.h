@@ -42,6 +42,18 @@ private:
     R (*m_function)(void* object, Arg1 arg);
 };
 
+// The same, by its function type and with any number of arguments (partial).
+template <class F> class CSimpleCallback;
+template <class R, class... Args> class CSimpleCallback<R(Args...)> {
+public:
+    __forceinline bool IsValid() const { return m_function != nullptr; }
+    __forceinline R operator()(Args... args) const { return m_function(reinterpret_cast<void*>(m_object), args...); }
+
+private:
+    uint64 m_object;
+    R (*m_function)(void* object, Args... args);
+};
+
 // The same with two arguments. Two callbacks are equal when they bind the same function to the same object.
 template <class R, class Arg1, class Arg2> class CSimpleCallback2 {
 public:

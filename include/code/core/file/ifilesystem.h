@@ -1,7 +1,9 @@
 // IFileSystem: the device under the file manager. The PC build has CNativeFileSystem only.
 #pragma once
+#include "code/core/basic/simplecallback.h"
 #include "code/core/containers/string.h"
 #include "code/core/containers/vector.h"
+#include "external/gear/string/geardefaultstring.h"
 
 namespace Quark {
 class MetaClass;
@@ -12,6 +14,8 @@ class IFileSystemVisitor;
 
 class IFileSystem {
 public:
+    static const uint32 MAX_FILE_PATH_SIZE = 260;
+
     enum EOpenAccess {
         EOpenAccess_Read = 0x0001,
         EOpenAccess_Write = 0x0002,
@@ -43,7 +47,7 @@ public:
     struct SFullFileInfo : SFileInfo {
         uint64 creationTime;
         uint64 lastAccessTime;
-        uint32 fileAttributes;
+        uint32 fileAttributes;  // 1 for a file, 0 for a directory; 1 for any handle
     };
     struct FileSystemPrefetchItem;
 
@@ -81,18 +85,20 @@ public:
     virtual bool RemoveDirectoryA(const char* path, bool recursive) = 0;
     virtual bool MakeSureDirectoryExist(const char* path) = 0;
     virtual void MakePathValid(char* out, const char* path) = 0;
-    virtual void FindFiles(const char* pattern, ndVector<ndString>& files, bool, bool, bool, int, bool) = 0;
-    virtual void HandleDamageDisk(const char*, bool) = 0;
+    virtual void FindFiles(const char* pattern, ndVector<ndString>& files, bool giveFiles, bool giveDirectories,
+                           bool recursive, int maximumSize, bool keepCase) = 0;
+    virtual void HandleDamageDisk(const char* fileName, bool removableDevice) = 0;
     virtual void ConvertPath(const char* path, char* out) = 0;
     virtual bool GetFileAttributesA(const char* fileName, uint32& attributes) = 0;
     virtual bool SetFileAttributesA(const char* fileName, uint32 attributes) = 0;
-    virtual bool ConvertFileTimeToSystemTime(uint64 time, unsigned short& year, unsigned short& month,
-                                             unsigned short& day, unsigned short& hour, unsigned short& minute,
-                                             unsigned short& second) = 0;
+    virtual bool ConvertFileTimeToSystemTime(uint64 time, unsigned short& day, unsigned short& month,
+                                             unsigned short& year, unsigned short& hour, unsigned short& minutes,
+                                             unsigned short& seconds) = 0;
     virtual void ReadError(int handle) = 0;
     virtual void DisableBadDisk(bool disable) = 0;
     virtual bool IsRemovableDevice(const char* path) = 0;
-    virtual void Visit(IFileSystemVisitor& visitor, const char* path, bool, bool, bool) = 0;
+    virtual void Visit(IFileSystemVisitor& visitor, const char* pathWithFilter, bool visitFiles, bool visitDirectories,
+                       bool recursive) = 0;
     virtual bool ReadFileAt(uint64 offset, int handle, void* buffer, uint32 size, uint32* read);
     virtual bool WriteFileAt(uint64 offset, int handle, const void* buffer, uint32 size, uint32* written);
     virtual bool ExtractFilePart(const char* from, const char* to, uint64 offset, uint64 size);
@@ -109,4 +115,18 @@ public:
     static IFileSystem* GetInstance();
     static IFileSystem* SetInstance(IFileSystem* instance);
     bool isFullPath(const char* szFilename);  // has a colon, or starts with two backslashes
+
+private:
+    // For the file server of the development tools.
+    bool ReadPrivateRPC(uint64 pos, int file, ndVector<unsigned char>& out, uint32 size, uint32* read);
+    bool WritePrivateRPC(uint64 pos, int file, const ndVector<unsigned char>& data, uint32* written);
+    void MakeFullPathRPC(Gear::GearDefaultString& out, const char* path, const char* rootPath);
+    void MakePathValidRPC(Gear::GearDefaultString& out, const char* path);
+    void ConvertPathRPC(const char* path, Gear::GearDefaultString& out);
+
+    FC4_EXTERN_MEMBER IFileSystem* ms_mainInstance;
+
+protected:
+    // Told of a file that couldn't be opened, or a disk that can't be read.
+    FC4_EXTERN_MEMBER CSimpleCallback<void(const char*, bool, bool)> ms_fatalErrorFuncPointer;
 };

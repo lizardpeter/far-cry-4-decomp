@@ -75,6 +75,10 @@ public:
     __forceinline T* InlineMoreItems(T* i, uint64 n) { return MoreItemsInline<CodeObject>(i, n); }
     __forceinline T& Add(const T& value) { return *MoreItems(End(), 1) = value; }
     __forceinline T& InlinePushBack(const T& value) { return *new (MoreItems(End(), 1)) T(value); }
+    __forceinline void PopBack() {
+        End()[-1].~T();
+        this->m_properties.m_size--;
+    }
     __forceinline T* AddUninitialized() { return MoreItems(End(), 1); }
 
 protected:

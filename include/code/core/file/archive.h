@@ -44,6 +44,9 @@ public:
         __forceinline uint32 GetUncompressedSize() const { return m_packAndType >> TYPE_BITS; }  // 0: not compressed
         __forceinline uint32 GetCompressionType() const { return m_packAndType & ((1u << TYPE_BITS) - 1); }
         __forceinline bool IsCompressed() const { return GetUncompressedSize() != 0; }
+        __forceinline void SetSeekPosition(uint64 position) {  // the top 30 bits don't fit
+            m_seekAndSize = ((uint64)m_seekAndSize & SIZE_MASK) | (position << SIZE_BITS);
+        }
 
         uint32 m_packAndType;
         Split64Bits m_seekAndSize;
@@ -142,7 +145,7 @@ protected:
 
 private:
     bool AddFileAndFileName(CPathID id, const char* idName, const char* fileName, void* data,
-                            const CFatFileInfo& fileInfo, uint64 fileTime, bool);
+                            const CFatFileInfo& fileInfo, uint64 fileTime, bool overwrite);
     bool FindFatItem(uint64 key, CFatItem& rFatItem) const;
     bool FindFatItemNoSubfat(uint64 key, CFatItem& rFatItem) const;
     const CFatItem* FindSubFatItem(uint64 key) const;

@@ -1,7 +1,33 @@
 #include "code/core/xml/readonlyxml.h"
 #include "code/core/file/file.h"
 #include "code/core/file/filemanager.h"
+#include "code/core/containers/vector.h"
 #include "code/core/serialization/binarynodeutil.h"
+#include "code/core/xml/xml.h"
+#include "fc4_emit.h"
+
+// The document being built (partial).
+struct CReadOnlyXmlContext {
+    char m_stringSet[0x30];  // an ndSet<CReadOnlyString>: the strings that are in the dictionary already
+    ndVector<unsigned char> m_dictionary;
+    uint32 m_numNodes;
+    uint32 m_numAttrs;
+};
+FC4_EXTERN_STATIC(CReadOnlyXmlContext, gs_context);
+
+// 180063FD0  code/core/xml/readonlyxml.cpp:17
+__declspec(noinline) const XmlConstNodeRef& CReadOnlyXmlNode::getInvalidNode() const {
+    static const XmlConstNodeRef s_invalidNode(new CReadOnlyXmlNode);
+    return FC4Opaque(s_invalidNode);
+}
+
+// 18005AD50  code/core/xml/readonlyxml.cpp:45
+void CReadOnlyXmlNode::DestroyReadOnlyXmlNode(CReadOnlyXmlNode* node) {
+    for (uint32 i = 0; i < node->m_childCount; i++)
+        DestroyReadOnlyXmlNode(&node->m_childs[i]);
+    CMemMng::NFree(node->m_attributes);
+    delete[] node->m_childs;
+}
 
 // 18006C7B0  code/core/xml/readonlyxml.cpp:108
 CReadOnlyXmlNode* CReadOnlyXmlNode::LoadNodesFromBuffer(const signed char* buffer, uint32) {
@@ -213,3 +239,79 @@ void CReadOnlyXmlNode::swapChilds(int, int) {}
 void CReadOnlyXmlNode::ReserveAttr(int) {}
 void CReadOnlyXmlNode::removeAttr(const char*) {}
 void CReadOnlyXmlNode::removeAllAttributes() {}
+
+// 1800695E0  code/core/xml/readonlyxml.cpp:150  Without a document, the one being built. The version is written as 0.
+void CReadOnlyXmlNode::SaveToFile(IFile* file, const CReadOnlyXmlNode* node) {
+    unsigned char byte = 0;
+    file->Write(&byte, sizeof(byte));
+    byte = 0;
+    file->Write(&byte, sizeof(byte));
+    CBinaryNodeUtils::WritePackedSize(file, node->m_xml ? node->m_xml->m_dictSize : gs_context.m_dictionary.Size());
+    CBinaryNodeUtils::WritePackedSize(file, node->m_xml ? node->m_xml->m_numNodes : gs_context.m_numNodes);
+    CBinaryNodeUtils::WritePackedSize(file, node->m_xml ? node->m_xml->m_numAttrs : gs_context.m_numAttrs);
+    node->saveNodeToFile(file);
+    if (node->m_xml)
+        file->Write(node->m_xml->m_dict, node->m_xml->m_dictSize);
+    else
+        file->Write(gs_context.m_dictionary.Begin(), gs_context.m_dictionary.Size());
+}
+
+// 180064040  code/core/xml/readonlyxml.cpp:299  a node of no document, and of no parent
+XmlNodeRef CReadOnlyXmlNode::newChild(const char*) { return new CReadOnlyXmlNode; }
+
+// 180072B70  code/core/xml/readonlyxml.cpp:473
+XmlNodeRef CReadOnlyXmlNode::findChild(const char* tag) {
+    for (uint32 i = 0; i < m_childCount; i++) {
+        if (m_childs[i].isTag(tag))
+            return &m_childs[i];
+    }
+    if (const char* slash = strchr(tag, '/')) {
+        ndString firstTag(tag, slash - tag);
+        XmlNodeRef child = findChild(firstTag.m_container.CStr());
+        if (child)
+            return child->findChild(slash + 1);
+    }
+    return nullptr;
+}
+
+// 180072DC0  code/core/xml/readonlyxml.cpp:499
+XmlConstNodeRef CReadOnlyXmlNode::findChild(const char* tag) const {
+    for (uint32 i = 0; i < m_childCount; i++) {
+        if (m_childs[i].isTag(tag))
+            return &m_childs[i];
+    }
+    if (const char* slash = strchr(tag, '/')) {
+        ndString firstTag(tag, slash - tag);
+        XmlConstNodeRef child = findChild(firstTag.m_container.CStr());
+        if (child)
+            return child->findChild(slash + 1);
+    }
+    return nullptr;
+}
+
+// 180064090  code/core/xml/readonlyxml.cpp:525
+XmlConstNodeRef CReadOnlyXmlNode::findChildSafe(const char* tag) const {
+    XmlConstNodeRef child = findChild(tag);
+    return child ? child : getInvalidNode();
+}
+
+// 180079160  code/core/xml/readonlyxml.cpp:535  as a tree that can be changed
+XmlNodeRef CReadOnlyXmlNode::clone() const {
+    XmlNodeRef node(new CXmlNode(getTag(), getAttrCount(), getChildCount()));
+    for (uint32 i = 0; i < m_attrCount; i++) {
+        char* value = m_xml->m_dict + m_attributes[i].m_offsetValue;
+        node->setAttr(m_xml->m_dict + m_attributes[i].m_key, value);
+    }
+    node->setContent(getContent());
+    for (int i = 0; i < getChildCount(); i++)
+        node->addChild(getChild(i)->clone());
+    return node;
+}
+
+// 18006F060  code/core/xml/readonlyxml.cpp:664  as a binary document, not as text
+void CReadOnlyXmlNode::getXML(ndString& xml, int) const {
+    CMemoryStreamFile file;
+    SaveToFile(&file, this);
+    if (const char* data = file.GetData())
+        xml.Append(data, (uint32)file.GetSize());
+}

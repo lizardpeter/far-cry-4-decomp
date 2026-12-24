@@ -16,6 +16,15 @@ public:
         char data[1];
     };
 
+private:
+    template <class C> const GearBasicString& AssignFromCharType(const C* string, uint64 len);
+
+public:
+    __forceinline GearBasicString& operator=(const char* src) {
+        AssignFromCharType(src, Str::StringLength(src));
+        return *this;
+    }
+
     void* unk_0;
     bool unk_8;
     Data* m_string;
