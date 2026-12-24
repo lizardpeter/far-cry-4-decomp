@@ -44,7 +44,6 @@ protected:
     enum ActivityFlags { Executing = 1, ReleasedBySync = 2 };  // our names
 
 public:
-    void Schedule();
     __forceinline void SetSync(LTSync* sync) { m_LTSync = sync; }
     __forceinline LTSync* GetSync() const { return m_LTSync; }
 

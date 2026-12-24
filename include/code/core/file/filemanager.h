@@ -54,6 +54,11 @@ private:
         CNomadArchive* m_archive;
     };
 
+    friend class CNomadArchive;
+    __forceinline void AddFatCollisions(CNomadArchive*, const CPathID&) {
+        ndVectorOnStack<CNomadArchive*, 32> archives;
+        GetArchiveVector(archives);
+    }
     void GetArchiveVector(ndVector<CNomadArchive*>& rArchives) const;
     CNomadArchive* GetArchive(const char* archiveName);
     // What is left of the check for a file being in two archives.

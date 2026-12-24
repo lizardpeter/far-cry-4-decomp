@@ -27,14 +27,6 @@ public:
         if (IsInvoker())
             m_object = reinterpret_cast<uint64>(Invoker()->Clone()) | kOwned;
     }
-    __forceinline CSimpleCallback0& operator=(const CSimpleCallback0& other) {
-        CSimpleCallback0 copy(other);
-        uint64 object = m_object;
-        m_object = copy.m_object;
-        m_function = copy.m_function;
-        copy.m_object = object;  // destroyed with the copy
-        return *this;
-    }
     __forceinline ~CSimpleCallback0() {
         if (IsInvoker())
             delete Invoker();

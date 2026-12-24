@@ -233,6 +233,60 @@ uint32 CNomadArchive::Read(void* pBuffer, uint64 offset, uint32 numberOfBytesToR
     return read;
 }
 
+// 180012A40  code/core/file/archive.cpp:1699  Goes into the first free block that is large enough, or to the end of the .dat.
+bool CNomadArchive::AddFileAndFileName(CPathID id, const char* idName, const char*, void* data,
+                                       const CFatFileInfo& fileInfo, uint64 fileTime, bool overwrite) {
+    CFatItem fatItem(id.m_value, fileInfo.m_fatItem.GetSizeAndSeek());
+    fatItem.m_packTypeSeekAndSize.SetSeekPosition(m_datFile->Seek(0, IFileSystem::ESeekMoveMode_End));
+    uint32 size = fatItem.GetSizeAndSeek().GetSizeInArchive();
+    CFatItem* fatIt = std::lower_bound(m_fat.Begin(), m_fat.End(), id.m_value, FatLessThanCrc());
+    if (fatIt != m_fat.End() && fatIt->m_crc == id.m_value) {
+        // In the old one's place, when it fits.
+        if (!overwrite || size > fatIt->GetSizeAndSeek().GetSizeInArchive())
+            return false;
+        CNfoItem* nfoIt = std::lower_bound(m_nfo.Begin(), m_nfo.End(), id.m_value, NfoLessThanCrc());
+        nfoIt->m_fileTime = fileTime;
+        uint32 oldSize = fatIt->GetSizeAndSeek().GetSizeInArchive();
+        fatItem.m_packTypeSeekAndSize.SetSeekPosition(fatIt->GetSizeAndSeek().GetSeekPosition());
+        *fatIt = fatItem;
+        CFileManager::GetInstance()->AddFatCollisions(this, CPathID(fatIt->m_crc));
+        m_datFile->Seek(fatIt->GetSizeAndSeek().GetSeekPosition(), IFileSystem::ESeekMoveMode_Begin);
+        if (m_datFile->Write(data, size) != size)
+            return false;
+        if (oldSize != size) {
+            CFreeItem& freeItem = *new (m_freeBlocks.Append(1)) CFreeItem();
+            freeItem.m_seekPosition = fatIt->GetSizeAndSeek().GetSeekPosition() + size;
+            freeItem.m_size = oldSize - size;
+            std::sort(m_freeBlocks.Begin(), m_freeBlocks.End());
+        }
+        return true;
+    }
+    CNfoItem nfoItem;
+    nfoItem.m_fileName = idName;  // the Xbox 360 build keeps the file name
+    nfoItem.m_crc = id.m_value;
+    nfoItem.m_fileTime = fileTime;
+    CNfoItem* nfoIt = std::lower_bound(m_nfo.Begin(), m_nfo.End(), nfoItem.m_crc, NfoLessThanCrc());
+    if (!DynamicCast<CSequentialWriter>(m_datFile)) {
+        for (CFreeItem* it = m_freeBlocks.Begin(); it != m_freeBlocks.End(); ++it) {
+            if (it->m_size < size)
+                continue;
+            fatItem.m_packTypeSeekAndSize.SetSeekPosition(it->m_seekPosition);
+            m_datFile->Seek(it->m_seekPosition, IFileSystem::ESeekMoveMode_Begin);
+            if (it->m_size == size) {
+                m_freeBlocks.LessItemsCopy(it, 1);
+            } else {
+                it->m_seekPosition += size;
+                it->m_size -= size;
+            }
+            break;
+        }
+    }
+    CFileManager::GetInstance()->AddFatCollisions(this, CPathID(fatItem.m_crc));
+    m_nfo.Insert(nfoIt, nfoItem);
+    m_fat.Insert(fatIt, fatItem);
+    return m_datFile->Write(data, size) == size;
+}
+
 // 180013200  code/core/file/archive.cpp:1820
 bool CNomadArchive::AddFile(const char* fileName, void* data, const CFatFileInfo& fileInfo, uint64 fileTime) {
     CPathID id(fileName, CPathID::eNoExtensionFormat);

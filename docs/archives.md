@@ -35,8 +35,12 @@ An entry is five 32-bit numbers:
 
 So a position has 34 bits (16 GB), and both sizes 30 (1 GB). An uncompressed size of 0 means the entry is stored as it is.
 
+All eleven archives of the PC prototype are version 9 with platform and compression version 0x301 or, for the sound archives, 0;
+every packed entry is LZO1X, and none has sub-indices, a shadow list or free blocks. `tests/differential/real_archive.py
+<data_win32>` reads them with the original's code and with ours and compares the whole index and a sample of files.
+
 - **Compression types**: 0 LZMA (`LZMA_DecompressInPlace`), 1 LZO1X, 2 zlib in Sony's Edge segments
-  (`EdgeZlib_DecompressInPlace`). An entry is packed as one piece and unpacked whole when it is opened, in place: the
+  (`EdgeZlib_DecompressInPlace`; the format is described at `DecompressEdgeZlib` in `src/code/core/basic/decompress.cpp`). An entry is packed as one piece and unpacked whole when it is opened, in place: the
   packed bytes are read to the end of the buffer. An entry whose packed size is above its uncompressed size doesn't open.
 - **Platforms**: 1 PC, 2 Xbox 360, 3 PS3, 4 PS4, 5 Xbox One. The entries, not the counts, are big-endian for 2 and 3.
   With platform 0, entries count as not compressed.

@@ -3,7 +3,7 @@ import random
 import struct
 import zlib
 
-from filefixtures import (FILLED, LOCKS, archive, buffer_file, fat, fat_items, file_manager, item, lzo, path_id, vtable)
+from filefixtures import FILLED, LOCKS, archive, buffer_file, fat, fat_items, file_manager, item, lzo, vtable
 
 rng = random.Random(11)
 NAMES = [b"a.xbt", b"b.XBG", b"dir\\c", b"dir.x\\d", b"e.xbt.tmp", b"", b"zz.a", b"A.XBT"]
@@ -195,10 +195,35 @@ ADDED = "?AddFileAndFileName@CNomadArchive@@AEAA_NVCPathID@@PEBD1PEAXAEBVCFatFil
 
 
 def added(r):
-    r.m.calls.append((r.arg(1), r.cstr(2), r.cstr(3), r.arg(4), bytes(r.read(r.arg(5), 20)), r.arg(6), r.arg(7) & 0xFF))
+    r.m.calls.append((r.arg(1), r.cstr(2), r.arg(4),  # nothing uses the fourth, so the compiler needn't pass it
+                       bytes(r.read(r.arg(5), 20)), r.arg(6), r.arg(7) & 0xFF))
     return r.arg(6) & 1
 
 
+
+
+def add(key, size, overwrite, free=(), entries=ENTRIES[8:20], file=b"0123456789" * 6, capacity=None, sequential=0, at=0, name=b"New Name"):
+    """One file more. The .dat is a buffer; it takes no more than its capacity."""
+    def setup(w):
+        file_manager(w, [(1, 0x500)])
+        dat = buffer_file(w, file, 0, capacity=len(file) + 80 if capacity is None else capacity)
+        if sequential:
+            dat = w.alloc(struct.pack("<QB7xQQIIQ", vtable(w, "CSequentialWriter"), 0, dat, len(file), 0, 64, w.alloc(64)))
+        a = archive(w, [*entries, (KEY, 20, 12, 40, 2)], dat=dat, nfo=[(c, b"n%d" % i, i) for i, c in enumerate([e[0] for e in entries] + [KEY])],
+                    free=free)
+        return [a, key, w.cstr(name) if name is not None else 0, 0, w.cstr(bytes(range(65, 65 + size)) if size < 50 else b""),
+                w.alloc(item(0x1234, at, size, 99, 1)), 2**40 + 7, overwrite]
+    return setup
+
+
+KEY = 0x5000_0000_1234_5678
+FREED = [(4, 3), (9, 8), (30, 20)]
+case(ADDED, "bool",
+     [add(k, n, o, free) for k in (KEY, KEY + 1, 0, 2**64 - 1, KEY ^ 2**33) for n in (0, 5, 8, 12, 13, 20, 21) for o in (0, 1)
+      for free in ((), FREED)]
+     + [add(k, 8, 1, FREED, entries=[], capacity=62, at=2**34 - 1) for k in (KEY, KEY + 1)]
+     + [add(k, 12, 1, capacity=25, file=b"12345") for k in (KEY, KEY + 1)]
+     + [add(KEY - 1, n, 0, FREED, sequential=1, name=None) for n in (5, 8)], fakes=FILLED)
 case("?AddFile@CNomadArchive@@QEAA_NPEBDPEAXAEBVCFatFileInfo@1@_K@Z", "bool",
      [(lambda w, n=n, t=t: (file_manager(w), [archive(w), w.cstr(n), 0x777, w.alloc(item(9, 5, 7, 8, 1)), t])[1])
       for n in (b"A/b\\c.TGA", b"", b"x" * 100) for t in (0, 1, 2**40 + 1)], fakes={ADDED: added})
@@ -211,4 +236,3 @@ for functor in ("NfoLessThanSeekPos", "NfoGreaterThanSize", "NfoLessThanExt"):
     case(f"??R{functor}@@QEBA_NAEBUCNfoItem@CNomadArchive@@0@Z", "bool",
          [(lambda w, a=a, b=b: [w.alloc(struct.pack("<Q", archive(w, WHERE))), *(
              w.alloc(struct.pack("<QQQ", w.string(n), c, 0)) for c, n in (a, b))]) for a in SORTED for b in SORTED])
-del path_id, vtable

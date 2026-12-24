@@ -1,4 +1,5 @@
 #include "code/core/containers/stringutils.h"
+#include "code/core/containers/vector.h"
 #include "code/core/mem/memmng.h"
 #include "code/core/strings/valuetostring.h"
 #include "code/core/strings/valuetowstring.h"
@@ -340,4 +341,22 @@ template <class StringType> StringType GetParentDirectory(const StringType& strF
     return StringType();
 }
 template ndString GetParentDirectory(const ndString&, int);
+
+// code/core/containers/stringutils.h:135
+template <class ContainerType>
+void SplitIntoArray(const typename ContainerType::value_type& source, const typename ContainerType::value_type& separator,
+                    ContainerType& array) {
+    typename ContainerType::value_type rest(source);
+    long position = rest.m_container.Find(separator.m_container.CStr(), 0);
+    uint64 separatorLength = separator.m_container.Length();
+    while (position != -1) {
+        array.PushBack(rest.Substr(0, position));
+        rest = rest.Substr(position + separatorLength, ContainerType::value_type::npos);
+        position = rest.m_container.Find(separator.m_container.CStr(), 0);
+    }
+    if (!rest.m_container.Empty())
+        array.PushBack(rest);
+}
+template void SplitIntoArray(const ndString&, const ndString&, ndVector<ndString>&);     // 1800107A0
+template void SplitIntoArray(const ndWString&, const ndWString&, ndVector<ndWString>&);  // 1807B6F80
 }  // namespace ndStringUtils
