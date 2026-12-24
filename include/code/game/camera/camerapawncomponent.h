@@ -7,6 +7,8 @@
 
 class CCameraPawnComponent : public CCameraGameComponent {
 public:
+    static const SHierarchyInfo* GetClassHierarchyInfo();
+
     virtual void Update(float deltaTime, EEntityUpdateFlags updateFlags);
     virtual void SetFocus(TEntityHandle<CEntity> targetEntity);
     virtual void Activate(ITerminal* terminal);
@@ -18,6 +20,7 @@ public:
     ndVec_tpl<float, 3> GetDebugWeaponOffset();
     void SetFOVNoise(bool enable);
     void UnLockPosition();
+    __forceinline float GetCurrentFOV() const { return m_currentFOV; }  // our name
 
 private:
     void GotoFirstPerson();

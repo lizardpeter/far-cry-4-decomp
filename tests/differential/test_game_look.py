@@ -73,7 +73,7 @@ def scene(w, look=(0.0, 0.0), last=(0.0, 0.0), accelerated=(0.0, 0.0), mouse=1, 
     data = bytearray(0x800)
     data[0x10:0x1E0], data[0x1E0:0x3F0], data[0x400:0x600], data[0x600:0x800] = body, skills, desired, effective
     proxy = w.alloc(struct.pack("<QI4xQ", 5, 3, 0x777000))
-    pawn = bytearray(0x80)
+    pawn = bytearray(0xD0)
     struct.pack_into("<Q", pawn, 8, proxy)
     struct.pack_into("<Q", pawn, 0x70, w.alloc(bytes(data)))
     pawn = w.alloc(bytes(pawn))

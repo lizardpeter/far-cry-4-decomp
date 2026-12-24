@@ -1,304 +1,68 @@
 // code/game/pawn/pawninputlistener.cpp (partial): from the look action to the angles the pawn wants. Pitch is x, yaw is z.
-// The classes of other files are declared here with only what this file uses; they belong in headers of their own.
-#include "fc4.h"
+#include "code/game/pawn/pawninputlistener.h"
+#include "code/engine/input/actionvalue.h"
+#include "code/engine/terminal/terminalmanager.h"
+#include "code/engineservices/timer/timer.h"
+#include "code/game/gamemodes/services/gameservices.h"
+#include "code/game/weapons/mountedweapon.h"
 
-extern "C" float fmodf(float x, float y);
 FC4_CRT float sqrtf(float x);
 
-class CPawnInputListener;
+namespace {
+constexpr float DEG_TO_RAD = 0.017453292519943295f;
+constexpr float RAD_TO_DEG = 180.0f / ndAngle<float>::PI;  // one step under the nearest float to 180 / pi
+const CNoCaseStringID STR_Binoculars(0x2D75C554);  // in the original, a static of each function that uses it
+}  // namespace
 
-template <typename F>
-class ndAngle {
+// code/game/pawn/pawnfirstpersoncovercomponent.h (partial)
+class CPawnFirstPersonCoverComponent : public CEntityComponent {
 public:
-    static constexpr F PI = F(3.1415926535897932);
-    static constexpr F TWO_PI = F(6.2831853071795865);
-    static constexpr F DEG_TO_RAD = F(0.017453292519943295);
-    static constexpr F RAD_TO_DEG = F(180) / PI;  // as float one step under the nearest to 180 / pi
-
-    void SnapPI();  // into (-pi, pi]
-
-    F m_value;
-};
-
-template <typename F>
-class ndAngle3;
-template <>
-class ndAngle3<float> {
-public:
-    ndAngle<float> x, y, z;
-    FC4_EXTERN_MEMBER const ndAngle3 Angle3Zero;
-};
-
-namespace Gear {
-template <typename F>
-class Vector2;
-template <>
-class Vector2<float> {
-public:
-    float x, y;
-
-private:
-    FC4_EXTERN_MEMBER const Vector2 ZERO;
-    friend class ::CPawnInputListener;
-};
-}  // namespace Gear
-
-class CTimer {
-public:
-    char unk_0[0x60];
-    double m_slowmoFactor;
-
-protected:
-    FC4_EXTERN_MEMBER CTimer* ms_instance;
-    friend class CPawnInputListener;
-};
-
-class IGameModeManager {
-public:
-    char unk_0[0xB0];
-    bool m_hasCurrentGameMode;  // our name
-
-protected:
-    FC4_EXTERN_MEMBER IGameModeManager* ms_instance;
-    friend class CSlowMotionManager;
-};
-
-class CSlowMotionManager {
-public:
-    // The vtable's slots before the one used.
-    virtual void unk_v00(); virtual void unk_v01(); virtual void unk_v02(); virtual void unk_v03(); virtual void unk_v04();
-    virtual void unk_v05(); virtual void unk_v06(); virtual void unk_v07(); virtual void unk_v08(); virtual void unk_v09();
-    virtual void unk_v10(); virtual void unk_v11(); virtual void unk_v12(); virtual void unk_v13(); virtual void unk_v14();
-    virtual void unk_v15(); virtual void unk_v16(); virtual void unk_v17(); virtual void unk_v18(); virtual void unk_v19();
-    virtual void unk_v20(); virtual void unk_v21(); virtual void unk_v22(); virtual void unk_v23(); virtual void unk_v24();
-    virtual void unk_v25(); virtual void unk_v26(); virtual void unk_v27(); virtual void unk_v28(); virtual void unk_v29();
-    virtual float GetSlowMotionAimSpeedMultiplier() const = 0;
-
-    __forceinline static CSlowMotionManager* GetInstance() {  // our name
-        return IGameModeManager::ms_instance->m_hasCurrentGameMode ? ms_currentGameModeInstance : nullptr;
-    }
-
-private:
-    FC4_EXTERN_MEMBER CSlowMotionManager* ms_currentGameModeInstance;
-};
-
-class CStringID {
-public:
-    uint32 m_value;
-};
-class CDynamicType {
-public:
-    struct SHierarchyInfo {
-        const char* m_name;
-        uint32 m_depth;
-        uint32 unk_C;
-        CStringID m_ids[8];  // the bases', then the class's own; as many as it has
-    };
-};
-class CEntityComponent;
-
-class CEntity {
-public:
-    CEntityComponent* GetComponent(const CStringID& type) const;
-};
-
-class CPawnFirstPersonCoverComponent {
-public:
-    static const CDynamicType::SHierarchyInfo* GetClassHierarchyInfo();
-    char unk_0[0x5A0];
+    static const SHierarchyInfo* GetClassHierarchyInfo();
+    char unk_18[0x5A0 - 0x18];
     bool m_isActive;  // our name
 };
 
-class CEntityProxy {
-public:
-    static CEntityProxy* GetInvalidProxy();
-    __forceinline void DecRef() {
-        if (--m_refCounter == 0)
-            Delete();
+// 180C54AA0  pawninputlistener.cpp:1359  Before the devices are read, and again after their actions came. A frame without
+// game time leaves what the mouse moved unused.
+void CPawnInputListener::UpdateTerminalListener(SContext&, bool preInputDriverUpdate) {
+    if (preInputDriverUpdate) {
+        if (m_pawn && m_pawn->m_attachedTerminal) {
+            CGamerProfile* profile = CGamerProfileManager::GetInstance()->GetPrimaryGamerProfile();
+            m_gamerProfileConfig = profile ? profile->m_profileSpecificGameConfig : nullptr;
+        }
+        m_movementInputReceived = false;
+        m_lookInputReceived = false;
+        return;
     }
-
-    uint64 m_entityId;
-    uint32 m_refCounter;
-    CEntity* m_entity;
-
-private:
-    void Delete();
-};
-
-template <typename T>
-class TEntityHandle {
-public:
-    __forceinline TEntityHandle() : m_proxy(CEntityProxy::GetInvalidProxy()) { ++m_proxy->m_refCounter; }
-    __forceinline ~TEntityHandle() { m_proxy->DecRef(); }
-    __forceinline TEntityHandle& operator=(const TEntityHandle& h) {
-        ++h.m_proxy->m_refCounter;
-        m_proxy->DecRef();
-        m_proxy = h.m_proxy;
-        return *this;
+    if (!m_pawn)
+        return;
+    float deltaTime = CTimer::GetInstance()->GetFrameGameTime();
+    if (m_pawn->GetSkills().m_internBool[1] & CPawnSkills::INTERN_SPRINTING)
+        m_sprintTime += deltaTime;
+    if (deltaTime == 0.0f)
+        return;
+    UpdateCameraOffset(deltaTime);
+    UpdateDelayedJump(deltaTime);
+    if (!CMountedWeapon::GetCurrentMountedWeapon(m_pawn))
+        UpdateLook(deltaTime);
+    if (!UpdateVehicle())
+        UpdateSpeed(deltaTime);
+    UpdateReviveSpam();
+    if (m_deployWingsuitTime > 0.0f) {
+        m_deployWingsuitTime -= deltaTime;
+        if (m_deployWingsuitTime <= 0.0f) {
+            m_deployWingsuitTime = 0.0f;
+            m_bCanDeployWingsuit = true;
+        }
     }
-
-    CEntityProxy* m_proxy;
-};
-
-class CRecoilInfo {
-public:
-    ndAngle<float> m_deflection;
-    ndAngle<float> m_leftNoise, m_rightNoise;
-    float m_achieveRecoilTime;
-    bool m_shot;
-    ndAngle<float> m_leftRoll, m_rightRoll;
-    float m_yOffset, m_maxYOffset;
-    void* m_yOffsetCurve[2];
-};
-template <class T>
-class CInterpolatingData {
-public:
-    T m_desired;
-    T m_effective;
-};
-
-class CWeapon {
-public:
-    CInterpolatingData<CRecoilInfo>& GetRecoil();
-};
-class CInventoryViewPawn {
-public:
-    CWeapon* GetEquippedWeapon() const;
-};
-
-class CPawnSkills {
-public:
-    char unk_0[9];
-    unsigned char m_internBool1;  // bit 0: sprinting
-    char unk_A[0x80 - 0xA];
-    bool m_aimHelperActivated;  // m_zoomFOV's
-    char unk_81[0x17D - 0x81];
-    bool m_useIronSight;  // the effective one
-    char unk_17E[0x18C - 0x17E];
-    float m_coverLookSpeedMultiplier;
-    float m_coverLookSpeedMultiplierIronSight;
-    char unk_194[0x1A0 - 0x194];
-    float m_intuitionFactor;
-    char unk_1A4[0x1EC - 0x1A4];
-    bool m_inventoryWheelOpen;
-    bool m_craftingWheelOpen;
-    bool m_coopComWheelOpen;
-};
-FC4_OFFSET(CPawnSkills, m_intuitionFactor, 0x1A0);
-FC4_OFFSET(CPawnSkills, m_coopComWheelOpen, 0x1EE);
-
-class CPawnBody {
-public:
-    char unk_0[0x78];
-    float m_aimSpeedModifier;
-    char unk_7C[0xC4 - 0x7C];
-    float m_sprintingTurnModifier;
-};
-FC4_OFFSET(CPawnBody, m_sprintingTurnModifier, 0xC4);
-
-class CPawnDataContainer {
-public:
-    char unk_0[0x8C];
-    ndAngle3<float> m_lookAngles;
-    ndAngle3<float> m_aimAngles;
-    float m_lookDistance;
-    float m_aimDistance;
-    char unk_AC[0x1D4 - 0xAC];
-    float m_lookStickValues[2];
-};
-FC4_OFFSET(CPawnDataContainer, m_lookStickValues, 0x1D4);
-
-class CPawn {
-public:
-    CPawnDataContainer& GetDesiredData();
-    const CPawnDataContainer& GetEffectiveData() const;
-    CPawnBody& GetBody();
-    CPawnSkills& GetSkills();
-    CInventoryViewPawn* GetInventoryView();
-    bool IsBehindCover() const;
-
-    void* unk_0;
-    CEntityProxy* m_entity;
-};
-class CMountedWeapon {
-public:
-    static CMountedWeapon* GetCurrentMountedWeapon(CPawn* pawn);
-};
-
-class CProfileSpecificGameConfig {
-public:
-    char unk_0[0x74];
-    float m_lookSensitivityX;
-    float m_lookSensitivityY;
-    float m_lookSensitivity;
-    float m_mouseAcceleration;
-    uint32 m_mouseAccelerationOn;
-    uint32 m_mouseInvertY;
-    uint32 m_mouseInvertYFlying;
-    float m_mouseLookSensitivity;
-    uint32 m_lookInvertX;
-    uint32 m_lookInvertY;
-};
-
-class CInputAxisValue {
-public:
-    __forceinline float GetAxisValue(uint32 axis) const { return axis < m_usedAxis ? m_axisValue[axis] : 0.0f; }
-
-    float m_axisValue[3];
-    float m_rawAxisValue[3];
-    uint32 m_usedAxis;
-};
-
-class ITerminalInputListener {
-public:
-    struct SContext;
-};
-
-class CPawnInputListener : public ITerminalInputListener {
-private:
-    void UpdateLook(float deltaTime);
-    void FollowEnemy(float deltaTime, ndAngle3<float>& angles);
-    void ProcessLook(const CInputAxisValue& axisValue, SContext& context);
-    void ProcessLookPOV(const CInputAxisValue& axisValue);
-    void ApplyAimingAccelDecel(float& x, float& y, float accelX, float accelY, float maxChangeX, float maxChangeY,
-                               float deltaTime);
-
-    char unk_0[0xAC];
-    float m_LastUpDown;
-    float m_LastLeftRight;
-    float m_LastLookXAccelerated;
-    float m_LastLookYAccelerated;
-    char unk_BC[0xE6 - 0xBC];
-    bool m_lookInputReceived;
-    bool m_lookLocked;
-    bool m_LookIsMouseInput;
-    bool m_blockLookLeft;
-    bool m_blockLookRight;
-    bool m_blockLookUpDown;
-    bool m_followEnemy;
-    char unk_ED[0x104 - 0xED];
-    float m_lookUpDown;
-    float m_lookLeftRight;
-    bool m_sprintLocked;
-    char unk_10D[0x124 - 0x10D];
-    Gear::Vector2<float> m_lookPOV;
-    bool m_lookPOVEnabled;
-    char unk_12D[0x140 - 0x12D];
-    float m_lastEnemyPosition[3];
-    char unk_14C[0x178 - 0x14C];
-    TEntityHandle<CEntity> m_lastEnemyEntity;
-    char unk_180[8];
-    CPawn* m_pawn;
-    CProfileSpecificGameConfig* m_gamerProfileConfig;
-
-    static void CheckLayout();
-};
+    m_wasCraftingOpen = m_pawn->GetSkills().m_craftingWheelOpen;
+}
 
 // 180C53690  pawninputlistener.cpp:1754  A stick's value is a turn rate, in half turns a second; the mouse's is the turn of
 // this frame, in half turns. The stick's is averaged with the last frame's while it grows.
 void CPawnInputListener::UpdateLook(float deltaTime) {
     bool isIntuitionOn = m_pawn->GetSkills().m_intuitionFactor > 0.0f;
-    float slowmoFactor = static_cast<float>(CTimer::ms_instance->m_slowmoFactor);
+    float slowmoFactor = CTimer::GetInstance()->GetSlowmoFactor();
     float lookTime = deltaTime;
     if (slowmoFactor > 0.0f && slowmoFactor < 1.0f && isIntuitionOn)
         lookTime = deltaTime / slowmoFactor;
@@ -332,26 +96,26 @@ void CPawnInputListener::UpdateLook(float deltaTime) {
     ndAngle3<float> angles = m_pawn->GetEffectiveData().m_lookAngles;
     const CPawnSkills& skills = m_pawn->GetSkills();
     if (!skills.m_inventoryWheelOpen && !skills.m_craftingWheelOpen && !skills.m_coopComWheelOpen) {
-        angles.z.m_value += yaw * ndAngle<float>::DEG_TO_RAD;
+        angles[2].m_value += yaw * DEG_TO_RAD;
         if (pitch < 0.0f) {
             // looking down takes away the recoil first
             if (CWeapon* weapon = m_pawn->GetInventoryView()->GetEquippedWeapon()) {
                 CRecoilInfo recoil = weapon->GetRecoil().m_desired;
                 float deflection = recoil.m_deflection.m_value;
                 if (__builtin_fabsf(deflection) > 1e-06f) {
-                    float rest = deflection * ndAngle<float>::RAD_TO_DEG + pitch;
+                    float rest = deflection * RAD_TO_DEG + pitch;
                     if (rest >= 0.0f) {
                         pitch = 0.0f;
                     } else {
                         pitch = rest;
                         rest = 0.0f;
                     }
-                    recoil.m_deflection.m_value = rest * ndAngle<float>::DEG_TO_RAD;
+                    recoil.m_deflection.m_value = rest * DEG_TO_RAD;
                     weapon->GetRecoil().m_desired = recoil;
                 }
             }
         }
-        angles.x.m_value += pitch * ndAngle<float>::DEG_TO_RAD;
+        angles[0].m_value += pitch * DEG_TO_RAD;
     }
 
     if (m_followEnemy) {
@@ -362,13 +126,123 @@ void CPawnInputListener::UpdateLook(float deltaTime) {
         m_lastEnemyPosition[2] = 0.0f;
     }
 
-    angles.x.SnapPI();
-    angles.y.SnapPI();
-    angles.z.SnapPI();
+    angles[0].SnapPI();
+    angles[1].SnapPI();
+    angles[2].SnapPI();
     desired.m_lookAngles = angles;
     desired.m_aimAngles = angles;
     desired.m_lookDistance = 100.0f;
     desired.m_aimDistance = 100.0f;
+}
+
+// 180C42EE0  pawninputlistener.cpp:2957  A flick of the stick looks for a target in its direction.
+void CPawnInputListener::TestFocusFireFlickInputs(float, float, float x, float y, float length, SContext&) {
+    if (m_pawn->GetSkills().m_inventoryWheelOpen)
+        return;
+    CWeaponsService* weapons = CWeaponsService::GetInstance();
+    if (!m_focusFireFlickPressed) {
+        if ((__builtin_fabsf(x) > 0.0f || __builtin_fabsf(y) > 0.0f) &&
+            length > weapons->GetFocusFireFlickStickThreshold()) {
+            m_focusFireFlickPressed = true;
+            float* direction = m_focusFireFlickDirection;
+            direction[0] = x;
+            direction[1] = y;
+            direction[2] = 0.0f;
+            float inverse = 1.0f / sqrtf(x * x + y * y + direction[2] * direction[2]);
+            direction[0] *= inverse;
+            direction[1] *= inverse;
+            direction[2] *= inverse;
+            FindFocusFireFlickAimTarget(false);
+        }
+        if (!m_focusFireFlickPressed)
+            return;
+    }
+    if (length < 0.05f)
+        m_focusFireFlickPressed = false;
+}
+
+// 180C561E0  pawninputlistener.cpp:2998  Everything between the action's value and ProcessLook. For the mouse that is the
+// weapon's and the game mode's multipliers. Focus fire turns to targets by itself with a mouse too, but it needs
+// marksman mode, which nothing in this build switches on.
+void CPawnInputListener::AimAssist(CInputAxisValue& axisValue, SContext& context, bool isMouseInput) {
+    if (!m_pawn)
+        return;
+    CPlayerParamsService* playerParams = CPlayerParamsService::GetInstance();
+    if (!playerParams)
+        return;
+    if (ITerminal* terminal = CTerminalManager::GetInstance()->GetFirstTerminal())
+        terminal->unk_08();
+    m_pawn->GetSkills().m_zoomFOV.m_aimHelperActivated = false;
+    float axisX = axisValue.GetAxisValue(0);
+    float axisY = axisValue.GetAxisValue(1);
+    float x = axisX, y = axisY;
+    float deltaTime = CTimer::GetInstance()->GetFrameGameTime();
+    InitAimAssistSettings();
+    CGadget* gadget = m_pawn->GetInventoryView()->GetEquippedGadget();
+    if (gadget && gadget->GetProperties()->GetCategory() == STR_Binoculars) {
+        x = y = 1.0f;
+        GetWeaponLookSensitivity(x, y, isMouseInput);
+        axisValue.SetAxisValue(0, axisX * x);
+        axisValue.SetAxisValue(1, axisY * y);
+        return;
+    }
+
+    CPlayerParamsService::SMoveInputs inputs = playerParams->GetMoveInputs();
+    CWeapon* weapon = m_pawn->GetInventoryView()->GetEquippedWeapon();
+    if (m_enableAcceleration && !isMouseInput) {
+        if ((m_pawn && m_pawn->GetSkills().m_useIronSight) ||
+            (weapon && weapon->GetIronsightFOV().m_fovOverrideTransitionPercent > 1e-06f)) {
+            if (inputs.m_accelerateInIronSight) {
+                ApplyAimingAccelDecel(x, y, inputs.m_ironSightAccelX, inputs.m_ironSightAccelY,
+                                      inputs.m_ironSightMaxChangeX, inputs.m_ironSightMaxChangeY, deltaTime);
+            } else {
+                m_LastLookXAccelerated = axisX;
+                m_LastLookYAccelerated = axisY;
+            }
+        } else {
+            ApplyAimingAccelDecel(x, y, inputs.m_hipAccelX, inputs.m_hipAccelY, inputs.m_hipMaxChangeX,
+                                  inputs.m_hipMaxChangeY, deltaTime);
+        }
+    }
+
+    float speedX, speedY;
+    if (CMountedWeapon::GetCurrentMountedWeapon(m_pawn)) {
+        speedX = inputs.m_maxLookSpeedMountedX;
+        speedY = inputs.m_maxLookSpeedMountedY;
+    } else {
+        speedX = inputs.m_maxLookSpeedX;
+        speedY = inputs.m_maxLookSpeedY;
+    }
+    float weaponX = 1.0f, weaponY = 1.0f;
+    GetWeaponLookSensitivity(weaponX, weaponY, isMouseInput);
+    speedX = speedX * x * weaponX;
+    speedY = speedY * y * weaponY;
+    x = speedX;
+    y = speedY;
+
+    bool focusFire = false;
+    if (m_pawn) {
+        bool drives = m_pawn->GetSkills().m_isDrivingAndShooting;
+        bool lockedToSeat = drives && !m_pawn->GetSkills().m_useIronSightDesired;  // our name
+        focusFire = weapon && (weapon->GetProperties()->m_canQuickFire || m_pawn->GetSkills().m_useIronSight) && !drives &&
+                    weapon->GetProperties()->m_canFocusFire && m_pawn->GetSkills().m_isInMarksmanMode &&
+                    !InIronsightTransition() && !lockedToSeat;
+        if (!focusFire)
+            m_focusFireFlickPressed = false;
+        else if (!m_focusFireApplyFlickAim && !m_focusFireTarget.GetPtr())
+            FindFocusFireFlickAimTarget(true);
+        else
+            TestFocusFireFlickInputs(speedX, speedY, speedX, speedY, sqrtf(speedY * speedY + speedX * speedX), context);
+    }
+    if ((speedX != 0.0f || speedY != 0.0f) && focusFire) {
+        x = 0.0f;
+        y = 0.0f;
+    }
+    ApplyAimingHelpers(weapon, deltaTime, x, y, isMouseInput);
+    if (!m_pawn->GetSkills().m_isDrivingAndShooting || m_pawn->GetSkills().m_useIronSightDesired) {
+        axisValue.SetAxisValue(0, x);
+        axisValue.SetAxisValue(1, y);
+    }
 }
 
 // 180C2D6C0  pawninputlistener.cpp:3272  For sticks only. Limits how fast the value grows, then how fast it changes. The
@@ -458,19 +332,17 @@ void CPawnInputListener::ProcessLook(const CInputAxisValue& axisValue, SContext&
         m_lookPOV.x = -(axisValue.GetAxisValue(0) * signX);
 
         const CPawnSkills& skills = m_pawn->GetSkills();
-        if (!skills.m_aimHelperActivated) {
+        if (!skills.m_zoomFOV.m_aimHelperActivated) {
             m_lookUpDown *= sensitivityY * sensitivity;
             m_lookLeftRight *= sensitivityX * sensitivity;
         }
         float aimSpeedModifier = m_pawn->GetBody().m_aimSpeedModifier;
         m_lookLeftRight *= aimSpeedModifier;
         m_lookUpDown *= aimSpeedModifier;
-        if (!m_sprintLocked && skills.m_internBool1 & 1)
+        if (!m_sprintLocked && skills.m_internBool[1] & CPawnSkills::INTERN_SPRINTING)
             m_lookLeftRight *= m_pawn->GetBody().m_sprintingTurnModifier;
 
-        const CDynamicType::SHierarchyInfo* type = CPawnFirstPersonCoverComponent::GetClassHierarchyInfo();
-        auto* cover = reinterpret_cast<CPawnFirstPersonCoverComponent*>(
-            m_pawn->m_entity->m_entity->GetComponent(type->m_ids[2]));
+        auto* cover = m_pawn->GetEntity().GetPtr()->GetComponent<CPawnFirstPersonCoverComponent, 2>();
         if (m_pawn->IsBehindCover() && cover && cover->m_isActive) {
             float multiplier =
                 skills.m_useIronSight ? skills.m_coverLookSpeedMultiplierIronSight : skills.m_coverLookSpeedMultiplier;
@@ -501,12 +373,55 @@ void CPawnInputListener::ProcessLookPOV(const CInputAxisValue& axisValue) {
     }
 }
 
-inline void CPawnInputListener::CheckLayout() {
-    FC4_OFFSET(CPawnInputListener, m_LookIsMouseInput, 0xE8);
-    FC4_OFFSET(CPawnInputListener, m_followEnemy, 0xEC);
-    FC4_OFFSET(CPawnInputListener, m_lookUpDown, 0x104);
-    FC4_OFFSET(CPawnInputListener, m_lookPOVEnabled, 0x12C);
-    FC4_OFFSET(CPawnInputListener, m_lastEnemyEntity, 0x178);
-    FC4_OFFSET(CPawnInputListener, m_pawn, 0x188);
-    FC4_OFFSET(CPawnInputListener, m_gamerProfileConfig, 0x190);
+// 180C2D980  pawninputlistener.cpp:4255
+bool CPawnInputListener::InIronsightTransition() {
+    CWeapon* weapon = m_pawn->GetInventoryView()->GetEquippedWeapon();
+    if (!weapon)
+        return false;
+    float percent = weapon->GetIronsightFOV().m_fovOverrideTransitionPercent;
+    return m_pawn->GetSkills().m_useIronSight && m_pawn->GetSkills().m_internBool[0] & 0x40 &&
+           ((m_ironsightHelperEnd < 1.0f && percent == 1.0f) || (percent > m_ironsightHelperStart && percent < 1.0f)) &&
+           m_pawn->GetInventoryView()->GetEquippedWeapon() != nullptr;
+}
+
+// 180C30A10  pawninputlistener.cpp:4277  The weapon's multipliers, blended on the way into its sights.
+void CPawnInputListener::GetWeaponLookSensitivity(float& xSensitivityOUT, float& ySensitivityOUT, bool isMouseInput) {
+    xSensitivityOUT = 1.0f;
+    ySensitivityOUT = 1.0f;
+    CGadget* gadget = m_pawn->GetInventoryView()->GetEquippedGadget();
+    bool binoculars = gadget && gadget->GetProperties()->GetCategory() == STR_Binoculars;
+    CWeapon* weapon = m_pawn->GetInventoryView()->GetEquippedWeapon();
+    if (weapon ? weapon->GetProperties()->m_isMountedWeapon : !binoculars)
+        return;
+    const CPawnSkills& skills = m_pawn->GetSkills();
+    float sensitivity = isMouseInput ? skills.m_lookSensitivityMouse : skills.m_lookSensitivity;
+    float hipFire = isMouseInput ? skills.m_lookSensitivityHipFireMouse : skills.m_lookSensitivityHipFire;
+    float ironSight = isMouseInput ? skills.m_lookSensitivityIronSightMouse : skills.m_lookSensitivityIronSight;
+    float percent = weapon ? weapon->GetIronsightFOV().m_fovOverrideTransitionPercent : 1.0f;
+    if (!skills.m_useIronSight && percent < 1e-06f && !binoculars) {
+        xSensitivityOUT = sensitivity;
+        ySensitivityOUT = sensitivity;
+        if (weapon->BeingUsed()) {
+            xSensitivityOUT *= hipFire;
+            ySensitivityOUT *= hipFire;
+        }
+        return;
+    }
+    if (CGameControllerManager::GetInstance()->m_networkGame) {
+        percent *= 1.3f;
+        if (percent >= 1.0f)
+            percent = 1.0f;
+    }
+    float intuition = 1.0f - skills.m_intuitionFactor;
+    if (intuition < 1.0f) {
+        float factor = CWeaponsService::GetInstance()->GetIntuitionIronsightLookSensitivityFactor();
+        intuition = (1.0f - factor) * intuition + factor;
+    }
+    float blended = percent * ironSight * intuition + (1.0f - percent) * sensitivity;
+    xSensitivityOUT = blended;
+    ySensitivityOUT = blended;
+    if (weapon) {
+        float vertical = percent * skills.m_verticalLookSensitivityIronSight * intuition + (1.0f - percent);
+        ySensitivityOUT = vertical * blended;
+    }
 }

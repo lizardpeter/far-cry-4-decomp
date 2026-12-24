@@ -5,6 +5,7 @@
 class CPawnDataContainer {
 public:
     void SetCameraOffset(const ndAngle3<float>& offset, bool forceOffset);
+    void SetLookStickValues(float x, float y);
 
     char unk_00[0x80];
     ndAngle3<float> m_cameraOffset;
@@ -21,6 +22,9 @@ public:
     ndAngle3<float> m_cameraBeautifierOffset;
     ndVec_tpl<float, 3> m_cameraBeautifierPosOffset;
     ndAngle3<float> m_targetCameraBeautifierOffset;
+    char unk_110[0x1D4 - 0x110];
+    float m_lookStickValues[2];
 };
+FC4_OFFSET(CPawnDataContainer, m_lookStickValues, 0x1D4);
 FC4_OFFSET(CPawnDataContainer, m_cameraPositionOffset, 0xAC);
 FC4_OFFSET(CPawnDataContainer, m_targetCameraBeautifierOffset, 0x104);

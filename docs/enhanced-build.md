@@ -27,10 +27,9 @@ called.
 
 ## Mouse input
 
-P0006 makes one count turn the view by 0.036 degrees times the menu's sensitivity, always: 10,000 / sensitivity counts
-for a full turn. The original did that only from 40 counts a frame, and scaled slower movement down to 0.28 of it, so
-slow aiming is faster than before and the sensitivity probably wants lowering. The menu's acceleration still depends on
-the frame rate ([bug B0014](../records/bugs.tsv)); leave it off.
+One count turns the view by `sensitivity * 0.0066` degrees, times `ads_sensitivity` down the sights, and by nothing else
+(P0006, P0010 to P0012). The sensitivity and acceleration of the options menu no longer matter. Details, and what else the
+mouse moves: [sensitivity.md](sensitivity.md).
 
 ## Adding a change
 
