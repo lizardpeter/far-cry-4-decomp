@@ -110,8 +110,8 @@ The clock, the frame limiter and the physics step are done: [frame-rate.md](fram
 | Frame limiter, start of the frame | Done (P0031): first thing in `CTimer::Update`, step 3, just before the clock and the input poll. Reflex's sleep belongs there too |
 | Clock | Done (P0030): `CTimer::Update`, 64-bit counter differences; the clamp and scale as before |
 | Raw input | Counts gathered on their own thread, taken in `CInput::Update` in step 3 |
-| Late latch, first | `SAR_DoSynchRender` 180349E40, just before `CSceneObjectManager::Synchronize`: turn the `CSceneCamera` originals by the counts that came since step 3. The game keeps the angles of step 3 and gets those counts next frame |
-| Late latch, second | Render thread, after recording and before submission: the view constants of the main viewport, from a buffer written last. Culling and shadows keep the first latch's camera |
+| Late latch | Render thread, `InitializeControlCameraV2` 180292130, before the cameras, culling and constants are made: done, [late-latch.md](late-latch.md) |
+| Later latch | Render thread, before the first draw that uses the view, or on the GPU: the same document |
 | Reflex markers | Simulation start: step 1. Input sample: `CInput::Update`. Simulation end: before `SAR_Prepare`. Render submit start and end: the start of `RenderAllActiveViewport` and its call of `Flip`. Present start and end: around `Present` in 18018F100. The frame number is taken in step 1 and travels with the synchronized scene, because the two threads are a frame apart |
 | Waitable swap chain | In place of the event query in `OnBeginFrame`. `WaitForGpuSynchEvent` then has nothing to wait for |
 | Physics | Done (P0032): steps of exactly the frame time |

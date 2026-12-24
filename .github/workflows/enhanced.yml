@@ -26,7 +26,7 @@ jobs:
       - name: Install clang, lld and the emulator
         run: |
           sudo apt-get update -q >/dev/null && sudo apt-get install -y -q clang lld llvm >/dev/null
-          python3 -m pip install -q --break-system-packages pefile unicorn capstone
+          python3 -m pip install -q --break-system-packages pefile unicorn capstone numpy
       - run: python3 tools/fetch_originals.py pc_proto originals --only exe
       - run: python3 tools/build_enhanced.py
       - run: python3 tests/enhanced/run.py

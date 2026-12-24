@@ -17,6 +17,17 @@ public:
     __forceinline const ndVec_tpl<float, 3>& GetPosition() const { return m_position; }
     __forceinline const Matrix44_tpl<float>& GetViewMatrixPure() const { return m_viewMatrixPure; }
     __forceinline const Matrix44_tpl<float>& GetProjectionMatrixInverse() const { return m_projectionMatrixInverse; }
+    __forceinline const Matrix44_tpl<float>& GetViewMatrix() const { return m_viewMatrix; }
+    __forceinline const Matrix44_tpl<float>& GetViewMatrixInverse() const { return m_viewMatrixInverse; }
+    __forceinline const Matrix44_tpl<float>& GetProjectionMatrix() const { return m_projectionMatrix; }
+    __forceinline const Matrix44_tpl<float>& GetViewProjectionMatrix() const { return m_viewProjectionMatrix; }
+    __forceinline const ndVec_tpl<float, 3>& GetFrontVector() const { return m_frontVector; }
+    __forceinline const ndVec_tpl<float, 3>& GetUpVector() const { return m_upVector; }
+    __forceinline const ndVec_tpl<float, 3>& GetLeftVector() const { return m_leftVector; }
+    __forceinline float GetProjectionRatio() const { return m_projectionRatio; }
+    __forceinline float GetFOV() const { return m_fov; }
+    __forceinline float GetNearFOV() const { return m_nearFOV; }
+    __forceinline float GetZMin() const { return m_nearClipDistance; }
     __forceinline ProjectionType GetProjectionType() const { return m_projType; }
     __forceinline float GetZMax() const { return m_farClipDistance; }
 

@@ -26,7 +26,12 @@ public:
     uint32 m_forceWidescreenFOV;          // fields of view are for 16:9 and widen with the picture
     uint32 m_overrideForceWidescreenFOV;  // no they don't
     float m_fovScaleFactor;               // the player's setting
-    unsigned char unk_58[0x114 - 0x58];
+    unsigned char unk_58[0x78 - 0x58];
+    float m_nearPassZMin;  // "NearPassZMin": of the weapon and hands
+    unsigned char unk_7C[0xc8 - 0x7c];
+    uint32 m_updateCullingCamera;  // "UpdateCullingCamera", "UpdateRenderCamera": 0 freezes the one while the other goes on
+    uint32 m_updateRenderCamera;
+    unsigned char unk_D0[0x114 - 0xd0];
     uint32 m_GPUMaxBufferedFrames;  // read by CGPUTiming, not by the device
     unsigned char unk_118[0x1bc - 0x118];
     bool m_useTrippleBuffering;  // "UseTrippleBuffering" [sic]
@@ -38,5 +43,7 @@ FC4_OFFSET(CRenderConfig, m_startFullscreen, 0x28);
 FC4_OFFSET(CRenderConfig, m_refreshRate, 0x40);
 FC4_OFFSET(CRenderConfig, m_forceWidescreenLetterbox, 0x48);
 FC4_OFFSET(CRenderConfig, m_fovScaleFactor, 0x54);
+FC4_OFFSET(CRenderConfig, m_nearPassZMin, 0x78);
+FC4_OFFSET(CRenderConfig, m_updateCullingCamera, 0xc8);
 FC4_OFFSET(CRenderConfig, m_GPUMaxBufferedFrames, 0x114);
 FC4_OFFSET(CRenderConfig, m_useTrippleBuffering, 0x1bc);

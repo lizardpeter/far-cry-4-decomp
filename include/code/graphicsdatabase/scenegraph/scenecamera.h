@@ -14,6 +14,8 @@ public:
     __forceinline uint32 GetIndex() const { return m_unionHandle & 0xFFFFFF; }
     __forceinline T& ModifyOriginal() const { return T::ms_typeInfo.m_objectList.ModifyOriginal(*this, true); }
     __forceinline const T& ReadOriginal() const { return T::ms_typeInfo.m_objectList.ReadOriginal(*this); }
+    __forceinline const T& ReadCopy() const { return T::ms_typeInfo.m_objectList.ReadCopy(*this); }
+    __forceinline bool IsCopyValid() const { return T::ms_typeInfo.m_objectList.IsCopyValid(*this); }  // our name
 };
 
 template <typename T>
@@ -24,10 +26,17 @@ public:
     __forceinline const T& ReadOriginal(const CSceneObjectHandle<T>& handle) const {
         return *m_originals->m_nodes[handle.GetIndex()];
     }
+    __forceinline const T& ReadCopy(const CSceneObjectHandle<T>& handle) const {
+        return *m_copies->m_nodes[handle.GetIndex()];
+    }
+    __forceinline bool IsCopyValid(const CSceneObjectHandle<T>& handle) const {
+        return handle.GetIndex() != 0xFFFFFF && handle.GetIndex() < m_copies->m_size && m_copies->m_nodes[handle.GetIndex()];
+    }
 
 private:
     struct CSceneObjectContainerContext {
         T** m_nodes;
+        uint32 m_size;
     };
     char unk_00[0x10];
     CSceneObjectContainerContext* m_originals;

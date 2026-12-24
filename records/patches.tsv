@@ -16,3 +16,7 @@ P0034	180B25B90 CPawnBeautifier::ComputeAngularSpeed; 1815B9AA0 CSpawnManager::U
 P0035	180C53690 CPawnInputListener::UpdateLook	bugfix	B0028	A stick's value is used as it is, not averaged with the last frame's while the stick moves outwards.	tests/enhanced/test_frame_rate.py
 P0036	181745A80 CTargetingSystem::Update	bugfix		The first update of an AI's targets gets a frame's time instead of the frame rate.	tests/enhanced/test_frame_rate.py
 P0037	1800DFB60 CLifeTimer::Expire	bugfix	B0008	An expired timer is expired, at any game time.	tests/enhanced/test_frame_rate.py
+P0050	180871E30 CCameraPawnComponent::Update	enhancement	B0115	Late latch, 1 of 4: notes for the renderer when the camera shows the pawn's own view, and what the simulation had taken of the mouse.	tests/enhanced/test_late_latch.py
+P0051	1801C2B00 CSceneObjectManager::Synchronize	enhancement	B0115	Late latch, 2 of 4: hands that note over with the scene cameras.	tests/enhanced/test_late_latch.py
+P0052	180292130 InitializeControlCameraV2	enhancement	B0115	Late latch, 3 of 4: on the render thread, before matrices, culling and shadows, turns the view by the mouse movement since the simulation read it.	tests/enhanced/test_late_latch.py
+P0053	18029A980 FrameViewCloneViewportProviderForNearZ	enhancement	B0115	Late latch, 4 of 4: weapon and hands keep the view they were placed for, so they stay where they are on the screen.	tests/enhanced/test_late_latch.py

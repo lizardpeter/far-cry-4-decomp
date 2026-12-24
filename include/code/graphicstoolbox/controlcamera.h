@@ -5,6 +5,8 @@
 class CControlCamera : public CCamera {
 public:
     CControlCamera();
+    CControlCamera(const CControlCamera& camera);
+    CControlCamera& operator=(const CControlCamera& camera);
 
     void SetViewportResolution(float viewportWidth, float viewportHeight);
     void SetDirection(const ndVec_tpl<float, 3>& direction);
@@ -21,6 +23,7 @@ public:
     __forceinline void SetFOV(float fov) { m_fov = fov; }
     __forceinline void SetNearFOV(float fov) { m_nearFOV = fov; }
     __forceinline void SetZoomMatrix(const Matrix44_tpl<float>& zoom) { m_zoomMatrix = zoom; }
+    __forceinline const Matrix44_tpl<float>& GetZoomMatrix() const { return m_zoomMatrix; }
 
 private:
     float m_viewSurfaceX;  // the size of an orthogonal view
@@ -44,3 +47,8 @@ FC4_SIZE(CControlCamera, 0x420);
 // Right-handed, depth 0 to 1. Fields of view in radians.
 Matrix44_tpl<float> MatrixPerspectiveFovRH(float fFOVX, float fFOVY, float fNear, float fFar);
 Matrix44_tpl<float> MatrixInversePerspectiveFovRH(float fFOVX, float fFOVY, float fNear, float fFar);
+// tan of half the horizontal and vertical field of view
+void GetHalfFovTanXY(float fovX, float aspectRatio, float& tanX, float& tanY);
+// Shows only the part from `min` to `max` of a picture of `size` pixels, in all of it.
+Matrix44_tpl<float> MatrixScreenZoom(const ndVec_tpl<int, 2>& min, const ndVec_tpl<int, 2>& max,
+                                     const ndVec_tpl<int, 2>& size);
