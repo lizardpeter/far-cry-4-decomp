@@ -9,6 +9,8 @@ FC4_ORIGINAL(void, OriginalProcessLook,
              "?ProcessLook@CPawnInputListener@@AEAAXAEBVCInputAxisValue@@AEAUSContext@ITerminalInputListener@@@Z",
              CPawnInputListener* self, const CInputAxisValue& axisValue, void* context);
 FC4_ORIGINAL(void, OriginalUpdateLook, "?UpdateLook@CPawnInputListener@@AEAAXM@Z", CPawnInputListener* self, float deltaTime);
+FC4_ORIGINAL(void, OriginalUpdateCameraOffset, "?UpdateCameraOffset@CPawnInputListener@@AEAAXM@Z", CPawnInputListener* self,
+             float deltaTime);
 FC4_ORIGINAL(void, OriginalResetInputs, "?ResetInputs@CPawnInputListener@@AEAAXXZ", CPawnInputListener* self);
 
 // What the mouse has moved and no frame has turned the view by yet, and what rounding the angles left over.
@@ -81,6 +83,9 @@ void CPawnInputListener::UpdateLook(float deltaTime) {
         // A stick (B0028): the original averages its value with the last frame's while the stick moves outwards, that is
         // if the value is the larger one. So it is told that the last one was larger.
         m_LastUpDown = m_LastLeftRight = 1e18f;
+        // B0179: a locked look, or no action at all, leaves the values of an earlier frame.
+        if (!m_lookInputReceived)
+            m_lookUpDown = m_lookLeftRight = 0.0f;
         return OriginalUpdateLook(this, deltaTime);
     }
 
@@ -120,6 +125,21 @@ void CPawnInputListener::UpdateLook(float deltaTime) {
     Set(look[2], g_mouse.yawRest, yaw);
     Set(look[0], g_mouse.pitchRest, pitch);
     desired.m_aimAngles = desired.m_lookAngles;
+}
+
+// P0116 (B0181). 180C39DB0
+// While a script lets the player look around without turning the pawn. The original turns by the value times 180 degrees and
+// the frame time, so it is given the value that makes that what the mouse moved. UpdateLook, which comes next, takes the
+// same movement.
+void CPawnInputListener::UpdateCameraOffset(float deltaTime) {
+    if (!m_LookIsMouseInput || g_mouse.listener != this || g_mouse.helper)
+        return OriginalUpdateCameraOffset(this, deltaTime);
+    float upDown = m_lookUpDown, leftRight = m_lookLeftRight;
+    m_lookUpDown = (float)(g_mouse.pitch / 180.0 / (double)deltaTime);
+    m_lookLeftRight = (float)(g_mouse.yaw / 180.0 / (double)deltaTime);
+    OriginalUpdateCameraOffset(this, deltaTime);
+    m_lookUpDown = upDown;
+    m_lookLeftRight = leftRight;
 }
 
 // P0010. 180C3A630

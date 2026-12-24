@@ -4,13 +4,38 @@
 #include "external/technology-group/online/rendezvous/onlinecore/core/encryption.h"
 
 namespace rdv {
-class CompressionAlgorithm {
+class CompressionAlgorithm : public RootObject {
 public:
     enum CompressStatus { CompressSuccess };
-    enum DecompressStatus { DecompressSuccess };
+    enum DecompressStatus { DecompressSuccess, DecompressFailure };  // the second is our name
+    virtual ~CompressionAlgorithm();
     CompressStatus Compress(const Buffer& oIn, Buffer* pOut);
     DecompressStatus Decompress(Buffer* pBuffer);
+
+private:
+    virtual CompressStatus CompressImpl(const Buffer& oIn, Buffer* pOut) = 0;
+    virtual DecompressStatus DecompressImpl(const Buffer& oIn, Buffer* pOut) = 0;
+
+    unsigned int m_uiBytesIn;  // our names
+    unsigned int m_uiBytesOut;
+    CriticalSection m_oCriticalSection;
+    char unk_38[0x90];
 };
+FC4_SIZE(CompressionAlgorithm, 0xC8);
+
+// The first byte of the compressed data is how many times larger the data was, rounded up, or 0 if it is stored as it was.
+class ZLibCompression : public CompressionAlgorithm {
+public:
+    virtual ~ZLibCompression();
+
+private:
+    virtual CompressStatus CompressImpl(const Buffer& oIn, Buffer* pOut);
+    virtual DecompressStatus DecompressImpl(const Buffer& oIn, Buffer* pOut);
+
+    class Impl;
+    Impl* m_pImpl;
+};
+FC4_SIZE(ZLibCompression, 0xD0);
 
 class StreamSettings {
 public:

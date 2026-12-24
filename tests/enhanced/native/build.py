@@ -15,6 +15,7 @@ from tables import read_tsv  # noqa: E402
 
 GEAR = "enhanced/external/technology-group/framework/gear/private/src/thread/ms/"
 PROGRAMS = {
+    "files_test": [],
     # needs a desktop: it moves the mouse and presses keys. On Wine with its `null` graphics driver, as X11 adds movement
     "raw_input_test": ["enhanced/input/raw_input.cpp"],
     "present_test": ["enhanced/present/present.cpp", "enhanced/present/window.cpp", "enhanced/present/reflex.cpp"],

@@ -15,6 +15,7 @@ static HWND s_window;  // that it was acquired for
 static struct Twin {
     unsigned char usage, key, twin;
     bool hasBinding = false;  // of its own: then it isn't the twin's any more
+    bool isDown = false, wasDown = false;  // in this frame and the last
 } s_twins[] = {
     {0x58, DIK_NUMPADENTER, DIK_RETURN}, {0x64, DIK_OEM_102, DIK_BACKSLASH}, {0xE4, DIK_RCONTROL, DIK_LCONTROL},
     {0xE5, DIK_RSHIFT, DIK_LSHIFT},      {0xE6, DIK_RMENU, DIK_LMENU},
@@ -49,6 +50,10 @@ float DirectInputKeyboard::GetInputValue(unsigned char inputIndex, InputDriver::
 long DirectInputKeyboard::UpdateDeviceState(uint32 frame) {
     unsigned char* keys = m_state[frame];
     memset(keys, 0, sizeof(m_state[frame]));
+    for (Twin& twin : s_twins) {
+        twin.wasDown = twin.isDown;
+        twin.isDown = false;
+    }
     if (!m_device)
         return DIERR_NOTINITIALIZED;
     if (GetForegroundWindow() != GetMasterWindow(s_window)) {  // the next Acquire waits until it is back
@@ -58,13 +63,25 @@ long DirectInputKeyboard::UpdateDeviceState(uint32 frame) {
     for (uint32 key = 0; key < 256; ++key)
         if (s_keys[key].Next(RawInput::GetChanges(key)))
             keys[key] = 0x80;
-    for (const Twin& twin : s_twins)
+    for (Twin& twin : s_twins) {
+        twin.isDown = keys[twin.key] != 0;
         if (!twin.hasBinding)
             keys[twin.twin] |= keys[twin.key];
+    }
     if (keys[DIK_LSHIFT] | keys[DIK_RSHIFT]) {  // the shortcuts of the Steam and Uplay overlays
         if (GetModuleHandleW(L"GameOverlayRenderer64.dll"))
             keys[DIK_TAB] = 0;
         keys[DIK_F2] = 0;
+    }
+    return 0;
+}
+
+// For the key binding screen (P0118). It asks through here and not through GetInputValue, which is for bound keys.
+unsigned char GetPressedTwin() {
+    for (Twin& twin : s_twins) {
+        twin.hasBinding = false;  // the screen changes the bindings; the controls that are bound ask again
+        if (twin.isDown && !twin.wasDown)
+            return twin.usage;
     }
     return 0;
 }

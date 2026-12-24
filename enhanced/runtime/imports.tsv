@@ -67,3 +67,9 @@ KERNEL32.dll	CreateThread
 KERNEL32.dll	SetThreadPriority
 KERNEL32.dll	CreateSemaphoreW
 KERNEL32.dll	ReleaseSemaphore
+KERNEL32.dll	GetFileAttributesW
+KERNEL32.dll	SetFileAttributesW
+KERNEL32.dll	GetFileAttributesExW
+KERNEL32.dll	CopyFileW
+KERNEL32.dll	MoveFileW
+KERNEL32.dll	GetShortPathNameW
