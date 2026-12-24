@@ -5,6 +5,7 @@
 #include "code/engine/entity/entity.h"
 
 class CPhysEntity;
+class CPhysWorldImpl;
 
 struct SPhysRayHit {
     ndVec_tpl<float, 3> point;
@@ -33,7 +34,14 @@ public:
     // From pos to pos + dir. skipped may be null.
     void RayCast(const ndVec_tpl<float, 3>& pos, const ndVec_tpl<float, 3>& dir, ndVector<SPhysRayHit>& hits,
                  const CPhysCollisionFilter& filter, const ndVector<CPhysEntity*>* skipped, uint32 flags);
+    float GetTotalPhysDeltaTime() const;
+    float GetTimeStepRest() const;
+    float GetFixedStepTime() const;
 
 protected:
     FC4_EXTERN_MEMBER CPhysWorld* ms_instance;
+
+private:
+    char unk_00[0xC0];
+    CPhysWorldImpl* m_impl;
 };

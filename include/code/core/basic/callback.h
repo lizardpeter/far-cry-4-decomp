@@ -31,6 +31,7 @@ public:
         if (IsInvoker())
             delete Invoker();
     }
+    CSimpleCallback0& operator=(const CSimpleCallback0& other);
     __forceinline bool IsInvoker() const { return (m_object & kOwned) != 0; }
     __forceinline void Call() const { m_function(m_object); }
 

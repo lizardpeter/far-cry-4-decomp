@@ -10,6 +10,7 @@
     X(float, fov,              120.0,  60.0,  120.0,  "Field of view in Modern Warfare 2019's unit: degrees, horizontal, of a 16:9 picture") \
     X(int,   ads_fov_affected, 1,       0,      1,       "1: aiming down sights widens with fov, as MW2019's Affected. 0: the game's own zooms") \
     X(int,   max_fps,          0,       0,      1000,    "Frame rate limit. 0 is none") \
+    X(int,   max_fps_unfocused, 30,     0,      1000,    "Frame rate limit while another window has the focus. 0 is none") \
     X(int,   refresh_rate,     0,       0,      1000,    "Refresh rate in exclusive full screen, in Hz. 0 is the highest the monitor offers at the chosen resolution") \
     X(int,   vsync,            0,       0,      1,       "Vertical synchronisation") \
     X(int,   late_latch,       1,       0,      1,       "Turn the view by the newest mouse movement just before the frame is drawn") \

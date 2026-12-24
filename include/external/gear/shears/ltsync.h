@@ -31,6 +31,7 @@ protected:
 public:
     ~LonerTask();
     bool IsLonerTask() const override;
+    void Schedule();
     __forceinline bool IsExecuting() const { return m_activityFlags & 1; }  // scheduled and not finished
 
 private:
