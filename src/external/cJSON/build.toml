@@ -1,0 +1,12 @@
+# UbiServices and the game's JsonNode use it. Licence: LICENSE. It is the revision of 19 August 2013
+# ("fix \\u parser"), from before it had version numbers.
+source = "https://github.com/DaveGamble/cJSON"
+archive = "https://github.com/DaveGamble/cJSON/archive/28691956a607ccec14b1f31756c7f179d50a0d17.tar.gz"
+archive_sha256 = "f37a84704cf2c8fc925151c2359875e9bd425c3042579fca8055947f3e3055e5"
+strip = "cJSON-28691956a607ccec14b1f31756c7f179d50a0d17/"
+sources = ["cJSON.c"]
+cxx = true
+# Ubisoft's: the allocators start as functions of cJSON's own, and a flag says whether InitHooks replaced them
+changes = "changes.patch"
+lib = "cJSON_win64_2010_t"
+objects = {"cJSON.c" = "cJSON_blob.obj"}

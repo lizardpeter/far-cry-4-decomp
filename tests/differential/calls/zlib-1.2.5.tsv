@@ -1,0 +1,43 @@
+function	ret	args	blocks	calls
+zlib-1.2.5/deflate:flush_pending	void	p	5	text:0 stored:2 noise:0 filtered:2 huffman:2 starved:1
+quazal_deflateEnd	u32	p	19	text:0 best:0 fast:0 huffman:0
+zlib-1.2.5/deflate:read_buf	u32	ppp	9	text:0 slidefast:8 noise:0 skewed:0 filtered:0 huffman:0 rle:0
+zlib-1.2.5/deflate:longest_match	u32	pp	26	text:1 fast:103 slide:75,187 skewed:39 fixed:108
+zlib-1.2.5/deflate:fill_window	void	p	26	text:0 stored:2 slide:19 skewed:156 filtered:221 fixed:20 starved:173
+zlib-1.2.5/deflate:deflate_stored	u32	pp	30	stored:0,8,14
+zlib-1.2.5/deflate:deflate_fast	u32	pp	40	fast:0 three:0 slidefast:0,4,14
+zlib-1.2.5/deflate:deflate_slow	u32	pp	57	best:0 slide:8,14 noise:0 filtered:0 flushes:2 starved:1 empty:0
+deflate_rle	u32	pp	33	rle:0 rlefast:0
+deflate_huff	u32	pp	13	huffman:0
+quazal_deflateReset	u32	p	13	text:1 best:0 slide:0 skewed:0 filtered:0 huffman:0
+quazal_deflate	u32	pp	78	text:0 three:0 noise:0 filtered:0 huffman:0 rle:0 rlefast:0 fixed:0 flushes:0,2,3 starved:1 empty:0
+quazal_deflateInit2_	u32	pppppppp	26	text:0 fast:0 noise:0 skewed:0 filtered:0 huffman:0 fixed:0
+quazal_inflateReset	u32	p	3	un_text:0 un_stored:0 un_gzip:0 un_room:0 bad_middle:0
+quazal_inflateReset2	u32	pp	13	un_text:0 un_mixed:0 un_stored:0 un_raw:0 un_drip:0 bad_codes:0
+quazal_inflateInit2_	u32	pppp	11	un_text:0 un_fixed:0 un_drip:0 bad_window:0 bad_stored:0
+quazal_inflateInit_	u32	ppp	1	un_text:0
+zlib-1.2.5/inflate:updatewindow	u32	pp	16	un_stored:0,2 un_slices:3,4,9,18 un_drip:0 un_room:3
+quazal_inflate	u32	pp	240	un_stored:1,2 un_raw:0 un_gzip:0 un_slices:1,3,4,10,11,18 un_drip:46,47 un_room:0,1 bad_header:0 bad_window:0 bad_check:0 bad_block:0 bad_stored:0 bad_codes:0 bad_middle:0
+quazal_inflateEnd	u32	p	6	un_text:0
+zlib-1.2.5/crc32:crc32_little	u32	ppp	13	huffman:0 un_gzip:0
+zlib-1.2.5/trees:init_block	void	p	7	text:0 best:0 slide:0 filtered:1 rlefast:0
+zlib-1.2.5/trees:pqdownheap	void	ppp	12	text:4,20 slide:1544 slidefast:48 skewed:33 rlefast:11
+zlib-1.2.5/trees:gen_bitlen	void	pp	28	text:0 slide:11 rle:0 fixed:2 flushes:10 empty:1
+zlib-1.2.5/trees:scan_tree	void	ppp	22	text:0 slidefast:9 filtered:0 huffman:0 rlefast:1 fixed:0
+zlib-1.2.5/trees:send_tree	void	ppp	46	text:0 three:0 slide:12 slidefast:8,10 skewed:0 filtered:0 rle:0
+zlib-1.2.5/trees:send_all_trees	void	pppp	17	text:0 best:0 fast:0 slide:1,2 skewed:0 rle:0
+zlib-1.2.5/trees:compress_block	void	ppp	31	huffman:0 rlefast:0 flushes:1,3 starved:0 empty:0
+detect_data_type	u32	p	12	text:0 slide:0 noise:0 huffman:0 rlefast:0 empty:0
+zlib-1.2.5/trees:bi_flush	void	p	3	flushes:0
+zlib-1.2.5/trees:copy_block	void	pppp	9	stored:0,7 slidefast:0 noise:0 flushes:0,1
+quazal__tr_init	void	p	1	text:0 best:0 slidefast:0 huffman:0 rle:0
+zlib-1.2.5/trees:gen_codes	void	ppp	10	text:0 slide:28 skewed:2 rle:1 rlefast:2
+zlib-1.2.5/trees:build_tree	void	pp	24	text:0,2 slide:7,19 slidefast:10 noise:1 huffman:0 rlefast:0
+zlib-1.2.5/trees:build_bl_tree	u32	p	7	text:0 slide:4 huffman:0 rle:0 starved:0
+quazal__tr_stored_block	void	pppp	2	stored:0 slide:0 slidefast:0 noise:0 flushes:0
+quazal__tr_align	void	p	6	flushes:0
+quazal__tr_flush_block	void	pppp	34	text:0 best:0 stored:9 slide:2,5 slidefast:6,11 skewed:0 rle:0
+quazal_zcalloc	u32	ppp	1	text:0 stored:4 un_mixed:0 un_fixed:0 un_drip:1
+quazal_zcfree	void	pp	1	text:0,1 best:1 fast:3 un_text:0
+quazal_inflate_fast	void	pp	51	un_text:0 un_mixed:2 un_raw:2 un_gzip:0,1 un_slices:4,22 bad_check:1
+quazal_inflate_table	u32	pppppp	68	un_text:0,2 un_mixed:1,2 un_slices:1 un_room:0 bad_middle:0

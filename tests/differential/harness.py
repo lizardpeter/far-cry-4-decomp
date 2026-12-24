@@ -268,6 +268,12 @@ class Machine:
         self.vas = {}
         for r in read_tsv(ROOT / "analysis" / build / "map" / "publics.tsv"):
             self.vas.setdefault(r["name"], []).append(int(r["va"], 16))
+        # libraries built without string pooling have their own copies of a text, which the MAP calls $SG<n>
+        self.copies = {v[0] for n, v in self.vas.items() if n.startswith("$SG")}
+        if not enhanced:  # a library's names that the MAP has more than once (tools/external.py)
+            for r in read_tsv(out / "defined.tsv"):
+                if r["va"] and r["name"] not in self.vas:
+                    self.vas[r["name"]] = [int(r["va"], 16)]
         mu = self.mu = Uc(UC_ARCH_X86, UC_MODE_64)
         for img in (self.original, self.recon):
             mu.mem_map(img.base, img.size)
@@ -328,6 +334,8 @@ class Machine:
     # --- addresses
     def canon(self, v):
         """An address in the reconstruction as the original's, when it lies in something the original has."""
+        if v in self.copies:
+            return self.literal(v, self.original) or v
         if not self.recon.base <= v < self.recon.base + self.recon.size:
             return v
         i = bisect_right(self.all_exports, v) - 1
@@ -342,13 +350,14 @@ class Machine:
             return self.pairs[j][1] + (v - start)
         return v
 
-    def literal(self, v):
-        """The original's address of the string literal at `v` in the reconstruction, or None: neither linker names them,
-        and the original keeps one copy of each."""
+    def literal(self, v, image=None):
+        """The original's (first) address of the string literal at `v` in the reconstruction, or None: neither linker
+        names them, and the original mostly keeps one copy of each."""
         if v not in self.literals:
-            data, at, found = self.recon.data, v - self.recon.base, None
+            image = image or self.recon
+            data, at, found = image.data, v - image.base, None
             text = data[at:data.find(b"\0", at)]
-            if at and data[at - 1] == 0 and self.recon.rdata[0] <= at < self.recon.rdata[1]:
+            if at and data[at - 1] == 0 and (v in self.copies or image.rdata[0] <= at < image.rdata[1]):
                 if not text:
                     found = self.empty_literal
                 elif all(32 <= c < 127 for c in text):
@@ -358,12 +367,16 @@ class Machine:
         return self.literals[v]
 
     def canon_bytes(self, va, data):
-        """Memory with every aligned pointer into the reconstruction turned into the original's."""
+        """Memory with every aligned pointer into the reconstruction turned into the original's, and one that the
+        function left to a local of its own (it dangles, and the two stack frames differ) into the same value."""
+        top = STACK + STACK_SIZE - 0x2008  # as call() has it
         out = bytearray(data)
         for i in range(-va % 8, len(out) - 7, 8):
             v = struct.unpack_from("<Q", out, i)[0]
-            if self.recon.base <= v < self.recon.base + self.recon.size:
+            if self.recon.base <= v < self.recon.base + self.recon.size or v in self.copies:
                 struct.pack_into("<Q", out, i, self.canon(v))
+            elif top - 0x4000 <= v < top + 0x28:  # its home space too
+                struct.pack_into("<Q", out, i, top)
         return bytes(out)
 
     # --- memory

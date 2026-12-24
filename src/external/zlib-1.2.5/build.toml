@@ -1,0 +1,9 @@
+# Quazal's RendezVous uses it. Licence: README, zlib.h
+source = "https://github.com/madler/zlib"
+archive = "https://github.com/madler/zlib/archive/refs/tags/v1.2.5.tar.gz"
+archive_sha256 = "0e3d7cd92cad75a7f5f25d8e64744fbb8f71008d63fa8417e8d6c7c391487155"
+strip = "zlib-1.2.5/"
+sources = ["adler32.c", "crc32.c", "deflate.c", "inffast.c", "inflate.c", "inftrees.c", "trees.c", "zutil.c"]
+lib = "osdk_zlib_t64"
+prefix = "quazal_"
+absent = ["quazal_compressBound"]
