@@ -1,19 +1,11 @@
 // HID::InputDriver: one kind of input device (DirectInput, XInput, the PS4 pad on PC).
 #pragma once
+#include "code/core/basic/dynamictype.h"
 #include "code/core/containers/vector.h"
 #include "code/engineservices/input/hid/hiddefinitions.h"
 #include "code/engineservices/input/hid/hidguid.h"
 
 template <class T> class CSmartPtr;
-
-// code/core/basic/dynamictype.h (partial)
-class CDynamicType {
-public:
-    struct SHierarchyInfo;
-
-    virtual ~CDynamicType();
-    virtual const SHierarchyInfo* GetHierarchyInfo() const;
-};
 
 namespace HID {
 class InputDriver;

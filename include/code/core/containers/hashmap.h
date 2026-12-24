@@ -1,6 +1,7 @@
 // ndHashMap: chained buckets (partial). Find and iteration are inlined everywhere in the original; what it has out of
 // line for each map is only declared.
 #pragma once
+#include "code/core/mem/memmng.h"
 #include "external/gear/container/pair.h"
 #include "fc4.h"
 
@@ -48,9 +49,13 @@ public:
 
     class Iterator {
     public:
+        __forceinline Iterator() : m_pMap(nullptr), m_iterator(nullptr) {}  // the end
         __forceinline Iterator(const SacHash_Base* map, Node* node) : m_pMap(map), m_iterator(node) {}
         __forceinline explicit operator bool() const { return m_iterator != nullptr; }  // our name: != End()
         __forceinline SacPair<const Key, Value>* operator->() const { return &m_iterator->m_value; }
+        __forceinline SacPair<const Key, Value>& operator*() const { return m_iterator->m_value; }
+        __forceinline bool operator==(const Iterator& i) const { return m_iterator == i.m_iterator; }
+        __forceinline bool operator!=(const Iterator& i) const { return m_iterator != i.m_iterator; }
         __forceinline Iterator& operator++() {
             HashBaseHelper_IteratorForward((void**)&m_iterator, m_pMap->Bucket(m_iterator->m_value.first),
                                            (void**)m_pMap->m_buckets, m_pMap->m_bucketCount);
@@ -62,24 +67,39 @@ public:
         Node* m_iterator;
     };
 
-    __forceinline SacHash_Base() : m_count(0), m_bucketCount(8), m_buckets(nullptr) {}
-    __forceinline ~SacHash_Base() { Clear(); }
+    __forceinline explicit SacHash_Base(uint32 bucketCount = 8)
+        : m_count(0), m_bucketCount(bucketCount), m_buckets(nullptr) {}
+    __forceinline ~SacHash_Base() {
+        Clear();
+        if (m_buckets) {
+            CMemMng::NFree(m_buckets);
+            m_buckets = nullptr;
+        }
+    }
 
     __forceinline uint32 Size() const { return m_count; }
     __forceinline Iterator Find(const Key& key) const {
-        Node* node = nullptr;
         if (m_buckets) {
-            for (node = m_buckets[Bucket(key)]; node; node = node->m_next) {
+            for (Node* node = m_buckets[Bucket(key)]; node; node = node->m_next) {
                 if (node->m_value.first == key)
-                    break;
+                    return Iterator(this, node);
             }
         }
-        return Iterator(this, node);
+        return End();
     }
+    __forceinline Iterator End() const { return Iterator(); }
     __forceinline Iterator Begin() const {
         return Iterator(this, (Node*)HashBaseHelper_Begin((void**)m_buckets, m_bucketCount));
     }
     bool Erase(const Key& key);
+    __forceinline Iterator Erase(Iterator i) {  // returns the next
+        Iterator next = i;
+        ++next;
+        Erase(i->first);
+        return next;
+    }
+    SacPair<Iterator, bool> Insert(const SacPair<Key, Value>& value);
+    void ReHash(int bucketCount);
     void Clear();
 
 protected:
@@ -98,6 +118,16 @@ template <class Key, class T, class HashFunctor = NomadDefaultHashFunctor<Key>,
 class ndHashMap
     : public Gear::SacHash_Base<Gear::HashMapTrait<Key, T, Interface, HashFunctor, Tag, HashFunctor,
                                                    Gear::HashBaseContainerInterface<Gear::SacPair<Key, T>, Interface>>> {
+    using Base = Gear::SacHash_Base<Gear::HashMapTrait<Key, T, Interface, HashFunctor, Tag, HashFunctor,
+                                                       Gear::HashBaseContainerInterface<Gear::SacPair<Key, T>, Interface>>>;
+
 public:
+    __forceinline explicit ndHashMap(uint32 bucketCount = 8) : Base(bucketCount) {}
+
     T& operator[](const Key& key);  // adds a default value when there is none
+    __forceinline Gear::SacPair<typename Base::Iterator, bool> Insert(const Gear::SacPair<Key, T>& value) {
+        if (this->m_count >= this->m_bucketCount * Growth)
+            this->ReHash(this->m_bucketCount * 2);
+        return Base::Insert(value);
+    }
 };

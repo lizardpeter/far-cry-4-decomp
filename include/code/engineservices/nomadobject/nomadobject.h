@@ -39,7 +39,7 @@ public:
 
     uint64 m_data[3];
     bool m_initialized;  // unused in the PC build
-    int m_scriptTag;
+    int m_scriptTag = -1;  // the class for Lua, when it has registered it
 };
 FC4_SIZE(CNomadObjectDescriptorBSS, 0x20);
 

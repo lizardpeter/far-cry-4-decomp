@@ -77,7 +77,7 @@ def main():
             at[int(r["va"], 16)].append(r["name"])
     starts = sorted(at)
 
-    CFLAGS.append(f"-I{ROOT / 'enhanced'}")
+    CFLAGS.extend([f"-I{ROOT / 'enhanced'}", "-DFC4_ENHANCED"])
     objs, defined, undefined = [], {}, set()
     for src in sorted((ROOT / "enhanced").rglob("*.cpp")):
         obj = out / "obj" / ("_".join(src.relative_to(ROOT / "enhanced").with_suffix("").parts) + ".obj")

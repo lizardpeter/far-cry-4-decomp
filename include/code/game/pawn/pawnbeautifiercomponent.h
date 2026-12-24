@@ -1,20 +1,7 @@
 // code/game/pawn/pawnbeautifiercomponent.h (partial)
 #pragma once
 #include "code/engine/entity/entity.h"
-
-namespace Gear {
-class SacRBTreeBase {
-public:
-    struct TreeNodeBase {
-        TreeNodeBase* m_left;
-        TreeNodeBase* m_right;
-        TreeNodeBase* m_parent;
-        uint32 m_color;
-
-        static TreeNodeBase* Successor(TreeNodeBase* node);
-    };
-};
-}  // namespace Gear
+#include "external/gear/container/rbtree.h"
 
 namespace BeautifierMaths {
 struct SFlagWithTransition {

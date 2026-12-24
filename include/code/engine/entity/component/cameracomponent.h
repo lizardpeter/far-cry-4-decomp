@@ -1,24 +1,17 @@
 // code/engine/entity/component/cameracomponent.h (partial): an entity that sees. Its picture is a CSceneCamera.
 #pragma once
 #include "code/engine/entity/entity.h"
+#include "code/engine/entity/entitymoveevent.h"
 #include "code/engine/terminal/terminalmanager.h"
 #include "code/graphicsdatabase/scenegraph/scenecamera.h"
 
-class CBaseEvent {
-public:
-    char unk_00[0x18];
-};
-class CEntityMoveEvent : public CBaseEvent {
-public:
-    EntityId m_targetEntityId;
-    CEntityComponent* m_componentToIgnore;
-};
-
 class CCameraComponent : public CEntityComponent {
-public:
-    static const SHierarchyInfo* GetClassHierarchyInfo();
+    DECLARE_NOMAD_OBJECT(CCameraComponent, CEntityComponent)
 
-    virtual void UnloadAsynchData();
+    CEventClientDef* PrivateGetEventClientDef() override;
+    void Init() override;
+    void UnloadAsynchData() override;
+    void ApplyDefaultUpdateFlag() override;
     virtual void Update(float deltaTime, EEntityUpdateFlags updateFlags);
     virtual void SetFocus(TEntityHandle<CEntity> entity);
     __forceinline EntityId GetFocus() { return m_focusEntityID; }

@@ -2,25 +2,16 @@
 // from curves and by cinematics.
 #pragma once
 #include "code/engine/entity/entity.h"
-
-// code/engineservices/curveobj.h
-class CCurveObj {
-public:
-    float GetValue(float x) const;
-};
-struct TCurveHandle {
-    void* m_resource;  // these two are our names
-    CCurveObj** m_curve;
-};
+#include "code/engine/input/curvehandle.h"
 
 // One curve being played.
 class CCameraShakeAndPadRumbleCurves {
 public:
     __forceinline float GetValue() const {  // our name
-        if (!m_curve.m_resource || !m_curve.m_curve || !*m_curve.m_curve || m_elapsedTime < 0.0f ||
-            m_elapsedTime > m_curveDuration)
+        const CCurveObj* curve = m_curve.GetPtr();
+        if (!curve || m_elapsedTime < 0.0f || m_elapsedTime > m_curveDuration)
             return 0.0f;
-        return (*m_curve.m_curve)->GetValue(m_elapsedTime);
+        return curve->GetValue(m_elapsedTime);
     }
 
     bool m_isCurvePlaying;

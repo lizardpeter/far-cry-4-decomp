@@ -4,6 +4,7 @@
 #include "code/core/basic/timer.h"
 #include "code/core/basic/callback.h"
 #include "code/core/containers/vector.h"
+#include "code/engineservices/nomadobject/entityidpatcher.h"
 #include "external/gear/shears/ltsync.h"
 
 // Two pointers: the object, whose top bit marks an invoker the callback owns, and the function called with it.
@@ -14,23 +15,6 @@ public:
 private:
     void* m_object;
     bool (*m_function)(void*);
-};
-
-class EntityId;
-template <class T> struct LessThan;
-template <class First, class Second> struct Pair;
-template <class Key, class T, class Less, class Lock, class Container> class ndVectorMap;
-
-class CEntityIdPatcher {
-public:
-    typedef ndVectorMap<EntityId, EntityId, LessThan<EntityId>, NoLock, ndVector<Pair<EntityId, EntityId>>> IdsTable;
-
-    static void AddIdsTable(const IdsTable& ids);
-    static void RemoveIds(const IdsTable& ids);
-    static __forceinline const IdsTable* GetIdsTable() { return ms_idsTable; }  // our name
-
-private:
-    FC4_EXTERN_MEMBER const IdsTable* ms_idsTable;
 };
 
 struct CSysTimer {

@@ -2,6 +2,7 @@
 // declared; inlined ones are forced inline.
 #pragma once
 #include "code/core/mem/memmng.h"
+#include "external/gear/container/pair.h"
 #include "external/gear/string/gearbasicstring.h"
 
 class ndMapContainerInterface {
@@ -20,14 +21,6 @@ template <class Pair> struct Select1st {
 template <class T> struct IdentityFunctor {
     __forceinline const T& operator()(const T& t) const { return t; }
 };
-template <class First, class Second> class SacPair {
-public:
-    __forceinline SacPair() {}
-    __forceinline SacPair(const First& a, const Second& b) : first(a), second(b) {}
-    First first;
-    Second second;
-};
-
 class SacRBTreeBase {
 public:
     struct TreeNodeBase {
@@ -127,9 +120,9 @@ template <class Key, class Value, class Compare = Gear::IsLessThanFunctor<Key>, 
           class Tag = Gear::TagMarker<0>>
 class ndMap : public Gear::SacMap<Key, Value, Interface, Tag, Compare> {};
 
-template <class T>
-class ndSet : public Gear::SacRBTree<T, T, ndSetContainerInterface, Gear::TagMarker<0>, Gear::IsLessThanFunctor<T>,
-                                     Gear::IdentityFunctor<T>> {
+template <class T, class Compare = Gear::IsLessThanFunctor<T>, class Tag = Gear::TagMarker<0>,
+          class Interface = ndSetContainerInterface>
+class ndSet : public Gear::SacRBTree<T, T, Interface, Tag, Compare, Gear::IdentityFunctor<T>> {
 public:
     __forceinline void Insert(const T& value) { this->InsertUnique(value); }
 };

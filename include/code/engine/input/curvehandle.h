@@ -1,14 +1,6 @@
 // Curves by archetype id (partial; each class has its own file in the original).
 #pragma once
-#include "fc4.h"
-
-class CEntityArchetypeId {
-public:
-    __forceinline CEntityArchetypeId() : m_id(0) {}
-    __forceinline CEntityArchetypeId(const CEntityArchetypeId& id) : m_id(id.m_id) {}
-
-    uint64 m_id;
-};
+#include "code/engine/entity/entityarchetypeid.h"
 
 // code/engineservices/curveobj.h (partial)
 class CCurveObj {

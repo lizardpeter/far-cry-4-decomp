@@ -171,7 +171,7 @@ void CPawnInputListener::AimAssist(CInputAxisValue& axisValue, SContext& context
     if (!playerParams)
         return;
     if (ITerminal* terminal = CTerminalManager::GetInstance()->GetFirstTerminal())
-        terminal->unk_08();
+        terminal->GetInputController();
     m_pawn->GetSkills().m_zoomFOV.m_aimHelperActivated = false;
     float axisX = axisValue.GetAxisValue(0);
     float axisY = axisValue.GetAxisValue(1);

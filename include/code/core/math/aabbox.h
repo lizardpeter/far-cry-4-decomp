@@ -2,8 +2,12 @@
 #pragma once
 #include "code/core/math/vector.h"
 
+template <typename F> struct Matrix44_tpl;
+
 class CAABBox {
 public:
+    void Transform(const Matrix44_tpl<float>& matrix);  // to the box around the transformed one
+
     ndVec_tpl<float, 3> m_min;
     ndVec_tpl<float, 3> m_max;
 };
