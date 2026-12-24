@@ -1,6 +1,8 @@
 // CFreeAllAllocator: hands out memory front to back from banks of one size, and gives them all back at once.
 #pragma once
 #include "code/core/containers/lockfreequeue.h"
+#include "code/core/mem/memmng.h"
+#include "fc4_win32.h"
 #include "fc4_ptrvector.h"
 
 // The banks, shared by the allocators of several threads.
@@ -9,11 +11,19 @@ public:
     CFreeAllPool(unsigned int bankSize, unsigned int initialBankCount, unsigned int maxBankCount, const char* tag);
     ~CFreeAllPool();
     void* AcquireBank();
-    void ReleaseBank(void* bank);
+    __forceinline void ReleaseBank(void* bank) {
+        if (m_freeBankCount < (int)m_maxBankCount) {
+            m_freeBanks.PushBack(bank);
+            _InterlockedIncrement(&m_freeBankCount);
+        } else {
+            CMemMng::NFree(bank);
+        }
+    }
     void DeleteFreeBanks(unsigned int nbrBanksToDelete);
     __forceinline uint32 GetBankSize() const { return m_bankSize; }
 
 private:
+    friend class CFreeAllAllocatorLockFree;
     CLockFreeQueue<void*> m_freeBanks;
     alignas(16) volatile long m_freeBankCount;
     alignas(16) volatile long m_allocatedBankCount;

@@ -7,6 +7,7 @@ class GearDefaultContainerInterface;
 
 template <> class GearBasicString<char, TagMarker<0>, GearDefaultContainerInterface> {
 public:
+    __forceinline GearBasicString() : unk_0(nullptr), unk_8(true), m_string(nullptr) {}
     void Format(const char* format, ...);
 
     struct Data {  // as every GearBasicString's

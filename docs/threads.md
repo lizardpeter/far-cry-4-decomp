@@ -14,6 +14,7 @@ What the PC prototype runs its work on, read from its code. "Worker *n*" is the 
 - **Only the first 16 workers get tasks**: affinity and priority are packed as 2 bits for each of 16 workers.
 - Every wait is an event, a `Sleep`, or a loop around `SwitchToThread`. The game never raises the timer
   resolution (`timeBeginPeriod` isn't imported), so `Sleep(1)` can take up to 15.6 ms.
+- [The enhanced build](#the-enhanced-build) changes most of this. What is above that heading is the original.
 
 ## Command line
 
@@ -32,7 +33,8 @@ What the PC prototype runs its work on, read from its code. "Worker *n*" is the 
 - **Core and thread.** If CPUID says "hyper-threading" the count is halved and each core gets two consecutive processors.
   Every multi-core processor sets that bit, so 4 cores without SMT are taken for 2 cores with it.
 - **Affinity.** `1 << processor`, a hard mask. Before that the constructor sets the *process* mask to the system's, which
-  undoes a mask the player or a tool had set.
+  undoes a mask the player or a tool had set. On AMD it also undoes what `AMDCPUCount` (180001A20) leaves: a process tied
+  to one processor.
 - **Priority.** 0 for all (`SHEARS_THREAD_PRIORITY`, `SHEARS_FASTTHREAD_PRIORITY`). Stack 128 KB, and 64 KB for each of
   its extra fibers.
 - **Names** in a debugger: `Core_c - Thread t`.
@@ -126,15 +128,57 @@ round up to the timer's tick.
 Hybrid processors get workers on efficiency cores with an equal share, and a job group is as slow as its slowest member.
 Processor groups aren't known, so 64 is the most the game sees.
 
-**For the enhanced build**
+## The enhanced build
 
-1. `CPUCount` and `HardwareInfo`: size the arrays for the machine, count real cores with `GetLogicalProcessorInformationEx`,
-   and leave the process's mask alone.
-2. `TaskPrionity`: 16 workers are enough for this game, so make no more than that rather than widening it. Prefer
-   performance cores and one worker for each core.
-3. Affinity: none or an ideal processor. Put the game loop and the renderer on performance cores, away from processor 0,
-   at a raised priority or through MMCSS.
-4. Waits: a high-resolution waitable timer for pacing, events for the streaming thread, a pause instruction and then a
-   kernel wait in `SpinLock`.
-5. Let a worker that waits for jobs run them.
-6. Memory: a spin count on the hot locks, and more than one empty page kept for each size.
+Patches P0060 and P0062 to P0069. The code that belongs to no original file is in `enhanced/threads/`.
+
+| Patch | Change |
+|---|---|
+| P0060 | The computer comes from `GetLogicalProcessorInformationEx`. Workers and their places as below. No thread is tied to a processor. The process keeps the affinity it was started with |
+| P0062 | A new task wakes one sleeping worker. A worker that takes a task wakes the next one if tasks remain, before it starts its own |
+| P0063 | A wait for all jobs of a group looks 200 times, a few microseconds, before it sleeps. `run_jobs_while_waiting=1` also lets the waiting worker run jobs of that group; off, because it hasn't been played |
+| P0064 | `SpinLock`: reads with growing pauses, then `SwitchToThread`, then `Sleep(1)`. Critical sections spin 400 times |
+| P0065 | Blocks over 256 bytes come from a Windows heap. Out of memory: callbacks, a second try, a line in the log. (The one callback the game registers is an empty function) |
+| P0066 | An archive that is only read gets a second handle, for overlapped reads, and no lock is held during them |
+| P0067 | LZO: a scratch block for each unpacking thread, as large as it needs to be, 8 kept |
+| P0068 | A streaming request sets an event the streaming thread waits for. It still looks at sound streams every 2 ms |
+| P0069 | A thread doesn't write into another thread's frame heap when it frees a block of it |
+
+**How many workers.** One for each core of the fastest kind, in the process's processor group and affinity. If that is under
+8, as many as there are processors, up to 8. At least 4 and at most 16: `TaskPrionity` has room for 16, and the game loop, the
+renderer (which never leaves its worker) and AI want one each. `-threadcount=N` still sets the number, up to 16.
+
+| Computer | Original | Enhanced |
+|---|---|---|
+| 4 cores | 4, taken for 2 cores with SMT | 4 |
+| 8 cores with SMT | 16 | 8 |
+| 16 cores with SMT | crash | 16 |
+| 8 performance and 16 efficiency cores | crash | 8 |
+| 2 packages of 64 cores with SMT, 4 groups | crash | 16 |
+
+**Where.** Each worker is one Shears "core", so worker 0 is the game loop, 1 the renderer, 2 AI. Each has an ideal processor on
+a core of its own: fast cores first, those with a common L3 cache together, the core of processor 0 last in its cache. The first
+two run above normal priority, and on hybrid processors prefer the fast cores through CPU sets. Windows may overrule all of it.
+
+**Why the waking is safe** is in `enhanced/threads/wakeone.h`; `tests/enhanced/native/model.py` follows every order of steps on
+small cases, and finds the hang when a step of the protocol is left out. The other shared structures say in their files what
+makes them correct.
+
+**Tested.** In the emulator, on the computers of `tests/differential/cpus.py`, the original's crashes included.
+`tests/enhanced/native/stress.cpp` runs the locks, pools, heap, archive reads and the topology code with real threads; CI does so
+on Windows. That test doesn't notice a spin lock taken without its compare and exchange on a busy two-core machine. With the
+prototype's exe under Wine the heap, critical sections and waits run up to the Uplay check; the workers, streaming and archive
+reads have not run inside the game. No speed has been measured there.
+
+### Fixed sizes
+
+None of these is raised: each needs a measurement in play first.
+
+| Size | Where | What a larger one could bring |
+|---|---|---|
+| 512 MB of streaming buffers, then reading stalls | 18006A59C, 18006FB8D, 18006FC9F | fewer stalls at high speed; the most likely gain |
+| frame heaps: 8 KB, plus or minus 8 KB a frame | `NewFrame(0x2000)`, 1802FEAA1 and 181479CF4 | the main heap isn't used for the first hundreds of frames |
+| renderer's bank pool: banks of 256 KB, 8 at first, 128 kept in one of its two modes | 180355374 | fewer trips to the heap in heavy frames |
+| scene objects' bank pool: banks of 4 KB, 1 at first, 2,560 kept | 1801CF455 | little |
+| small blocks: 256 MB of address space, one empty 64 KB page kept for each size | 180027980, 18001D2B0 | no commit and decommit at a page boundary ([B0089](../records/bugs.tsv)) |
+| 65,535 running and 32,767 waiting tasks in a group | `LTSync` | nothing: far from reached |

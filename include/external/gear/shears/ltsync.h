@@ -2,6 +2,9 @@
 #pragma once
 #include "external/gear/thread/event.h"
 
+extern "C" long long _InterlockedCompareExchange64(long long volatile*, long long exchange, long long comparand);
+#pragma intrinsic(_InterlockedCompareExchange64)
+
 namespace Gear {
 template <class T, int Bits, long long InvalidTicket> class LockFreeFixedSizeQueue;
 
@@ -37,6 +40,14 @@ private:
     void OnCompletion() override;
 
 protected:
+    enum ActivityFlags { Executing = 1, ReleasedBySync = 2 };  // our names
+
+public:
+    void Schedule();
+    __forceinline void SetSync(LTSync* sync) { m_LTSync = sync; }
+    __forceinline LTSync* GetSync() const { return m_LTSync; }
+
+protected:
     volatile long m_activityFlags;
     void* m_OnCompletionFnc;
     LTSync* m_LTSync;
@@ -52,11 +63,21 @@ public:
     explicit LTSync(uint32 backlogSize);
     ~LTSync();  // waits for the tasks
     void Schedule(LonerTask* task);
+    // Until less than `total` - `count` tasks remain, or none; ~0 waits for all. Returns how many it slept for.
+    unsigned short WaitTasksDone(unsigned short count, uint32 total, WaitOnFiberMode mode);
     uint32 GetRemainingTaskCount();
     bool AreAllTaskDone();
 
 protected:
     bool EnableBatchMode(bool enable);  // while on, tasks go to the backlog
+
+private:
+    static Event* NewEvent();
+    static void FreeEvent(Event* event);
+
+protected:
+
+    enum BacklogUsage { Direct, Draining, SyncInserted, Batch };  // our names
 
     union LTSyncStatus {
         struct {
@@ -71,6 +92,10 @@ protected:
             return m_backlogWrite - m_backlogRead + m_jobInTheWild;
         }
     };
+
+    __forceinline bool CompareExchangeStatus(LTSyncStatus& from, LTSyncStatus to) {  // our name
+        return _InterlockedCompareExchange64(&m_status, to.m_atomic, from.m_atomic) == from.m_atomic;
+    }
 
     volatile long long m_status;  // an LTSyncStatus
     Event* m_allDoneEvent;

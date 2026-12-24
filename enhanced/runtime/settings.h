@@ -13,6 +13,7 @@
     X(int,   refresh_rate,     0,       0,      1000,    "Refresh rate in exclusive full screen, in Hz. 0 is the highest the monitor offers at the chosen resolution") \
     X(int,   vsync,            0,       0,      1,       "Vertical synchronisation") \
     X(int,   late_latch,       1,       0,      1,       "Turn the view by the newest mouse movement just before the frame is drawn") \
+    X(int,   run_jobs_while_waiting, 0, 0,    1,       "1: a thread that waits for jobs runs some of them meanwhile. Not tried in play yet") \
     X(int,   reflex,           1,       0,      2,       "NVIDIA Reflex: 0 off, 1 on, 2 on with boost")
 
 struct EnhancedSettings {

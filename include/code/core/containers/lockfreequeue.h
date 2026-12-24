@@ -2,8 +2,22 @@
 #pragma once
 #include "fc4.h"
 
+// The same queue, for a thread that keeps the parts at hand. (The PlayStation 3's SPUs have a memory of their own.)
+class CLockFreeQueueWordRef {
+public:
+    __forceinline CLockFreeQueueWordRef() : m_write(nullptr), m_read(nullptr) {}
+    void PushBack(long long elem);
+
+    volatile uint32* m_write;
+    volatile uint32* m_read;
+    void* m_elements;
+    uint32 m_size;
+};
+FC4_SIZE(CLockFreeQueueWordRef, 0x20);
+
 class CLockFreeQueueWord {
 public:
+    CLockFreeQueueWordRef GetRef();
     CLockFreeQueueWord(uint32 queueSize);
     ~CLockFreeQueueWord();
     void PushBack(long long elem);  // waits for room

@@ -30,11 +30,26 @@ jobs:
       - run: python3 tools/fetch_originals.py pc_proto originals --only exe
       - run: python3 tools/build_enhanced.py
       - run: python3 tests/enhanced/run.py
+      - run: python3 tests/enhanced/native/model.py
+      - run: python3 tests/enhanced/native/build.py stress
+      - uses: actions/upload-artifact@v4
+        with: {name: fc4-stress, path: stress/stress.exe, if-no-files-found: error}
       - uses: actions/upload-artifact@v4
         with:
           name: fc4-enhanced-pc_proto
           path: build/pc_proto/enhanced/XINPUT9_1_0.dll
           if-no-files-found: error
+
+  # The locks, pools, heap and reads that threads share, under many threads on real Windows.
+  stress:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: fc4-stress, path: .}
+      - shell: cmd
+        run: stress.exe
 
   windows:
     needs: build

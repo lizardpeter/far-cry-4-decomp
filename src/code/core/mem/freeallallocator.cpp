@@ -33,16 +33,6 @@ void* CFreeAllPool::AcquireBank() {
     return CMemMng::NMalloc(m_bankSize, 0);
 }
 
-// code/core/mem/freeallallocator.cpp:100, inlined
-__forceinline void CFreeAllPool::ReleaseBank(void* bank) {
-    if (m_freeBankCount < (int)m_maxBankCount) {
-        m_freeBanks.PushBack(bank);
-        _InterlockedIncrement(&m_freeBankCount);
-    } else {
-        CMemMng::NFree(bank);
-    }
-}
-
 // 180021FF0  code/core/mem/freeallallocator.cpp:116
 void CFreeAllPool::DeleteFreeBanks(unsigned int nbrBanksToDelete) {
     unsigned int deleted = 0;
