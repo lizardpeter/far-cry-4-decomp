@@ -81,6 +81,9 @@ public:
     void GetSize(uint32& width, uint32& height, uint32& depth);  // the third is the array size of a 2D texture
     int GetNbMips();
 
+    // Streaming: a level twice the size in front of the ones there are. The texture gets another resource.
+    bool AddTopMip(const void* data, unsigned int size, const void* header, ColorSpace::Enum colorSpace);
+
     void CopyRect(CTexture* source, const STextureUpdateDesc& destDesc, const STextureUpdateDesc& sourceDesc,
                   bool useLinearFilter);
     void CopyRect(const STextureUpdateDesc& destDesc, const void* source, uint32 sourcePitch, uint32 sourceSlicePitch,

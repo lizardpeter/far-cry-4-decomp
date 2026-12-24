@@ -209,6 +209,8 @@ enum {
 };
 enum { D3D11_CPU_ACCESS_WRITE = 0x10000, D3D11_CPU_ACCESS_READ = 0x20000 };
 enum { D3D11_RESOURCE_MISC_TEXTURECUBE = 0x4, D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS = 0x20 };
+enum { D3D11_RESOURCE_MISC_DRAWINDIRECT_ARGS = 0x10, D3D11_RESOURCE_MISC_BUFFER_STRUCTURED = 0x40 };
+enum { D3D11_BUFFER_UAV_FLAG_RAW = 1, D3D11_BUFFER_UAV_FLAG_COUNTER = 4 };
 enum D3D11_MAP {
     D3D11_MAP_READ = 1,
     D3D11_MAP_WRITE = 2,
@@ -216,6 +218,7 @@ enum D3D11_MAP {
     D3D11_MAP_WRITE_DISCARD = 4,
     D3D11_MAP_WRITE_NO_OVERWRITE = 5,
 };
+enum { D3D11_MAP_FLAG_DO_NOT_WAIT = 0x100000 };
 enum D3D11_RESOURCE_DIMENSION {
     D3D11_RESOURCE_DIMENSION_UNKNOWN,
     D3D11_RESOURCE_DIMENSION_BUFFER,
@@ -244,6 +247,72 @@ struct D3D11_BOX {
 };
 struct D3D11_VIEWPORT {
     float TopLeftX, TopLeftY, Width, Height, MinDepth, MaxDepth;
+};
+enum D3D11_CULL_MODE { D3D11_CULL_NONE = 1, D3D11_CULL_FRONT = 2, D3D11_CULL_BACK = 3 };
+enum D3D11_FILL_MODE { D3D11_FILL_WIREFRAME = 2, D3D11_FILL_SOLID = 3 };
+struct D3D11_RASTERIZER_DESC {
+    D3D11_FILL_MODE FillMode;
+    D3D11_CULL_MODE CullMode;
+    int FrontCounterClockwise;
+    int DepthBias;
+    float DepthBiasClamp, SlopeScaledDepthBias;
+    int DepthClipEnable, ScissorEnable, MultisampleEnable, AntialiasedLineEnable;
+};
+struct D3D11_DEPTH_STENCILOP_DESC {
+    unsigned int StencilFailOp, StencilDepthFailOp, StencilPassOp;  // D3D11_STENCIL_OP
+    unsigned int StencilFunc;                                       // D3D11_COMPARISON_FUNC
+};
+struct D3D11_DEPTH_STENCIL_DESC {
+    int DepthEnable;
+    unsigned int DepthWriteMask;  // D3D11_DEPTH_WRITE_MASK
+    unsigned int DepthFunc;
+    int StencilEnable;
+    unsigned char StencilReadMask, StencilWriteMask;
+    D3D11_DEPTH_STENCILOP_DESC FrontFace, BackFace;
+};
+enum D3D11_BLEND {
+    D3D11_BLEND_ZERO = 1,
+    D3D11_BLEND_ONE = 2,
+    D3D11_BLEND_SRC_COLOR = 3,
+    D3D11_BLEND_INV_SRC_COLOR = 4,
+    D3D11_BLEND_SRC_ALPHA = 5,
+    D3D11_BLEND_INV_SRC_ALPHA = 6,
+    D3D11_BLEND_DEST_ALPHA = 7,
+    D3D11_BLEND_INV_DEST_ALPHA = 8,
+    D3D11_BLEND_DEST_COLOR = 9,
+    D3D11_BLEND_INV_DEST_COLOR = 10,
+    D3D11_BLEND_SRC_ALPHA_SAT = 11,
+    D3D11_BLEND_BLEND_FACTOR = 14,
+    D3D11_BLEND_INV_BLEND_FACTOR = 15,
+    D3D11_BLEND_SRC1_COLOR = 16,
+    D3D11_BLEND_INV_SRC1_COLOR = 17,
+    D3D11_BLEND_SRC1_ALPHA = 18,
+    D3D11_BLEND_INV_SRC1_ALPHA = 19,
+};
+struct D3D11_RENDER_TARGET_BLEND_DESC {
+    int BlendEnable;
+    D3D11_BLEND SrcBlend, DestBlend;
+    unsigned int BlendOp;  // D3D11_BLEND_OP
+    D3D11_BLEND SrcBlendAlpha, DestBlendAlpha;
+    unsigned int BlendOpAlpha;
+    unsigned char RenderTargetWriteMask;
+};
+struct D3D11_BLEND_DESC {
+    int AlphaToCoverageEnable, IndependentBlendEnable;
+    D3D11_RENDER_TARGET_BLEND_DESC RenderTarget[8];
+};
+struct D3D11_INPUT_ELEMENT_DESC {
+    const char* SemanticName;
+    unsigned int SemanticIndex;
+    DXGI_FORMAT Format;
+    unsigned int InputSlot, AlignedByteOffset;
+    unsigned int InputSlotClass;  // D3D11_INPUT_CLASSIFICATION
+    unsigned int InstanceDataStepRate;
+};
+enum D3D11_QUERY { D3D11_QUERY_EVENT = 0, D3D11_QUERY_OCCLUSION = 1 };
+struct D3D11_QUERY_DESC {
+    D3D11_QUERY Query;
+    unsigned int MiscFlags;
 };
 struct D3D11_BUFFER_DESC {
     unsigned int ByteWidth;
@@ -421,8 +490,12 @@ struct ID3D11BlendState : ID3D11DeviceChild {};
 struct ID3D11DepthStencilState : ID3D11DeviceChild {};
 struct ID3D11RasterizerState : ID3D11DeviceChild {};
 struct ID3D11SamplerState : ID3D11DeviceChild {};
-struct ID3D11Asynchronous;
-struct ID3D11Query;
+struct ID3D11Asynchronous : ID3D11DeviceChild {
+    virtual unsigned int GetDataSize() = 0;
+};
+struct ID3D11Query : ID3D11Asynchronous {
+    virtual void GetDesc(D3D11_QUERY_DESC* desc) = 0;
+};
 struct ID3D11DeviceContext;
 struct ID3D11CommandList;
 
@@ -579,7 +652,8 @@ struct ID3D11Device : IUnknown {
         ID3D11RenderTargetView** view) = 0;
     virtual HRESULT CreateDepthStencilView(ID3D11Resource* resource, const D3D11_DEPTH_STENCIL_VIEW_DESC* desc,
         ID3D11DepthStencilView** view) = 0;
-    virtual void CreateInputLayout() = 0;  // 11
+    virtual HRESULT CreateInputLayout(const D3D11_INPUT_ELEMENT_DESC* elements, unsigned int elementCount,
+        const void* signature, uint64 signatureSize, ID3D11InputLayout** layout) = 0;
     virtual void CreateVertexShader() = 0;  // 12
     virtual void CreateGeometryShader() = 0;  // 13
     virtual void CreateGeometryShaderWithStreamOutput() = 0;  // 14
@@ -588,11 +662,11 @@ struct ID3D11Device : IUnknown {
     virtual void CreateDomainShader() = 0;  // 17
     virtual void CreateComputeShader() = 0;  // 18
     virtual void CreateClassLinkage() = 0;  // 19
-    virtual void CreateBlendState() = 0;  // 20
-    virtual void CreateDepthStencilState() = 0;  // 21
-    virtual void CreateRasterizerState() = 0;  // 22
+    virtual HRESULT CreateBlendState(const D3D11_BLEND_DESC* desc, ID3D11BlendState** state) = 0;  // 20
+    virtual HRESULT CreateDepthStencilState(const D3D11_DEPTH_STENCIL_DESC* desc, ID3D11DepthStencilState** state) = 0;
+    virtual HRESULT CreateRasterizerState(const D3D11_RASTERIZER_DESC* desc, ID3D11RasterizerState** state) = 0;
     virtual void CreateSamplerState() = 0;  // 23
-    virtual void CreateQuery() = 0;  // 24
+    virtual HRESULT CreateQuery(const D3D11_QUERY_DESC* desc, ID3D11Query** query) = 0;  // 24
     virtual void CreatePredicate() = 0;  // 25
     virtual void CreateCounter() = 0;  // 26
     virtual HRESULT CreateDeferredContext(unsigned int flags, ID3D11DeviceContext** context) = 0;

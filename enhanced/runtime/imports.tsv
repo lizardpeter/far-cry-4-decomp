@@ -52,3 +52,11 @@ USER32.dll	GetRawInputBuffer
 USER32.dll	GetMessageA
 USER32.dll	GetAsyncKeyState
 USER32.dll	MapVirtualKeyA
+KERNEL32.dll	GetProcessHeap
+KERNEL32.dll	HeapAlloc
+KERNEL32.dll	HeapReAlloc
+KERNEL32.dll	HeapFree
+KERNEL32.dll	GetCurrentThreadId
+KERNEL32.dll	ReadFile
+KERNEL32.dll	GetFileSize
+USER32.dll	IsIconic

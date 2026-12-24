@@ -2,6 +2,7 @@
 #include "code/graphicstoolbox/renderstats.h"
 #include "code/platforms/windows/graphicstoolbox/device3d/renderdeviced3d11.h"
 #include "code/platforms/windows/graphicstoolbox/device3d/resourceviewhelpers.h"
+#include "external/directxtex/directxtex.h"
 
 namespace Device3D {
 // 1825ED3E0
@@ -595,6 +596,69 @@ void CTexture::Release() {
     } else {
         delete this;
     }
+}
+
+// 18018D1A0  code/platforms/xenon/graphicstoolbox/device3d/texturenative.cpp:686 on the Xbox 360
+bool CTexture::AddTopMip(const void* data, unsigned int size, const void*, ColorSpace::Enum) {
+    D3D11_TEXTURE2D_DESC oldDesc;
+    GetNativeTexture()->GetDesc(&oldDesc);
+    D3D11_TEXTURE2D_DESC desc = oldDesc;
+    desc.Width = oldDesc.Width * 2;
+    desc.Height = oldDesc.Height * 2;
+    desc.MipLevels = oldDesc.MipLevels + 1;
+    DirectX::TexMetadata metadata;
+    if (DirectX::GetMetadataFromDDSMemory(data, size, 0, metadata) < 0 || metadata.width != desc.Width ||
+        metadata.height != desc.Height)
+        return false;
+
+    DestroyViews();
+    DirectX::TexMetadata loaded;
+    DirectX::ScratchImage images;
+    if (DirectX::LoadFromDDSMemory(data, size, 0, &loaded, images) < 0)
+        return false;
+    const DirectX::Image* image = images.GetImage(0, 0, 0);
+    D3D11_TEXTURE2D_DESC reusableDesc = desc;
+    reusableDesc.Format = m_nativeFormat;
+    CTexture* texture = CRenderDeviceD3D11::GetInstance()->FindReusableTexture(reusableDesc);
+    if (texture) {
+        D3D11_TEXTURE2D_DESC stagingDesc = desc;
+        stagingDesc.MipLevels = 1;
+        D3D11_MAPPED_SUBRESOURCE mapped;
+        ID3D11Texture2D* staging = CRenderDeviceD3D11::GetInstance()->FindStagingTexture(mapped, stagingDesc);
+        if (staging) {
+            CopyRows(mapped, *image);
+            CRenderDeviceD3D11::GetInstance()->Unmap(staging, 0);
+            CRenderDevice::GetInstance()->GetD3D11ImmediateDeviceContext()->CopySubresourceRegion(
+                texture->m_nativeResource, 0, 0, 0, 0, staging, 0, nullptr);
+        } else {
+            CRenderDevice::GetInstance()->GetD3D11ImmediateDeviceContext()->UpdateSubresource(
+                texture->m_nativeResource, 0, nullptr, image->pixels, image->rowPitch, image->slicePitch);
+        }
+        for (unsigned int i = 0; i < oldDesc.MipLevels; ++i)
+            CRenderDevice::GetInstance()->GetD3D11ImmediateDeviceContext()->CopySubresourceRegion(
+                texture->m_nativeResource, i + 1, 0, 0, 0, m_nativeResource, i, nullptr);
+    } else {
+        ID3D11Texture2D* resource;
+        if (CRenderDevice::GetInstance()->GetD3D11Device()->CreateTexture2D(&desc, nullptr, &resource) < 0)
+            return false;
+        CRenderDevice::GetInstance()->GetD3D11ImmediateDeviceContext()->UpdateSubresource(
+            resource, 0, nullptr, image->pixels, image->rowPitch, image->slicePitch);
+        for (unsigned int i = 0; i < oldDesc.MipLevels; ++i)
+            CRenderDevice::GetInstance()->GetD3D11ImmediateDeviceContext()->CopySubresourceRegion(
+                resource, i + 1, 0, 0, 0, m_nativeResource, i, nullptr);
+        texture = new CTexture;
+        texture->m_nativeResource = resource;
+        texture->m_nativeFormat = m_nativeFormat;
+        texture->m_format = m_format;
+        texture->m_isReusable = true;
+        texture->m_bindFlags = D3D11_BIND_SHADER_RESOURCE;
+    }
+    // The other texture takes the old resource, and the pool or its end with it
+    ID3D11Resource* old = m_nativeResource;
+    m_nativeResource = texture->m_nativeResource;
+    texture->m_nativeResource = old;
+    texture->Release();
+    return true;
 }
 
 // 18018D850

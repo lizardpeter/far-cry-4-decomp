@@ -14,6 +14,9 @@ define is the original's: functions and globals by their address in the MAP, thr
 Windows loaded FC64.dll; imports by linking against the same DLLs. src/ isn't in the DLL, because the game already has
 that code.
 
+A function named vulkan$<decorated name> replaces it only when the game draws with Vulkan (the renderer setting); these
+are in vulkan_redirects.tsv, and enhanced/vulkan is where they come from (docs/vulkan.md).
+
 The build stops when a replacement is unsafe or undocumented: an address shared with other functions (the linker folded
 them, so all would be replaced), a function too short for the 5-byte jump, a branch into those 5 bytes, or a function
 that records/patches.tsv doesn't list (or lists without a replacement).
@@ -36,6 +39,7 @@ from tables import read_tsv, write_tsv
 
 RUNTIME = {"DllMain", "XInputGetState", "XInputSetState", "XInputGetCapabilities", "XInputGetDSoundAudioDeviceGuids"}
 JUMP = 5
+VULKAN = "vulkan$"
 
 
 def stolen(md, code, va):
@@ -104,7 +108,10 @@ def main():
     md.detail = True
     wants_original = {n.removeprefix("__imp_").removeprefix("original$") for n in undefined if "original$" in n}
     redirects, errors = [], []
-    for name, (kind, src) in sorted(defined.items()):
+    for symbol, (kind, src) in sorted(defined.items(), key=lambda d: (d[0].startswith(VULKAN), d[0])):
+        name = symbol.removeprefix(VULKAN)  # those for Vulkan last: they win over a replacement for any renderer
+        if symbol != name and name not in symbols:
+            errors.append(f"{symbol} ({src}): the original has no such function")
         if kind != "function" or name not in symbols or name in RUNTIME:
             continue
         va = int(symbols[name][0]["va"], 16)
@@ -122,15 +129,15 @@ def main():
             if i.group(capstone.CS_GRP_JUMP) and i.operands and i.operands[0].type == capstone.x86.X86_OP_IMM \
                     and va < i.operands[0].imm < va + JUMP:
                 errors.append(f"{where}: {i.address:09X} branches into its first {JUMP} bytes")
-        n = stolen(md, code, va)
-        if name in wants_original and not n:
+        n = stolen(md, code, va) if symbol == name else 0
+        if symbol == name and name in wants_original and not n:
             errors.append(f"{where}: its first instructions can't be moved, so its original can't be called")
         if va not in patches:
             errors.append(f"{where}: not in records/patches.tsv")
         # The runtime compares the 16 bytes at the address, so they are read from the image even when the function is
         # shorter (an import thunk is 6 bytes and is followed by the next one).
         first = pe.get_data(va - base, 16).ljust(16, b"\0")
-        redirects.append((name, va, n if name in wants_original else 0, first, patches.get(va, "")))
+        redirects.append((symbol, va, n if symbol in wants_original else 0, first, patches.get(va, "")))
     replaced = {r[1] for r in redirects}
     errors += [f"records/patches.tsv: {p} lists {va:09X}, which nothing replaces" for va, p in patches.items()
                if va not in replaced]
@@ -165,8 +172,9 @@ def main():
             f"fc4_redirect_count: .long {len(redirects)}", f"fc4_timestamp: .long 0x{pe.FILE_HEADER.TimeDateStamp:X}",
             f"fc4_image_size: .long 0x{pe.OPTIONAL_HEADER.SizeOfImage:X}", "\t.balign 8", "fc4_redirects:"]
     for i, (name, va, n, first, patch) in enumerate(redirects):
+        renderer = "1" if name.startswith(VULKAN) else "0xffffffff"
         asm += [f"\t.long 0x{va - base:X}, {n}", "\t.byte " + ", ".join(map(str, first)), f"\t.quad {quote(name)}",
-                f"\t.quad {quote(originals[name]) if name in originals else 0}", f"\t.quad patch{i}, name{i}"]
+                f"\t.quad {quote(originals[name]) if name in originals else 0}", f"\t.quad patch{i}, name{i}, {renderer}"]
     for i, (name, va, n, first, patch) in enumerate(redirects):
         asm += [f'patch{i}: .short {", ".join(str(ord(c)) for c in patch)}, 0', f'name{i}: .asciz "{patch} {name}"']
     asm += ["\t.text"] + [f"\t.globl {quote(n)}\n{quote(n)}: jmpq *slot{i}(%rip)"
@@ -187,8 +195,10 @@ def main():
         sys.exit(f"{dll} exports {sorted(got)}")
     rows = re.findall(r"^\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{16})\s", (out / "link.map").read_text(), re.M)
     write_tsv(out / "symbols.tsv", ["name", "va"], [(n, f"{int(v, 16):09X}") for n, v in rows])
-    write_tsv(out / "redirects.tsv", ["name", "va", "patch", "src", "stolen"],
-              [(n, f"{va:09X}", p, defined[n][1], size) for n, va, size, _, p in redirects])
+    for file, vulkan in ("redirects.tsv", False), ("vulkan_redirects.tsv", True):
+        write_tsv(out / file, ["name", "va", "patch", "src", "stolen"],
+                  [(n, f"{va:09X}", p, defined[n][1], size) for n, va, size, _, p in redirects
+                   if n.startswith(VULKAN) == vulkan])
     print(f"{opt.build}: {dll.relative_to(ROOT)}, {len(redirects)} functions replaced by {len(set(patches.values()))} "
           f"patches, {len(moved)} symbols taken from the original")
 

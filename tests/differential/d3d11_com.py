@@ -72,6 +72,10 @@ STRUCTS = {
     "RECT": lambda r, va: u32s(r, va, 4), "DXGI_MODE_DESC": lambda r, va: u32s(r, va, 7),
     "DXGI_SWAP_CHAIN_DESC": lambda r, va: u32s(r, va, 11) + (r.m.u64(va + 0x30),) + u32s(r, va + 0x38, 3),
     "D3D11_SUBRESOURCE_DATA": lambda r, va: r.m.u64(va), "GUID": lambda r, va: r.read(va, 16).hex(),
+    "D3D11_QUERY_DESC": lambda r, va: u32s(r, va, 2), "D3D11_RASTERIZER_DESC": lambda r, va: u32s(r, va, 10),
+    "D3D11_DEPTH_STENCIL_DESC": lambda r, va: (*u32s(r, va, 4), r.read(va + 16, 2), *u32s(r, va + 20, 8)),
+    "D3D11_BLEND_DESC": lambda r, va: (*u32s(r, va, 2), *((*u32s(r, va + 8 + 32 * i, 7), r.read(va + 36 + 32 * i, 1))
+                                                          for i in range(8))),
     "D3D11_VIEWPORT": lambda r, va: u32s(r, va, 30), "float": lambda r, va: u32s(r, va, 4),
     **{f"D3D11_{k}_VIEW_DESC": view_desc(k) for k in ("SHADER_RESOURCE", "RENDER_TARGET", "DEPTH_STENCIL",
                                                      "UNORDERED_ACCESS")}}
@@ -90,6 +94,9 @@ def decode(r, params):
         elif t == "void*" and n == "data":  # CheckFeatureSupport's, which it fills
             outs[n] = raw
             values.append(raw != 0)
+        elif plain == "D3D11_INPUT_ELEMENT_DESC":
+            values.append(tuple((r.m.cstr(r.m.u64(at)), *u32s(r, at + 8, 6))
+                                for at in range(raw, raw + 32 * (r.arg(i + 1) & 0xFFFFFFFF), 32)))
         elif t == "const unsigned int*":
             values.append(u32s(r, raw, count) if raw else None)
         elif t.startswith("const ") and plain in STRUCTS:
@@ -193,7 +200,18 @@ def behave(r, interface, method, this, values, outs):
     elif method == "CreateSwapChain":
         return created(r, this, outs, "IDXGISwapChain", pointer=r.m.u64(this + POINTER), output=r.m.u64(this + OUTPUT))
     elif method in ("CreateBuffer", "CreateTexture2D", "CreateTexture3D"):
-        return created(r, this, outs, "ID3D11" + method[6:], desc=values[0])
+        return created(r, this, outs, "ID3D11" + method[6:], desc=values[0], pointer=r.m.u64(this + POINTER))
+    elif method in ("CreateBlendState", "CreateDepthStencilState", "CreateRasterizerState", "CreateInputLayout",
+                    "CreateQuery"):
+        return created(r, this, outs, "ID3D11" + method[6:])
+    elif method == "GetData":  # the query's answers, one after another: the last stays
+        query = values[0]
+        calls = u32s(r, query + CALLS, 1)[0]
+        r.write(query + CALLS, struct.pack("<I", calls + 1))
+        result = u32s(r, query + DESC + 4 * min(calls, 7), 1)[0]
+        if result < 0x80000000 and result != 1:
+            r.write(outs["data"], r.read(query + POINTER, values[2]))
+        return result
     elif method.startswith("Create") and method.endswith("View"):
         return created(r, this, outs, "ID3D11" + method[6:])
     elif method in ("CheckFormatSupport", "CheckMultisampleQualityLevels"):  # the answers, one after another
@@ -220,5 +238,5 @@ FAKES = {address(i, k): fake(i, *m) for i in ("IDXGIOutput", "IDXGISwapChain", "
                                               "ID3D11DeviceContext", "ID3D11ShaderResourceView",
                                               "ID3D11RenderTargetView", "ID3D11DepthStencilView",
                                               "ID3D11UnorderedAccessView", "ID3D11BlendState", "ID3D11InputLayout",
-                                              "ID3D11DepthStencilState", "ID3D11RasterizerState")
+                                              "ID3D11DepthStencilState", "ID3D11RasterizerState", "ID3D11Query")
          for k, m in enumerate(INTERFACES[i])}

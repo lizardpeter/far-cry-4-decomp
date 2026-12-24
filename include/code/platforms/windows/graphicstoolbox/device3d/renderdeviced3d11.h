@@ -47,6 +47,11 @@ public:
     };
     class ReUsePair {
     public:
+        __forceinline ReUsePair(ID3D11Texture2D* texture, uint32 expiryFrame) : m_texture(texture), m_expiryFrame(expiryFrame) {
+            if (texture)
+                texture->GetDesc(&m_desc);
+        }
+
         ID3D11Texture2D* m_texture;
         D3D11_TEXTURE2D_DESC m_desc;
         uint32 m_expiryFrame;
@@ -59,6 +64,7 @@ public:
         uint64 m_size;
         void* m_allocators[2];
 
+        __forceinline void* Get(uint64 i) const { return m_map[m_mapSize <= i ? i - m_mapSize : i]; }  // i from m_offset
         __forceinline void* Front() const { return m_map[m_mapSize <= m_offset ? m_offset - m_mapSize : m_offset]; }
         __forceinline void PopFront() {
             if (!m_size)
@@ -184,10 +190,11 @@ public:
     // Always the immediate context, whatever thread the caller is on. Both of each read the resource's description for a
     // check that isn't in this build.
     template <class Resource, class Desc>
-    __forceinline HRESULT Map(Resource* resource, unsigned int subresource, D3D11_MAP mapType, D3D11_MAPPED_SUBRESOURCE& mapped) {
+    __forceinline HRESULT Map(Resource* resource, unsigned int subresource, D3D11_MAP mapType, D3D11_MAPPED_SUBRESOURCE& mapped,
+                              unsigned int flags = 0) {
         Desc desc;
         resource->GetDesc(&desc);
-        return GetD3D11ImmediateDeviceContext()->Map(resource, subresource, mapType, 0, &mapped);
+        return GetD3D11ImmediateDeviceContext()->Map(resource, subresource, mapType, flags, &mapped);
     }
     void Unmap(ID3D11Buffer* buffer, unsigned int subresource);
     void Unmap(ID3D11Texture2D* texture, unsigned int subresource);
@@ -200,6 +207,7 @@ public:
 private:
     friend void CreateAndInitialize(uint32, uint32, const CPlatformContext&, uint32, MultiSampleType::Enum, unsigned int);
     friend void DestroyDevice();
+    friend class CRenderDeviceVulkan;  // enhanced/vulkan
 
     CRenderDeviceD3D11();
     ~CRenderDeviceD3D11();
@@ -293,6 +301,18 @@ __forceinline DXGI_FORMAT GetShaderResourceFormat(SurfaceFormat::Enum format) { 
     case SurfaceFormat::D32_FLOAT: return DXGI_FORMAT_R32_FLOAT;
     case SurfaceFormat::D32_FLOAT_S8X24_UINT: return DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS;
     default: return nativeSurfaceFormat[format];
+    }
+}
+// One mip level (a DirectX::Image) into a mapped texture, whose rows can be longer or shorter. Our name.
+template <class Image> __forceinline void CopyRows(const D3D11_MAPPED_SUBRESOURCE& mapped, const Image& image) {
+    const uint32 rowPitch = image.rowPitch;
+    const uint32 bytes = mapped.RowPitch < rowPitch ? mapped.RowPitch : rowPitch;
+    char* to = static_cast<char*>(mapped.pData);
+    const unsigned char* from = image.pixels;
+    for (uint32 rows = static_cast<uint32>(image.slicePitch) / rowPitch; rows; --rows) {
+        memcpy(to, from, bytes);
+        from += rowPitch;
+        to += mapped.RowPitch;
     }
 }
 __forceinline SurfaceFormat::Enum GetSurfaceFormat(DXGI_FORMAT format) {  // our name; the first that maps to it

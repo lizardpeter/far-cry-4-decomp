@@ -4,6 +4,8 @@
 #include "code/graphicstoolbox/framerecorder.h"
 #include "code/graphicstoolbox/rendercaps.h"
 #include "code/graphicstoolbox/renderstats.h"
+#include "code/platforms/windows/graphicstoolbox/device3d/renderstatecachenative.h"
+#include "external/directxtex/directxtex.h"
 
 // The Direct3D 11 layer has no source path or line in the original's MAP: the file name is ours, the order the linker's.
 class CConstantBufferPool {
@@ -13,16 +15,6 @@ public:
 namespace NomadMessageBox {
 void SetExclusiveFullscreen(bool exclusive);
 }
-
-struct CRenderStatesNativeObjects {
-    com_ptr<ID3D11BlendState> m_blendState;
-    com_ptr<ID3D11DepthStencilState> m_depthStencilState;
-    com_ptr<ID3D11RasterizerState> m_rasterizerState;
-};
-class CRenderStateCacheNative {
-public:
-    const CRenderStatesNativeObjects& GetRenderStatesNative(uint64 id, const CRenderStates& states);
-};
 
 class CADLManager {  // AMD's display library
 public:
@@ -45,6 +37,10 @@ FC4_EXTERN uint32 D3D11FrameCounter;               // frames presented
 namespace Device3D {
 FC4_EXTERN CCritSection lockSetRenderTarget;
 FC4_EXTERN CCritSection lockSetDepthStencil;
+// std::deque<ReUsePair, ...>::push_back (18018ABB0)
+void PushBack(CRenderDeviceD3D11::SDeque* deque, const CRenderDeviceD3D11::ReUsePair& pair) __asm__(
+    "?push_back@?$deque@UReUsePair@CRenderDeviceD3D11@Device3D@@V?$CMTSafeAllocator@UReUsePair@CRenderDeviceD3D11@Device3D@@"
+    "VCMTSafeHeap@@@@@std@@QEAAXAEBUReUsePair@CRenderDeviceD3D11@Device3D@@@Z");
 const uint32 wmToggledFullscreen = 0x793;  // WM_USER + 0x393; wParam: whether it is full screen now
 
 // PrimitiveType::Enum to Direct3D's. 0 for those it doesn't have.
@@ -977,6 +973,115 @@ void CRenderDeviceD3D11::_BeginFrame() {
     }
     IDeviceObject& device = GetDeviceObject();
     GetStateCache()->CommitRTVDSVVP(device);
+}
+
+// 18018BFC0  A texture to write a mip level through, mapped. One the GPU is done with, or a new one.
+ID3D11Texture2D* CRenderDeviceD3D11::FindStagingTexture(D3D11_MAPPED_SUBRESOURCE& mapped, const D3D11_TEXTURE2D_DESC& desc) {
+    if (m_stagingTextures.m_size) {
+        const uint64 end = m_stagingTextures.m_offset + m_stagingTextures.m_size;
+        for (uint64 i = m_stagingTextures.m_offset; i != end; ++i) {
+            const ReUsePair* pair = static_cast<ReUsePair*>(m_stagingTextures.Get(i));
+            ID3D11Texture2D* texture = pair->m_texture;
+            const D3D11_TEXTURE2D_DESC& other = pair->m_desc;
+            if (other.Width == desc.Width && other.Height == desc.Height && other.MipLevels == desc.MipLevels &&
+                other.ArraySize == desc.ArraySize && other.Format == desc.Format &&
+                other.SampleDesc.Count == desc.SampleDesc.Count && other.SampleDesc.Quality == desc.SampleDesc.Quality &&
+                other.MiscFlags == desc.MiscFlags &&
+                Map<ID3D11Texture2D, D3D11_TEXTURE2D_DESC>(texture, 0, D3D11_MAP_WRITE, mapped,
+                                                           D3D11_MAP_FLAG_DO_NOT_WAIT) >= 0)
+                return texture;
+        }
+    }
+
+    D3D11_TEXTURE2D_DESC stagingDesc = desc;
+    stagingDesc.Usage = D3D11_USAGE_STAGING;
+    stagingDesc.BindFlags = 0;
+    stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    ID3D11Texture2D* texture = nullptr;
+    if (m_d3dDevice->CreateTexture2D(&stagingDesc, nullptr, &texture) < 0)
+        return nullptr;
+    if (Map<ID3D11Texture2D, D3D11_TEXTURE2D_DESC>(texture, 0, D3D11_MAP_WRITE, mapped) < 0) {
+        texture->Release();
+        return nullptr;
+    }
+    const ReUsePair pair(texture, D3D11FrameCounter + 1000);
+    PushBack(&m_stagingTextures, pair);
+    return texture;
+}
+
+// 18018C2C0
+CTexture* CRenderDeviceD3D11::CreateTexture(const void* data, uint32 size, const void* header,
+                                            ColorSpace::Enum colorSpace, uint32 skipMips) {
+    DirectX::ScratchImage unused;
+    DirectX::TexMetadata metadata;
+    if (DirectX::GetMetadataFromDDSMemory(data, size, 0, metadata) < 0)
+        return nullptr;
+
+    if (!(metadata.miscFlags & DirectX::TEX_MISC_TEXTURECUBE) && metadata.dimension != DirectX::TEX_DIMENSION_TEXTURE3D) {
+        // Into a used texture of the same shape, if there is one
+        DirectX::ScratchImage images;
+        if (DirectX::LoadFromDDSMemory(data, size, 0, &metadata, images) < 0)
+            return nullptr;
+        metadata.format = DirectX::MakeTypeless(metadata.format);
+        images.OverrideFormat(metadata.format);
+
+        D3D11_TEXTURE2D_DESC desc = {};
+        desc.Width = metadata.width;
+        desc.Height = metadata.height;
+        desc.MipLevels = metadata.mipLevels;
+        desc.ArraySize = metadata.arraySize;
+        desc.Format = metadata.format;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        uint32 skipped = desc.MipLevels - 1;
+        if (static_cast<int>(skipMips) < static_cast<int>(skipped))
+            skipped = skipMips;
+        D3D11_TEXTURE2D_DESC textureDesc = desc;
+        if (skipped) {
+            textureDesc.Width = desc.Width >> skipped > 1 ? desc.Width >> skipped : 1;
+            textureDesc.Height = desc.Height >> skipped > 1 ? desc.Height >> skipped : 1;
+            textureDesc.MipLevels = desc.MipLevels - skipped;
+        }
+        if (CTexture* texture = FindReusableTexture(textureDesc)) {
+            if (texture->m_nativeResource) {
+                D3D11_TEXTURE2D_DESC stagingDesc = desc;
+                stagingDesc.MipLevels = 1;
+                for (uint32 i = 0; i < metadata.mipLevels; ++i) {
+                    if (i >= skipped) {
+                        const DirectX::Image* image = images.GetImage(i, 0, 0);
+                        D3D11_MAPPED_SUBRESOURCE mapped;
+                        ID3D11Texture2D* staging = nullptr;
+                        if (image->width >= 4 && image->height >= 4)
+                            staging = FindStagingTexture(mapped, stagingDesc);
+                        if (staging) {
+                            CopyRows(mapped, *image);
+                            Unmap(staging, 0);
+                            GetInstance()->_GetD3D11DeviceContext()->CopySubresourceRegion(
+                                texture->m_nativeResource, i - skipped, 0, 0, 0, staging, 0, nullptr);
+                        } else {
+                            GetInstance()->_GetD3D11DeviceContext()->UpdateSubresource(
+                                texture->m_nativeResource, i - skipped, nullptr, image->pixels, image->rowPitch,
+                                image->slicePitch);
+                        }
+                    }
+                    stagingDesc.Width = stagingDesc.Width >> 1 ? stagingDesc.Width >> 1 : 1;
+                    stagingDesc.Height = stagingDesc.Height >> 1 ? stagingDesc.Height >> 1 : 1;
+                }
+                return texture;
+            }
+            delete texture;
+        }
+    }
+
+    CRenderStats::Increment(CRenderStats::GetInstance()->m_textureCreateCount);
+    CTexture* texture = new CTexture;
+    texture->Initialize(data, size, header, colorSpace, skipMips);
+    if (!texture->m_nativeResource) {
+        delete texture;
+        return nullptr;
+    }
+    return texture;
 }
 
 // 18018C870

@@ -24,6 +24,8 @@ class CVertexDeclaration {
 public:
     DUNIA_NEW
 
+    __forceinline CVertexDeclaration() : m_refcount(1), m_inputLayout(nullptr) {}
+
     virtual void Initialize(const VertexDeclarationElement* const elements, uint32 count, const CDataBlob* shader);
     virtual void Set(IDeviceObject& device);
     virtual void AddRef();
