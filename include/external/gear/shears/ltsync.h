@@ -60,9 +60,12 @@ class LTSync {
 public:
     enum WaitOnFiberMode { NoFiberWait, UseFiberWait };
 
+    static const unsigned short kWaitForAll = 0xFFFF;
+
     explicit LTSync(uint32 backlogSize);
     ~LTSync();  // waits for the tasks
     void Schedule(LonerTask* task);
+    void InsertSync();  // tasks scheduled after it start when those before it are done
     // Until less than `total` - `count` tasks remain, or none; ~0 waits for all. Returns how many it slept for.
     unsigned short WaitTasksDone(unsigned short count, uint32 total, WaitOnFiberMode mode);
     uint32 GetRemainingTaskCount();

@@ -20,7 +20,7 @@ Xbox 360 builds of October 2014 (full PDBs) and the PC prototype of September 20
   [online play on an own server](docs/online.md)
 - How the engine works: [frame loop](docs/frame-loop.md), [input](docs/input.md), [camera](docs/camera.md),
   [threads](docs/threads.md), [D3D11 device](docs/device3d.md), [shaders](docs/shaders.md),
-  [objects and data](docs/nomad-objects.md), [serialization](docs/serialization.md),
+  [objects and data](docs/nomad-objects.md), [entities](docs/entities.md), [serialization](docs/serialization.md),
   [libraries](docs/external-libraries.md)
 
 No game files are in this repository.

@@ -1,35 +1,53 @@
-// code/engineservices/entity/entityproxy.h (partial): the counted stand-in that handles hold for an entity, loaded or
-// not. The counter isn't atomic.
+// CEntityProxy: what a handle holds in place of an entity, whether that is loaded or not. All proxies of an ID are in
+// one list, found through a map by ID. The counter isn't atomic: handles belong to the engine thread.
 #pragma once
-#include "fc4.h"
+#include "code/core/mem/dunianew.h"
+#include "code/engineservices/entity/entityid.h"
 
 class CBaseEntity;
 
-class EntityId {
-public:
-    uint64 m_id;  // all ones for none
-
-    __forceinline EntityId() : m_id(~0ull) {}
-    __forceinline bool IsValid() const { return m_id != ~0ull; }
-};
-
 class CEntityProxy {
 public:
-    static CEntityProxy* GetInvalidProxy();
+    ~CEntityProxy();
+
     __forceinline void IncRef() { ++m_refCounter; }
     __forceinline void DecRef() {
         if (--m_refCounter == 0)
             Delete();
     }
 
+    static CEntityProxy* GetEntityProxy(EntityId entityId);  // the ID's first proxy, or a new one without an entity
+    static CEntityProxy* GetEntityProxy(CBaseEntity* entity, EntityId entityId);  // a new one; null for a null entity
+    static CEntityProxy* GetInvalidProxy();                                       // no ID, no entity, never deleted
+
+    static void OnMarkAsGarbage(EntityId entityId, CBaseEntity* entity);
+    static void OnEntityDestroy(EntityId entityId, CBaseEntity* entity);
+    static void OnEntityIdChange(EntityId oldId, EntityId newId, CBaseEntity* entity);
+
+    DUNIA_NEW
+
     EntityId m_entityId;
     uint32 m_refCounter;
-    CBaseEntity* m_entity;
+    CBaseEntity* m_entity;  // null while it isn't loaded
+    CEntityProxy* m_next;   // of the same ID
+    bool m_isGarbage;       // m_entity is on its way out
 
 private:
+    CEntityProxy(CBaseEntity* entity, EntityId entityId, uint32 refCounter);
+    __forceinline CEntityProxy(CBaseEntity* entity, EntityId entityId)
+        : m_entityId(entityId), m_refCounter(0), m_entity(entity), m_next(nullptr), m_isGarbage(false) {}
+
     void Delete();
+
+    typedef ndHashMap<EntityId, CEntityProxy*> ProxyMap;  // our name
+    static ProxyMap* GetProxyMap();
+
+    static ProxyMap* m_entityProxyMap;
+    static CEntityProxy* ms_invalidProxy;
 };
 FC4_OFFSET(CEntityProxy, m_entity, 0x10);
+FC4_OFFSET(CEntityProxy, m_isGarbage, 0x20);
+FC4_SIZE(CEntityProxy, 0x28);
 
 class CSmartEntityProxyPtr {
 public:
@@ -47,17 +65,6 @@ public:
 
     CEntityProxy* m_entityProxy;  // never null
 };
+FC4_SIZE(CSmartEntityProxyPtr, 8);
 
-template <typename T>
-class TEntityHandle {
-public:
-    __forceinline TEntityHandle() : m_entityProxy(CEntityProxy::GetInvalidProxy()) {}
-    __forceinline explicit TEntityHandle(CEntityProxy* proxy) : m_entityProxy(proxy) {}
-    __forceinline TEntityHandle(const TEntityHandle& h) : m_entityProxy(h.m_entityProxy) {}
-    __forceinline ~TEntityHandle() {}
-
-    __forceinline T* GetPtr() const { return reinterpret_cast<T*>(m_entityProxy.m_entityProxy->m_entity); }
-    __forceinline EntityId GetId() const { return m_entityProxy.m_entityProxy->m_entityId; }
-
-    CSmartEntityProxyPtr m_entityProxy;
-};
+#include "code/engineservices/entity/entityhandle.h"

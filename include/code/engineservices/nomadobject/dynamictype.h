@@ -1,21 +1,9 @@
-// The engine's run-time types (partial).
+// The run-time types are in code/core/basic/dynamictype.h. Here: a cast for classes declared without
+// DECLARE_DYNAMIC_TYPE, whose level the compiler doesn't know.
 #pragma once
-#include "code/core/strings/stringid.h"
+#include "code/core/basic/dynamictype.h"
 
-class CDynamicType {
-public:
-    struct SHierarchyInfo {
-        const char* m_typeName;
-        uint32 m_hierarchyLevel;  // how many of m_hierarchy are used
-        uint32 unk_0C;
-        CStringID m_hierarchy[16];  // from CDynamicType's first descendant down to the type itself
-    };
-
-    virtual ~CDynamicType();
-    virtual const SHierarchyInfo* GetHierarchyInfo() const;
-};
-
-// LEVEL: where T is in its own hierarchy.
+// LEVEL: where T is in its own hierarchy, 0 for a root.
 template <typename T, int LEVEL>
 __forceinline T* DynamicCast(CDynamicType* object) {
     if (!object)

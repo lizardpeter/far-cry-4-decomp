@@ -56,7 +56,7 @@ void CPawnBeautifierFirst::RestoreFOV() {
     CTerminal* terminal = CTerminalManager::GetInstance()->GetTerminalFocusedOnEntity(m_pawn->GetEntity().GetId());
     if (!terminal)
         return;
-    if (auto* camera = DynamicCast<CCameraPawnComponent, 5>(terminal->GetCameraMonitor()->GetCamera()))
+    if (auto* camera = DynamicCast<CCameraPawnComponent, 5>(terminal->GetTerminalCameraMonitor().GetCamera()))
         skills.BlendAndRestoreFOV_DEPRECATED(skills.m_baseFOV, skills.m_zoomFOV, camera->GetCurrentFOV(), m_blendOutFOVTime);
 }
 
@@ -65,7 +65,7 @@ void CPawnBeautifierFirst::UpdateSnapAtTarget(float deltaTime, ndAngle3<float>& 
     if (m_snapLookAtTimer < m_snapLookAtDuration && m_snapLookAtTimer >= m_snapDelayBeforeStart &&
         m_snapLookAtTarget.GetPtr()) {
         float share = Clamp01(m_snapLookAtTimer / m_snapLookAtDuration);
-        ndVec_tpl<float, 3> to = m_snapLookAtTarget.GetPtr()->GetWorldMatrix().TransformPoint(m_snapLookAtOffset);
+        ndVec_tpl<float, 3> to = m_snapLookAtTarget.GetPtr()->GetMatrix().TransformPoint(m_snapLookAtOffset);
         ndVec_tpl<float, 3> from;
         m_pawn->GetBody().GetBodyPartPos(CPawnBody::BONE_CAMERA, from);
         float x = to.x - from.x, y = to.y - from.y, z = to.z - from.z;
@@ -136,7 +136,7 @@ ndAngle3<float> CPawnBeautifierFirst::ComputeLookAngles(float deltaTime) {
                 }
                 if (m_pawn->GetDistanceToImpact() >= m_minDistanceToGroundForFOVShift) {
                     CPawnSkills& skills = m_pawn->GetSkills();
-                    auto* camera = DynamicCast<CCameraPawnComponent, 5>(terminal->GetCameraMonitor()->GetCamera());
+                    auto* camera = DynamicCast<CCameraPawnComponent, 5>(terminal->GetTerminalCameraMonitor().GetCamera());
                     if (camera && pitch <= m_minCameraAngleForFOVShift) {
                         float share = Clamp01((pitch - m_minCameraAngleForFOVShift) /
                                               (m_maxCameraAngleForFOVShift - m_minCameraAngleForFOVShift));

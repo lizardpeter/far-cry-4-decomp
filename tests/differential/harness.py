@@ -357,9 +357,9 @@ class Machine:
             image = image or self.recon
             data, at, found = image.data, v - image.base, None
             text = data[at:data.find(b"\0", at)]
-            if at and data[at - 1] == 0 and (v in self.copies or image.rdata[0] <= at < image.rdata[1]):
+            if at and (v in self.copies or image.rdata[0] <= at < image.rdata[1]):  # what lies before it needn't be a string
                 if not text:
-                    found = self.empty_literal
+                    found = self.empty_literal if data[at - 1] == 0 else None
                 elif all(32 <= c < 127 for c in text):
                     i = self.original.data.find(b"\0" + text + b"\0", self.original.rdata[0])
                     found = self.original.base + i + 1 if i >= 0 else None

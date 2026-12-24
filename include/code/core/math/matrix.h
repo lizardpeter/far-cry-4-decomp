@@ -9,6 +9,14 @@ struct Matrix44_tpl {
 
     __forceinline Matrix44_tpl() {}
     Matrix44_tpl(const Gear::Quaternion4<F>& q);
+    Matrix44_tpl(const Gear::Quaternion4<F>& q, const ndVec_tpl<F, 3>& t);
+    __forceinline bool operator==(const Matrix44_tpl& mat) const {
+        for (int i = 0; i < 4; ++i) {
+            if (!(m[i].x == mat.m[i].x && m[i].y == mat.m[i].y && m[i].z == mat.m[i].z && m[i].w == mat.m[i].w))
+                return false;
+        }
+        return true;
+    }
 
     __forceinline ndVec_tpl<F, 3> GetRow(int i) const { return ndVec_tpl<F, 3>(m[i].x, m[i].y, m[i].z); }
     __forceinline void SetRow(int i, const ndVec_tpl<F, 3>& v) {

@@ -64,6 +64,10 @@ public:
     T* Erase(uint64 i);
     __forceinline T& PushBackEmpty();
     __forceinline T* LessItemsCopy(T* i, uint64 n);
+    __forceinline T* LessItemsNative(T* i, uint64 n) {  // for elements that are plain bytes (our name)
+        CodeNative code(*this);
+        return (T*)code.LessItemsCopy((unsigned char*)i, n);
+    }
     __forceinline T* Insert(T* i, const T& value) { return new (MoreItems(i, 1)) T(value); }
     template <class Iterator> T* InsertRangeHelper(T* i, Iterator first, Iterator last, Meta::ID<1>);
     template <class Iterator> __forceinline T* Insert(T* i, Iterator first, Iterator last) {

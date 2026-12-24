@@ -29,9 +29,10 @@ for dll, names in {
         "d3d11": """
             D3D11CreateDevice""",
         "kernel32": """
-            CreateThread DeleteCriticalSection DeleteFileW EnterCriticalSection ExitProcess
-            GetCurrentProcessId GetStdHandle GetTickCount InitializeCriticalSection LeaveCriticalSection
-            QueryPerformanceCounter QueryPerformanceFrequency SetThreadPriority WaitForMultipleObjects""",
+            CreateDirectoryW CreateThread DeleteCriticalSection DeleteFileW EnterCriticalSection ExitProcess
+            FindClose FindFirstFileW GetCurrentProcessId GetStdHandle GetTickCount InitializeCriticalSection
+            LeaveCriticalSection MultiByteToWideChar QueryPerformanceCounter QueryPerformanceFrequency
+            RemoveDirectoryW SetThreadPriority WaitForMultipleObjects WideCharToMultiByte""",
         "user32": """
             CreateWindowExA DefWindowProcA DestroyWindow DispatchMessageA GetClientRect GetForegroundWindow
             GetMonitorInfoA GetSystemMetrics GetWindowLongPtrA GetWindowThreadProcessId MonitorFromWindow
@@ -54,7 +55,7 @@ def main():
         defined = {n for o in objs for n, _ in nm(o, "--defined-only")}
         wanted = {n.removeprefix("__imp_") for o in objs for n, _ in nm(o, "--undefined-only") if n not in defined}
         libs = {}
-        for name in sorted(n for n in wanted if n[0].isalpha()):  # others are the linker's to complain about
+        for name in sorted(n for n in wanted if n[0].isalpha() and "$" not in n):  # others are the linker's to complain about
             if name not in DLLS:
                 sys.exit(f"{program}: which DLL is {name} in?")
             libs.setdefault(DLLS[name], []).append(name)

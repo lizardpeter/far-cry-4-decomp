@@ -8,6 +8,8 @@ public:
     CPathID();
     CPathID(uint64 id);
     __forceinline uint64 GetUniqueID() const { return m_value; }
+    __forceinline bool IsValid() const { return m_value != ~0ull; }
+    __forceinline bool operator==(const CPathID& other) const { return m_value == other.m_value; }
     CPathID(const char* path);
     CPathID(const char* path, EFormat format);
     void SetContent(const char* path);

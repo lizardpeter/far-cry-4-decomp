@@ -139,6 +139,7 @@ void AdaptiveLock::Unlock() { LeaveCriticalSection(_impl); }
 
 #define ORIGINAL(alias, name, function) extern "C" void* const alias __asm__("__imp_original$" name) = (void*)(function)
 #define IMPORT(alias, name, object) extern "C" void* const alias __asm__("__imp_" name) = (void*)(object)
+ORIGINAL(g_removeSubFat, "?RemoveSubFat@CNomadArchive@@QEAAXAEBVCPathID@@@Z", nullptr);  // not called here
 
 static volatile long s_callbacks;
 static void OutOfMemory(unsigned int, const char*) { _InterlockedIncrement(&s_callbacks); }
