@@ -2116,7 +2116,9 @@ pc_proto	180B5E3F0	compiles	src/code/engineservices/input/hid/hidinputmappercont
 pc_proto	180B5E520	matches	src/code/core/thread/thread.cpp	
 pc_proto	180B68090	matches	src/code/engineservices/nomadobject/membertemplates.cpp	
 pc_proto	180B810F0	matches	src/code/platforms/windows/graphicstoolbox/device3d/renderdeviced3d11.cpp	
+pc_proto	180BCDDB0	matches	src/code/game/pawn/pawnbody.cpp	
 pc_proto	180BCE1D0	matches	src/code/core/basic/dynamictypefactory.cpp	
+pc_proto	180BD11E0	matches	src/code/game/pawn/pawnbody.cpp	
 pc_proto	180BD4800	compiles	src/code/game/camera/camerapawncomponent.cpp	
 pc_proto	180C2D200	compiles	src/code/engineservices/nomaddb/nomaddbobjectnamed.cpp	
 pc_proto	180C2D6C0	matches	src/code/game/pawn/pawninputlistener.cpp	
@@ -2183,8 +2185,11 @@ pc_proto	180D28BF0	matches	src/code/game/weapons/weapon.cpp
 pc_proto	180D2C4D0	matches	src/code/game/weapons/weaponfirebulletstrategy.cpp	
 pc_proto	180D2C510	matches	src/code/game/weapons/weaponfirebulletstrategy.cpp	
 pc_proto	180D388F0	matches	src/code/engineservices/nomadobject/membertemplates.cpp	
+pc_proto	180D4F180	matches	src/code/game/weapons/weaponfirebulletsetupshot.cpp	
 pc_proto	180D4FAE0	matches	src/code/game/weapons/weaponfirebulletstrategy.cpp	
 pc_proto	180D4FB00	matches	src/code/game/weapons/weaponfirebulletstrategy.cpp	
+pc_proto	180D5D480	matches	src/code/game/weapons/weaponfirebulletsetupshot.cpp	
+pc_proto	180D766C0	matches	src/code/game/weapons/weaponfirebulletstrategy.cpp	
 pc_proto	180D808B0	matches	src/code/game/weapons/weapon.cpp	
 pc_proto	180D91270	matches	src/code/core/file/archive.cpp	
 pc_proto	180D931F0	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
