@@ -13,7 +13,8 @@
     X(int,   refresh_rate,     0,       0,      1000,    "Refresh rate in exclusive full screen, in Hz. 0 is the highest the monitor offers at the chosen resolution") \
     X(int,   vsync,            0,       0,      1,       "Vertical synchronisation") \
     X(int,   late_latch,       1,       0,      1,       "Turn the view by the newest mouse movement just before the frame is drawn") \
-    X(int,   reflex,           1,       0,      2,       "NVIDIA Reflex: 0 off, 1 on, 2 on with boost")
+    X(int,   reflex,           1,       0,      2,       "NVIDIA Reflex: 0 off, 1 on, 2 on with boost") \
+    X(int,   renderer,         0,       0,      1,       "0: Direct3D 11. 1: Vulkan, not finished yet")
 
 struct EnhancedSettings {
 #define X(type, name, initial, lowest, highest, text) type name;

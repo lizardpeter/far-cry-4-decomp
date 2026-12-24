@@ -11,3 +11,5 @@
 // A line in fc4_enhanced.log, next to the game's exe.
 void EnhancedLog(const char* text);
 void EnhancedLog(const char* text, uint64 hex);
+// The folder of this DLL, with a backslash at its end.
+const wchar_t* EnhancedFolder();

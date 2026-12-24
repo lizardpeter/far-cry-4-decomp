@@ -30,6 +30,8 @@ public:
     uint32 m_GPUMaxBufferedFrames;  // read by CGPUTiming, not by the device
     unsigned char unk_118[0x1bc - 0x118];
     bool m_useTrippleBuffering;  // "UseTrippleBuffering" [sic]
+    unsigned char unk_1bd[0xadc - 0x1bd];
+    uint32 m_use16BitDepth;  // our name: depth biases are for a 16-bit depth buffer then, not a 24-bit one
 
 protected:
     FC4_EXTERN_MEMBER CRenderConfig* ms_instance;
@@ -38,5 +40,6 @@ FC4_OFFSET(CRenderConfig, m_startFullscreen, 0x28);
 FC4_OFFSET(CRenderConfig, m_refreshRate, 0x40);
 FC4_OFFSET(CRenderConfig, m_forceWidescreenLetterbox, 0x48);
 FC4_OFFSET(CRenderConfig, m_fovScaleFactor, 0x54);
+FC4_OFFSET(CRenderConfig, m_use16BitDepth, 0xadc);
 FC4_OFFSET(CRenderConfig, m_GPUMaxBufferedFrames, 0x114);
 FC4_OFFSET(CRenderConfig, m_useTrippleBuffering, 0x1bc);

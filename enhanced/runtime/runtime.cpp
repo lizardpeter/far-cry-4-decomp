@@ -32,6 +32,7 @@ struct Redirect {
     const void** original;         // receives a callable original, or null
     const wchar_t* patch;          // its id in records/patches.tsv
     const char* name;
+    unsigned int renderer;         // the renderer (settings.h) it is for, ~0 for any
 };
 extern "C" {
 extern const Redirect fc4_redirects[];
@@ -52,6 +53,8 @@ static void Join(wchar_t* out, const wchar_t* folder, const wchar_t* file) {
     while ((*out++ = *file++)) {
     }
 }
+
+const wchar_t* EnhancedFolder() { return g_folder; }
 
 void EnhancedLog(const char* text) {
     if (!g_log || g_log == (HANDLE)~0ull)
@@ -159,6 +162,8 @@ static void Install(unsigned char* image) {
 
     for (unsigned int i = 0; i < fc4_redirect_count; ++i) {
         const Redirect& r = fc4_redirects[i];
+        if (r.renderer != ~0u && r.renderer != (unsigned int)g_settings.renderer)
+            continue;
         if (!GetPrivateProfileIntW(L"patches", r.patch, 1, g_ini)) {
             EnhancedLog("switched off in fc4_enhanced.ini:");
             EnhancedLog(r.name);

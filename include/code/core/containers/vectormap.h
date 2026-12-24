@@ -9,6 +9,14 @@ template <class A, class B> struct Pair {
 };
 template <class T> struct LessThan;
 
+// How a key is passed: numbers by value (our name).
+template <class T> struct ndMapKey {
+    using Type = const T&;
+};
+template <> struct ndMapKey<uint64> {
+    using Type = uint64;
+};
+
 template <class T, class Less, class Lock, class Container> class ndVectorSet {
 public:
     Container data;
@@ -24,7 +32,8 @@ public:
     __forceinline ndVectorMap() {}
     __forceinline value_type* End() { return data.data.End(); }
     __forceinline const value_type* End() const { return data.data.End(); }
-    value_type* Find(const Key& key);  // End() when there is none
+    value_type* Find(typename ndMapKey<Key>::Type key);  // End() when there is none
+    Value& operator[](typename ndMapKey<Key>::Type key);
     __forceinline const value_type* Find(const Key& key) const {
         const value_type* begin = data.data.Begin();
         int count = (int)data.data.Size();
