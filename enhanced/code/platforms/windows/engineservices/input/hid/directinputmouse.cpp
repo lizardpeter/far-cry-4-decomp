@@ -3,6 +3,7 @@
 // The Windows cursor, which menus use, is treated as in the original.
 #include "code/platforms/windows/engineservices/input/hid/directinputmouse.h"
 #include "input/raw_input.h"
+#include "present/reflex.h"
 
 FC4_CRT HWND GetForegroundWindow();
 FC4_CRT int GetSystemMetrics(int index);
@@ -49,6 +50,7 @@ bool DirectInputMouse::Acquire(HWND window, bool acquireMouse) {
     for (uint32 b = 0; b < sizeof(s_buttons) / sizeof(s_buttons[0]); ++b)
         s_buttons[b].seen = RawInput::GetChanges(RawInput::BUTTON_LEFT + b);
     RawInput::SetGameMotion({s_motion, true});
+    EnhancedReflexMarker(kReflexInputSample);
     m_isAcquired = true;
     if (m_isExclusive)
         ClipCursorToWindow();
@@ -107,6 +109,7 @@ long DirectInputMouse::UpdateDeviceState(uint32 frame) {
     state.lY = Take(s_motion.y, motion.y);
     s_motion.time = motion.time;
     RawInput::SetGameMotion({s_motion, true});
+    EnhancedReflexMarker(kReflexInputSample);
 
     // Whole notches: fine wheels report parts of one, which no binding would react to. Between two turns the wheel rests
     // for a frame, so that a binding for a press gets each.

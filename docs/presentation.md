@@ -79,8 +79,8 @@ own resolution (P0047).
 
 | Call | Thread | By |
 |---|---|---|
-| `EnhancedReflexBeginFrame`: sleep, frame number, simulation start | engine, start of frame | **the frame limiter; still to be connected** |
-| `EnhancedReflexMarker(kReflexInputSample)` | engine, where the mouse is read | **still to be connected** |
+| `EnhancedReflexBeginFrame`: sleep, frame number, simulation start | engine, start of frame | the frame limiter (P0031) |
+| `EnhancedReflexMarker(kReflexInputSample)` | engine, where the mouse is read | P0020 |
 | `EnhancedReflexHandOver`: simulation end | engine, before the render task starts | P0045 |
 | submission and present markers | render | P0043, P0044 |
 

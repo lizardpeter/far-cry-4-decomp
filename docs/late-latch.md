@@ -58,15 +58,20 @@ Not the pawn's camera; a blend from another camera; a script's look-at, also whi
 in first person; a frame in which the camera wasn't updated (pause); `late_latch=0`; and whatever `LatchTurnPerCount`
 says no to. Then every byte is the original's.
 
-## Connecting the input
+## The input
 
-`enhanced/latch/latch_input.cpp` is a stand-in: no counts, no view of the mouse's. The three functions of `latch_input.h`:
+`enhanced/latch/latch_input.cpp`:
 
-| Function | To return |
+| Function | Returns |
 |---|---|
-| `LatchCountsSoFar` | The raw input thread's running totals (`RawInput::GetMotion`). Called on the render thread, so an atomic read of both |
-| `LatchCountsTaken` | The same totals at the moment `CInput::Update` took them for this frame, including movement that it dropped (`RawInput::GetGameMotion().taken`) |
-| `LatchTurnPerCount` | Radians for a count, with sign: positive yaw is left, positive pitch up, so with normal settings both are negative. With sensitivity (`GetMouseDegreesPerCount`), inversion, aiming and all other factors of `ProcessLook` and `UpdateLook`. How far the view may still turn each way (`ComputeLookAngles` 180B27630). False with menus and wheels, locked look (`m_lookLocked`, `m_blockLook…`), a stick or hat in use, vehicles, mounted weapons, and while the game doesn't take the mouse (`isTaking`) |
+| `LatchCountsSoFar` | The raw input thread's running totals (`RawInput::GetMotion`), on the render thread |
+| `LatchCountsTaken` | The same totals when the simulation's mouse took them for this frame (`RawInput::GetGameMotion().taken`) |
+| `LatchTurnPerCount` | Radians for a count: `GetMouseDegreesPerCount` with inversion, and the room left to the limits of the pitch in `ComputeLookAngles` 180B27630. While recoil is left, no turn down, because that takes back the recoil first |
+
+It says no while the game doesn't take the mouse, and unless the mouse had this pawn's view in this frame's `UpdateLook`:
+so not in menus and wheels, with a stick, at mounted weapons, with the look locked or on a hat, or while an aiming helper
+turns it. Also where the yaw has limits (seats, ladders, scripts). `tests/enhanced/test_aim.py` compares it with what the
+simulation makes of the same counts one frame later.
 
 Two things to check in the game: that the camera bone pitches by exactly the pawn's pitch (it goes through the animation
 tree), and that only weapon and hands are drawn with the second set of constants.
