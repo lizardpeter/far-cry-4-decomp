@@ -125,3 +125,18 @@ void DestroyArchive(CNomadArchive* self) {
     }
     OriginalDestructor(self);
 }
+
+FC4_ORIGINAL(void, OriginalRemoveSubFat, "?RemoveSubFat@CNomadArchive@@QEAAXAEBVCPathID@@@Z", CNomadArchive* self,
+             const CPathID& subFatId);
+
+// P0119 (B0064). 180007F60
+// The original doesn't look whether there is such a part: then it removes what lies behind the last one.
+void CNomadArchive::RemoveSubFat(const CPathID& subFatId) {
+    m_subFatSection.Lock();
+    bool found = false;
+    for (const SSubFat* it = m_subFats.Begin(); it != m_subFats.End() && !found; ++it)
+        found = it->m_id.m_value == subFatId.m_value;
+    if (found)
+        OriginalRemoveSubFat(this, subFatId);  // the lock can be taken again by its owner
+    m_subFatSection.Unlock();
+}

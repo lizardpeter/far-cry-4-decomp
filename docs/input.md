@@ -113,8 +113,12 @@ has taken: the counts since then are `GetMotion() - GetGameMotion().taken`, to b
 - **Which button is primary** follows Windows' setting, as with DirectInput. Raw input reports the physical ones.
 - **Right-hand keys.** Right Ctrl, Shift and Alt, keypad Enter and the key next to left Shift have inputs of their own (HID
   usages E4, E5, E6, 58, 64) and, as in the original, are their twins too. Once a control reads one of them it stops being the
-  twin. The shipped action maps have none, and the game's key binding screen (`CFCXOptionUI::UpdateNotification` 1814AC980)
-  only listens to a list of 94 keys without them, so for now it takes an edited action map.
+  twin. The shipped action maps have none. The options menu can bind them (P0118): the game's screen
+  (`CFCXOptionUI::UpdateNotification` 1814AC980) asks for 94 keys without them, so ours looks first whether one of these was
+  pressed. Their names in the profile are the game's (`KB.RCONTROL`), but for `KB.NUMPADENTER`, which the original wouldn't
+  know. The menu shows them with the pictures the game has for them; those of the right-hand keys may look like the left ones'.
+- **XInput** (P0117): a slot without a pad is looked at once a second, one slot every quarter of a second. The original asks
+  all four in every frame, for which Windows searches for a pad each time.
 - Tab is hidden while Shift is down only if Steam's overlay is loaded (the original always hides it). F2 is as before.
 
 A device that is lost no longer makes the driver enumerate everything (P0021): it is marked as gone, the others are read on,

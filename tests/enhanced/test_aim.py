@@ -55,7 +55,7 @@ def quick_return():
 def replaced(m):
     """The functions of the look's own patches."""
     REPLACED.update(r["name"] for r in read_tsv(ROOT / "build/pc_proto/enhanced/redirects.tsv")
-                    if r["patch"] in ("P0006", "P0010", "P0011", "P0012"))
+                    if r["patch"] in ("P0006", "P0010", "P0011", "P0012", "P0115", "P0116"))
 
 
 def forget_translations(m):
@@ -283,6 +283,7 @@ def stick_only(inputs):
             if w.m.read(args[0] + 0xE8, 1) != b"\0":
                 w.write(args[0] + 0xE8, b"\0")
             w.write(args[0] + 0xAC, struct.pack("<ff", 1e18, 1e18))  # nothing to average with (test_frame_rate.py)
+            w.write(args[0] + 0xE6, b"\1")  # the stick's value is this frame's (test_look_elsewhere.py)
             return args
         return setup
     return [build(i) for i in inputs[::2]]

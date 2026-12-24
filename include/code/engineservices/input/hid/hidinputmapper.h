@@ -6,7 +6,7 @@ class CStringID;
 
 namespace HID {
 struct IInputUpdateNotification {
-    virtual void OnInputUpdate() = 0;  // our name
+    virtual void UpdateNotification() = 0;
 };
 
 class InputMapper : public InputManager {

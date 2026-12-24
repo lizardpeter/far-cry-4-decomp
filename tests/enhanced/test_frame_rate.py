@@ -159,6 +159,7 @@ def stick(call):
     def turned(fps, original, mouse=0):
         with Session(call) as s:
             va = look.scene(s.w, mouse=mouse, angles=(0.0, 0.0, 0.0))
+            s.w.write(va + 0xE6, b"\1")  # the stick is moved in this frame
             pawn = s.m.u64(va + 0x188)
             data = s.m.u64(pawn + 0x70)
             for i in range(1, round(0.5 * fps) + 1):
@@ -173,6 +174,7 @@ def stick(call):
     for original, expect in ((False, 0.01), (True, 0.005)):
         with Session(call) as s:
             va = look.scene(s.w, look=(0.0, 1.0), mouse=0, angles=(0.0, 0.0, 0.0))
+            s.w.write(va + 0xE6, b"\1")
             s.run(LOOK, [va, ("f", F(0.01))], original=original)
             yaw = s.f32(s.m.u64(s.m.u64(va + 0x188) + 0x70) + 0x400 + 0x94)
             assert abs(-yaw / math.pi - expect) < 1e-5
@@ -236,6 +238,12 @@ def inputs(name):
     return next(c for m in (faithful, camera, look, timers) for c in m.CASES if c["name"] == name)["inputs"]
 
 
+def moved(w):
+    args = look.update(look=(0.1, -0.2), last=(0.05, 0.1), mouse=1)(w)
+    w.write(args[0] + 0xE6, b"\1")
+    return args
+
+
 ANGLES, VECTOR, GROUND = (c["name"] for c in faithful.CASES[:3])
 # without a time constant, and a frame time whose inverse is exact
 AT_ONCE = [i for i in faithful.DAMP if i[3][1] == 0 and i[4][1] in (0.0, 2.0)]
@@ -248,7 +256,7 @@ CASES = [
     like(DESPAWN, check=despawning, same=[lambda w, g=g: [timers.timer(w)] and faithful.spawns(g, 0)(w) for g in ([], [3])]),
     {"name": RAGDOLL, "ret": "void", "fakes": RAGDOLL_FAKES, "check": ragdoll},
     like(OBSTRUCTION, check=obstruction),
-    like(LOOK, check=stick, same=[look.update(look=(0.1, -0.2), last=(0.05, 0.1), mouse=1)]),
+    like(LOOK, check=stick, same=[moved]),
     like(TARGETS, check=first_target, same=inputs(TARGETS)[:4] + inputs(TARGETS)[6:9]),
     like(EXPIRE, check=expire),
 ]

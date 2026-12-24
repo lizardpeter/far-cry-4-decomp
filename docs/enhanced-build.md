@@ -34,6 +34,15 @@ mouse moves: [sensitivity.md](sensitivity.md).
 P0020 reads mouse and keyboard with raw input on a thread of its own, at any polling rate and without a fallback to the
 cursor ([input.md](input.md)). The log says `raw input: mouse` once it is registered.
 
+## Paths
+
+The engine's paths are UTF-8. `CNativeFileSystem` handed them to Windows' ANSI functions; P0112 converts them
+(`enhanced/files/widepath.h`), so a user name or an installation directory can have any characters. New code that opens a file
+by an engine path has to use `WidePath` too. Paths still go through buffers of 260 bytes in some callers: a path that is
+longer isn't opened (P0111), with a line in the log. Not covered: Gear's `DiskDevice` (`CreateFileA`; whether the sound library
+opens game files with it wasn't traced), and the map path given to the map editor. Bink videos get the ANSI or the short name.
+Tested in the emulator, and the conversion on Wine (`tests/enhanced/native/files_test.cpp`); no game was run.
+
 ## Adding a change
 
 1. The original function should be in `src/` and `matches`, so that a change isn't confused with a mistake.

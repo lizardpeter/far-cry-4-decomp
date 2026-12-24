@@ -52,3 +52,9 @@ USER32.dll	GetRawInputBuffer
 USER32.dll	GetMessageA
 USER32.dll	GetAsyncKeyState
 USER32.dll	MapVirtualKeyA
+KERNEL32.dll	GetFileAttributesW
+KERNEL32.dll	SetFileAttributesW
+KERNEL32.dll	GetFileAttributesExW
+KERNEL32.dll	CopyFileW
+KERNEL32.dll	MoveFileW
+KERNEL32.dll	GetShortPathNameW

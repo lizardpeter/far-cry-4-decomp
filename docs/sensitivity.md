@@ -73,16 +73,22 @@ None turns the view for the mouse.
 | `CPawnInputListener` 180C568D0: on foot, swimming, vehicles, animals | `look` | see above | exact |
 | `CMountedWeaponInputListener` 180CE9F70, 180CFBB80 | `look_mw` | counts times frame time: 17 times slower at 1,000 fps than at 60 | exact (P0011); the spread from turning is as before |
 | `CCameraThirdInputListener` 180872D50 | `look`, `killcam_look` | times frame time, nearly nothing | exact (P0012), without `ads_sensitivity`; Y isn't inverted, as before |
-| `CSpectatorInputListener` 180DE1380 (multiplayer) | `killcam_look` | times frame time | unchanged |
+| `CSpectatorInputListener` 180DE1380 (multiplayer) | `killcam_look` and one whose name isn't known | times frame time | exact (P0116), without `ads_sensitivity` |
+| `CVehicleInputListener` 180C97040, a vehicle's own view | `mouse_look`, which the shipped map doesn't send | times frame time | exact (P0115) |
+| `CPawnInputListener::UpdateCameraOffset` 180C39DB0, while a script holds the pawn | `look` | times frame time | exact (P0116) |
 | `CCameraThirdVehicle`, `Orbital`, `Free`, `Spectator`, `Overview`, `SW` listeners, map editor | `camera_look` | times frame time where read (vehicle camera) | unchanged: priority `Cinema` |
 | `CMortarInputListener` 180D1DC80 | `look` | moves a point on the ground, times frame time | unchanged; it isn't a view that turns |
 | `CWorldMapInputListener` 181314210 | `mouse_map_move` | drags the map | unchanged |
 | `CFCXFireMainHudUI` 1812084C0 | `UpdateRightStick` | picks a wheel's slot | unchanged |
 | Menus | | the Windows cursor | unchanged |
 
-`CVehicleInputListener` 180C97630 has a mouse look of its own for a third-person vehicle view (signal `mouse_look`, also times
-frame time). The shipped input map doesn't send it. While a script lets the player look around without turning the pawn,
-`UpdateCameraOffset` 180C39DB0 multiplies the mouse by the frame time too; that is unchanged.
+**In vehicles** the shipped map sends `look`, as on foot, to `CPawnInputListener`, so P0010 already made that view exact.
+`CPawnBeautifierRidableEntity::ComputeLookAngles` 180B5A810 takes the pawn's wanted angles less those of the vehicle one frame
+before, and adds the vehicle's turn; for the player's own pawn nothing on that way smooths them. `mouse_look` would come on
+top, in `ComputeCamLookAngles` 180B56980. Gliders, the gyrocopter and elephants have no mouse look of their own.
+
+`look` of a stick: a value from an earlier frame no longer turns the view while the look is locked or no action comes (B0179,
+in P0010's `UpdateLook`).
 
 ## Tested
 
@@ -102,6 +108,8 @@ the controls to the pawn's effective angles. HID, services, animation and physic
 The original, with a curve like the shipped one and menu sensitivity 0.85, turns by 8, 9 and 69 degrees for the same counts at 1, 10 and
 100 a frame. CI runs a tenth of a turn at 1 and 7 counts; `FC4_FULL_TURN=1` runs all of it. Sway leaves the view off by its own
 momentary amount, never more. Mounted weapons are within 0.0005 degrees in 10.
+
+`tests/enhanced/test_look_elsewhere.py` does the same for P0115 and P0116, in the emulator only.
 
 Not tested: that the camera shows the effective pitch exactly. Yaw is the entity's orientation, but pitch goes through the
 animation tree ([camera.md](camera.md), step 4), and that part was only read.
