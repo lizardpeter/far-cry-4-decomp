@@ -1,0 +1,325 @@
+//! The server's socket and connections. One thread does everything but checking passwords, which another does because
+//! each takes tens of milliseconds.
+
+use crate::accounts::{Account, Accounts, Error};
+use crate::services::{self, Outcome, Player, Services};
+use rdv::cipher;
+use rdv::endpoint::Endpoint;
+use rdv::packet::{Kind, Packet, ACK, RENDEZVOUS};
+use rdv::wire::Uuid;
+use std::collections::hash_map::RandomState;
+use std::collections::HashMap;
+use std::hash::BuildHasher;
+use std::io;
+use std::net::{IpAddr, SocketAddr, UdpSocket};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+const MOST_CONNECTIONS: usize = 1024;
+const MOST_FROM_ONE_ADDRESS: usize = 32;
+/// How long a connection may stay without a login.
+const TIME_TO_LOG_IN: Duration = Duration::from_secs(20);
+/// Wrong passwords from one address before it has to wait, and for how long.
+const MOST_FAILURES: u32 = 8;
+const PENALTY: Duration = Duration::from_secs(60);
+const MOST_LOGINS_WAITING: usize = 64;
+const TICK: Duration = Duration::from_millis(20);
+
+pub struct Settings {
+    /// The word both sides put in the checksum. It keeps other programs' packets out, not people.
+    pub access_key: String,
+    /// An unknown name makes a new account at its first login.
+    pub new_accounts: bool,
+}
+
+type Peer = (SocketAddr, u8);
+
+struct Connection {
+    endpoint: Endpoint,
+    since: Instant,
+    /// tells this connection from an earlier one of the same peer
+    number: u64,
+    who: Option<Uuid>,
+    checking: bool,
+}
+
+struct Check {
+    peer: Peer,
+    number: u64,
+    id: u32,
+    name: String,
+    password: String,
+}
+
+struct Checked {
+    peer: Peer,
+    number: u64,
+    id: u32,
+    account: Option<Account>,
+}
+
+pub struct Host {
+    socket: UdpSocket,
+    seed: u32,
+    /// the secret of the connection signatures, new at every start
+    secret: RandomState,
+    connections: HashMap<Peer, Connection>,
+    services: Services,
+    failures: HashMap<IpAddr, (u32, Instant)>,
+    checks: Option<SyncSender<Check>>,
+    checked: Receiver<Checked>,
+    checker: Option<JoinHandle<()>>,
+    connected: u64,
+}
+
+fn check(accounts: &Accounts, job: &Check, new_accounts: bool) -> Result<Option<Account>, Error> {
+    if let Some(account) = accounts.verify(&job.name, &job.password)? {
+        return Ok(Some(account));
+    }
+    if new_accounts {
+        return match accounts.create(&job.name, &job.password) {
+            Ok(account) => Ok(Some(account)),
+            Err(Error::Refused(_)) => Ok(None),
+            Err(e) => Err(e),
+        };
+    }
+    Ok(None)
+}
+
+impl Host {
+    pub fn new(socket: UdpSocket, accounts: Accounts, settings: Settings) -> io::Result<Host> {
+        socket.set_read_timeout(Some(TICK))?;
+        let (checks, jobs) = sync_channel::<Check>(MOST_LOGINS_WAITING);
+        let (results, checked) = sync_channel(MOST_LOGINS_WAITING * 2);
+        let new_accounts = settings.new_accounts;
+        let checker = std::thread::spawn(move || {
+            for job in jobs {
+                let account = check(&accounts, &job, new_accounts).unwrap_or_else(|e| {
+                    eprintln!("login: {e}");
+                    None
+                });
+                if results.send(Checked { peer: job.peer, number: job.number, id: job.id, account }).is_err() {
+                    return;
+                }
+            }
+        });
+        Ok(Host {
+            socket,
+            seed: cipher::seed(&settings.access_key),
+            secret: RandomState::new(),
+            connections: HashMap::new(),
+            services: Services::default(),
+            failures: HashMap::new(),
+            checks: Some(checks),
+            checked,
+            checker: Some(checker),
+            connected: 0,
+        })
+    }
+
+    pub fn run(&mut self, stop: &AtomicBool) -> io::Result<()> {
+        let mut buffer = vec![0; 1 << 16]; // any datagram fits: on Windows a cut one is an error
+        let mut next_tick = Instant::now();
+        while !stop.load(Ordering::Relaxed) {
+            match self.socket.recv_from(&mut buffer) {
+                Ok((n, from)) => {
+                    let now = Instant::now();
+                    for packet in Packet::decode_all(&buffer[..n], self.seed) {
+                        self.receive(packet, from, now);
+                    }
+                }
+                // on Windows a peer that is gone shows as an error of the next receive
+                Err(e) if matches!(
+                    e.kind(),
+                    io::ErrorKind::WouldBlock
+                        | io::ErrorKind::TimedOut
+                        | io::ErrorKind::Interrupted
+                        | io::ErrorKind::ConnectionReset
+                ) => {}
+                Err(e) => return Err(e),
+            }
+            while let Ok(done) = self.checked.try_recv() {
+                self.finish_login(done);
+            }
+            let now = Instant::now();
+            if now >= next_tick {
+                next_tick = now + TICK;
+                self.tick(now);
+            }
+        }
+        Ok(())
+    }
+
+    fn send(&self, to: SocketAddr, packets: &[Packet]) {
+        for packet in packets {
+            // a packet that can't be sent is as good as lost, and comes again
+            let _ = self.socket.send_to(&packet.encode(self.seed), to);
+        }
+    }
+
+    /// What a client must put in its packets: known only to who receives at that address, and nothing to remember.
+    fn signature(&self, peer: Peer) -> u32 {
+        self.secret.hash_one(peer) as u32
+    }
+
+    fn receive(&mut self, packet: Packet, from: SocketAddr, now: Instant) {
+        if packet.source >> 4 != RENDEZVOUS || packet.destination >> 4 != RENDEZVOUS {
+            return;
+        }
+        let peer = (from, packet.source);
+        match packet.kind {
+            Kind::Syn if !packet.has(ACK) => {
+                let mut answer = Packet::reply(&packet, ACK);
+                answer.connection_signature = self.signature(peer);
+                self.send(from, &[answer]);
+            }
+            Kind::Connect if !packet.has(ACK) => self.connect(packet, peer, now),
+            _ => {
+                let Some(connection) = self.connections.get_mut(&peer) else { return };
+                let (mut messages, mut out) = (vec![], vec![]);
+                connection.endpoint.receive(packet, now, &mut messages, &mut out);
+                self.send(from, &out);
+                for message in messages {
+                    self.message(&message, peer, now);
+                }
+                self.drop_if_closed(peer);
+            }
+        }
+    }
+
+    fn connect(&mut self, packet: Packet, peer: Peer, now: Instant) {
+        if packet.signature != self.signature(peer) {
+            return;
+        }
+        if let Some(old) = self.connections.get(&peer) {
+            if old.endpoint.client_session == packet.session {
+                self.send(peer.0, &[old.endpoint.accepted(&packet)]);
+                return;
+            }
+            self.close(peer);
+        }
+        let from_there = self.connections.keys().filter(|(a, _)| a.ip() == peer.0.ip()).count();
+        if self.connections.len() >= MOST_CONNECTIONS || from_there >= MOST_FROM_ONE_ADDRESS {
+            return;
+        }
+        self.connected += 1;
+        let endpoint = Endpoint::accept(&packet, self.connected as u8, now);
+        self.send(peer.0, &[endpoint.accepted(&packet)]);
+        let connection = Connection { endpoint, since: now, number: self.connected, who: None, checking: false };
+        self.connections.insert(peer, connection);
+    }
+
+    fn message(&mut self, message: &[u8], peer: Peer, now: Instant) {
+        let Some(connection) = self.connections.get_mut(&peer) else { return };
+        match self.services.handle(message, connection.who, peer.0) {
+            None => self.close(peer),
+            Some(Outcome::Answer(answer)) => self.answer(peer, &answer, now),
+            Some(Outcome::Login { id, name, password }) => {
+                let waiting = connection.checking;
+                connection.checking = true;
+                let job = Check { peer, number: connection.number, id, name, password };
+                let blocked = self
+                    .failures
+                    .get(&peer.0.ip())
+                    .is_some_and(|(n, last)| *n >= MOST_FAILURES && now.duration_since(*last) < PENALTY);
+                let sent = !waiting
+                    && !blocked
+                    && match self.checks.as_ref().expect("only gone when dropped").try_send(job) {
+                        Ok(()) => true,
+                        Err(TrySendError::Full(_) | TrySendError::Disconnected(_)) => false,
+                    };
+                if !sent {
+                    if let Some(connection) = self.connections.get_mut(&peer) {
+                        connection.checking = waiting;
+                    }
+                    self.answer(peer, &services::refused(id), now);
+                }
+            }
+        }
+    }
+
+    fn finish_login(&mut self, done: Checked) {
+        let now = Instant::now();
+        let address = done.peer.0.ip();
+        match &done.account {
+            Some(_) => {
+                self.failures.remove(&address);
+            }
+            None => {
+                let entry = self.failures.entry(address).or_insert((0, now));
+                *entry = (entry.0 + 1, now);
+            }
+        }
+        // the client may be gone by now
+        match self.connections.get_mut(&done.peer) {
+            Some(c) if c.number == done.number => c.checking = false,
+            _ => return,
+        }
+        let Some(account) = done.account else {
+            self.answer(done.peer, &services::refused(done.id), now);
+            return;
+        };
+        // the same account again: the newer connection wins, so that a crashed game can come back at once
+        let earlier: Vec<Peer> =
+            self.connections.iter().filter(|(_, c)| c.who == Some(account.id)).map(|(p, _)| *p).collect();
+        for old in earlier {
+            self.close(old);
+        }
+        if let Some(connection) = self.connections.get_mut(&done.peer) {
+            connection.who = Some(account.id);
+        }
+        println!("{} logged in from {}", account.name, done.peer.0);
+        self.answer(done.peer, &services::logged_in(done.id, &account), now);
+        self.services.players.insert(account.id, Player { account, urls: vec![] });
+    }
+
+    fn answer(&mut self, peer: Peer, message: &[u8], now: Instant) {
+        if let Some(connection) = self.connections.get_mut(&peer) {
+            let mut out = vec![];
+            connection.endpoint.send(message, now, &mut out);
+            self.send(peer.0, &out);
+        }
+    }
+
+    fn tick(&mut self, now: Instant) {
+        let mut all = vec![];
+        for (peer, connection) in &mut self.connections {
+            let mut out = vec![];
+            connection.endpoint.tick(now, &mut out);
+            all.push((*peer, out));
+        }
+        for (peer, out) in all {
+            self.send(peer.0, &out);
+            let late = |c: &Connection| c.who.is_none() && now.duration_since(c.since) > TIME_TO_LOG_IN;
+            if self.connections.get(&peer).is_some_and(late) {
+                self.close(peer);
+            }
+            self.drop_if_closed(peer);
+        }
+        self.failures.retain(|_, (_, last)| now.duration_since(*last) < PENALTY);
+    }
+
+    fn drop_if_closed(&mut self, peer: Peer) {
+        if self.connections.get(&peer).is_some_and(|c| c.endpoint.closed()) {
+            self.close(peer);
+        }
+    }
+
+    fn close(&mut self, peer: Peer) {
+        if let Some(player) = self.connections.remove(&peer).and_then(|c| c.who) {
+            self.services.left(player);
+        }
+    }
+}
+
+impl Drop for Host {
+    fn drop(&mut self) {
+        self.checks = None; // ends the checker's loop
+        while self.checked.try_recv().is_ok() {}
+        if let Some(checker) = self.checker.take() {
+            let _ = checker.join();
+        }
+    }
+}

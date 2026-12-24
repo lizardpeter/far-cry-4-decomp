@@ -1,0 +1,75 @@
+use fc4_server::accounts::Accounts;
+use fc4_server::host::{Host, Settings};
+use std::error::Error;
+use std::net::{SocketAddr, UdpSocket};
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+
+const HELP: &str = "\
+A game server for people who have Far Cry 4, with its own accounts. It is not Ubisoft's and doesn't replace buying the game.
+
+    fc4-server [options]                       run the server
+    fc4-server [options] add-account <name>    make an account; the password is the first line of the standard input
+
+    --bind <address:port>   where to listen (127.0.0.1:21000; 0.0.0.0:21000 lets other machines in)
+    --data <file>           the accounts (fc4-server.db)
+    --access-key <word>     must be the same in the players' settings (fc4-community)
+    --new-accounts          a login with an unknown name makes an account of it
+
+Passwords are stored hashed, but they reach the server with the protection the game's protocol has, which is none
+against somebody who can read the traffic. Tell players to use a password they use nowhere else.";
+
+struct Options {
+    bind: SocketAddr,
+    data: PathBuf,
+    access_key: String,
+    new_accounts: bool,
+    command: Vec<String>,
+}
+
+fn options(mut args: impl Iterator<Item = String>) -> Result<Options, Box<dyn Error>> {
+    let mut o = Options {
+        bind: "127.0.0.1:21000".parse()?,
+        data: "fc4-server.db".into(),
+        access_key: "fc4-community".into(),
+        new_accounts: false,
+        command: vec![],
+    };
+    while let Some(arg) = args.next() {
+        let mut value = || args.next().ok_or(format!("{arg} needs a value"));
+        match arg.as_str() {
+            "--bind" => o.bind = value()?.parse()?,
+            "--data" => o.data = value()?.into(),
+            "--access-key" => o.access_key = value()?,
+            "--new-accounts" => o.new_accounts = true,
+            "--help" | "-h" => {
+                println!("{HELP}");
+                std::process::exit(0);
+            }
+            a if a.starts_with('-') => return Err(format!("unknown option {a}; see --help").into()),
+            _ => o.command.push(arg),
+        }
+    }
+    Ok(o)
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let o = options(std::env::args().skip(1))?;
+    let accounts = Accounts::open(&o.data)?;
+    match o.command.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        [] => {}
+        ["add-account", name] => {
+            let mut password = String::new();
+            std::io::stdin().read_line(&mut password)?;
+            accounts.create(name, password.trim_end_matches(['\r', '\n']))?;
+            println!("made the account {name}");
+            return Ok(());
+        }
+        _ => return Err("see --help".into()),
+    }
+    let socket = UdpSocket::bind(o.bind)?;
+    println!("listening on {}", socket.local_addr()?);
+    let settings = Settings { access_key: o.access_key, new_accounts: o.new_accounts };
+    Host::new(socket, accounts, settings)?.run(&AtomicBool::new(false))?;
+    Ok(())
+}
