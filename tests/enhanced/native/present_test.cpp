@@ -304,6 +304,11 @@ extern "C" void Main() {
     SetForegroundWindow(s_window);
     PostMessageA(s_window, 0x104, 0x0D, 1 << 29);  // Alt+Enter
     Check(Run(60), "frames after Alt+Enter");
+    // Windows changes the mode in its own time, and the window asks again after a while if one is under way.
+    for (int i = 0; i < 300 && PresentWantsExclusive() && !PresentIsExclusive() && GetForegroundWindow() == s_window; ++i) {
+        Run(1);
+        Sleep(10);
+    }
     Print("exclusive full screen: %s", PresentIsExclusive()                  ? "yes"
                                        : !PresentWantsExclusive()             ? "refused by this system"
                                        : GetForegroundWindow() != s_window ? "no, the window isn't in front"

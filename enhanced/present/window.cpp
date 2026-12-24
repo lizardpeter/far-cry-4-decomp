@@ -117,7 +117,9 @@ static void EnterExclusive(unsigned int& width, unsigned int& height) {
     IDXGIOutput* output = nullptr;
     swapChain->GetContainingOutput(&output);
     const HRESULT result = swapChain->SetFullscreenState(1, output);
-    if (result == kModeChangeInProgress) {
+    // Without the focus Windows doesn't give full screen. If it left just now, the focus may be back already, with its
+    // message taken: then nothing else would ask again. If it stays away, Apply waits for that message.
+    if (result == kModeChangeInProgress || (result == kNotCurrentlyAvailable && GetForegroundWindow() != s_window)) {
         SetTimer(s_window, kTimerId, 50, nullptr);
     } else if (result >= 0) {
         s_exclusive = true;
@@ -125,7 +127,7 @@ static void EnterExclusive(unsigned int& width, unsigned int& height) {
         height = s_mode.height;
         SetDisplayMode(swapChain, output);
         PresentMarkStale();  // the flip model presents nothing more until its buffers are resized
-    } else if (result != kNotCurrentlyAvailable || GetForegroundWindow() == s_window) {
+    } else {
         EnhancedLog("no exclusive full screen, borderless instead:", unsigned(result));
         s_exclusiveRefused = true;
     }
