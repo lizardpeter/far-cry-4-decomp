@@ -8,6 +8,7 @@ class ndMapContainerInterface {
 public:
     __forceinline static void Deallocate(void* p) { CMemMng::NFree(p); }  // our name
 };
+class ndSetContainerInterface : public ndMapContainerInterface {};
 
 namespace Gear {
 template <class T> struct IsLessThanFunctor {
@@ -15,6 +16,9 @@ template <class T> struct IsLessThanFunctor {
 };
 template <class Pair> struct Select1st {
     __forceinline const auto& operator()(const Pair& p) const { return p.first; }
+};
+template <class T> struct IdentityFunctor {
+    __forceinline const T& operator()(const T& t) const { return t; }
 };
 template <class First, class Second> class SacPair {
 public:
@@ -122,3 +126,10 @@ protected:
 template <class Key, class Value, class Compare = Gear::IsLessThanFunctor<Key>, class Interface = ndMapContainerInterface,
           class Tag = Gear::TagMarker<0>>
 class ndMap : public Gear::SacMap<Key, Value, Interface, Tag, Compare> {};
+
+template <class T>
+class ndSet : public Gear::SacRBTree<T, T, ndSetContainerInterface, Gear::TagMarker<0>, Gear::IsLessThanFunctor<T>,
+                                     Gear::IdentityFunctor<T>> {
+public:
+    __forceinline void Insert(const T& value) { this->InsertUnique(value); }
+};

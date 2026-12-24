@@ -1,4 +1,4 @@
-// What the late latch asks of the mouse and of the aiming code (docs/late-latch.md, "Connecting the input").
+// What the late latch asks of the mouse and of the aiming code (docs/late-latch.md, "The input").
 #pragma once
 #include "fc4.h"
 

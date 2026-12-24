@@ -16,10 +16,24 @@ static struct {
     CPawnInputListener* listener;
     double yaw, pitch;          // degrees, right and up
     double yawRest, pitchRest;  // radians, less than a float's last digit
+    unsigned int turnedFrame;   // the timer's frame in which the mouse last had the view, moved or not
     bool helper;                // an aiming helper made the last value: it isn't the mouse's movement
 
     void Forget() { yaw = pitch = 0.0; }
 } g_mouse;
+
+static bool HasFreeLook(const CPawnInputListener& listener) {
+    return !listener.m_lookLocked &&
+           (!listener.m_lookPOVEnabled || (listener.m_lookPOV.x == 0.0f && listener.m_lookPOV.y == 0.0f));
+}
+
+bool MouseTurnsView(CPawnInputListener& listener, MouseSides& sides) {
+    const CTimer* timer = CTimer::GetInstance();
+    sides = {!listener.m_blockLookLeft, !listener.m_blockLookRight, !listener.m_blockLookUpDown};
+    return g_mouse.listener == &listener && g_mouse.turnedFrame == timer->GetFrameCounter() && !g_mouse.helper &&
+           HasFreeLook(listener) && !timer->IsGamePaused() && !timer->IsGamePausedByCheat() &&
+           !CMountedWeapon::GetCurrentMountedWeapon(listener.m_pawn);
+}
 
 // P0010 (B0025, B0026). 180C3A230
 // Counts become degrees here, by the settings alone: no weapon, stance, sprint, cover or menu multiplier. The original
@@ -30,8 +44,7 @@ void CPawnInputListener::ProcessLook(const CInputAxisValue& axisValue, SContext&
         g_mouse = {};
         g_mouse.listener = this;
     }
-    bool turns = axisValue.m_usedAxis >= 2 && !m_lookLocked &&
-                 (!m_lookPOVEnabled || (m_lookPOV.x == 0.0f && m_lookPOV.y == 0.0f));
+    bool turns = axisValue.m_usedAxis >= 2 && HasFreeLook(*this);
     OriginalProcessLook(this, axisValue, &context);
     g_mouse.helper = m_pawn->GetSkills().m_zoomFOV.m_aimHelperActivated;
     const CTimer* timer = CTimer::GetInstance();
@@ -84,6 +97,7 @@ void CPawnInputListener::UpdateLook(float deltaTime) {
     const CPawnSkills& skills = m_pawn->GetSkills();
     if (skills.m_inventoryWheelOpen || skills.m_craftingWheelOpen || skills.m_coopComWheelOpen)
         return;
+    g_mouse.turnedFrame = CTimer::GetInstance()->GetFrameCounter();
     if (pitch < 0.0) {
         if (CWeapon* weapon = m_pawn->GetInventoryView()->GetEquippedWeapon()) {
             ndAngle<float>& deflection = weapon->GetRecoil().m_desired.m_deflection;

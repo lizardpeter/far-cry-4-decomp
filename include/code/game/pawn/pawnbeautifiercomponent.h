@@ -40,6 +40,7 @@ public:
     };
 
     static const SHierarchyInfo* GetClassHierarchyInfo();
+    template <class T> T* GetContextBeautifier();  // the one of the pawn's current context, if it is a T
 
     // An ndMap by name; its end node, whose left is the first one.
     __forceinline Gear::SacRBTreeBase::TreeNodeBase* FirstCameraModifier() { return m_cameraAdditiveModifiersEnd.m_left; }

@@ -23,6 +23,8 @@ INITIALIZE = ("?Initialize@CHighLevelViewInfo@@QEAA_NV?$CSceneObjectHandle@VCSce
               "PEAVCFreeAllAllocator@@PEAVCFreeAllAllocatorLockFree@@PEAV?$CFreeAllObjectPool@VCFrameJob@@"
               "VCDefaultFrameJobCreator@@@@PEBVCAdaptiveBloomRenderer@@PEAVCGlobalShaderParameterProvider@@"
               "W4Enum@MultiSampleType@Device3D@@@Z")
+SO_FAR, TAKEN = "?LatchCountsSoFar@@YA?AULatchCounts@@XZ", "?LatchCountsTaken@@YA?AULatchCounts@@XZ"
+TURN = "?LatchTurnPerCount@@YA_NAEAVCPawn@@AEAULatchTurn@@@Z"  # the input, which is test_aim.py's
 SETTINGS = re.findall(r"^\s*X\(\w+,\s*(\w+),", (Path(__file__).parents[2] / "enhanced/runtime/settings.h").read_text(), re.M)
 LATE_LATCH = 4 * SETTINGS.index("late_latch")
 CAMERA_OFFSET = 0x80
@@ -75,7 +77,8 @@ class Frames:
         m.reset()
         ls.rng.seed(1)
         self.last_fakes, self.last_imports = m.fakes, m.imports
-        m.use(FAKES, None, faithful.CRT)
+        self.taken, self.turn, self.players = (0, 0), (0,) * 6, False
+        self.use(FAKES, faithful.CRT)
         if self.enhanced:
             for name in (TO_CONTROL, faithful.NEAR):
                 ours = m.recon.exports[name]
@@ -102,11 +105,21 @@ class Frames:
     def ours(self, name):
         return self.m.recon.exports[name]
 
-    def input(self, taken=None, turn=(0,) * 6, players=True):
-        at = self.ours("?g_latchInputStandIn@@3ULatchInputStandIn@@A")
-        self.w.write(at, struct.pack("<2q", *self.arrived))
-        if taken:
-            self.w.write(at + 16, struct.pack("<2q6f?", *taken, *turn, players))
+    def use(self, fakes, imports):
+        def counts(which):
+            def fake(r):
+                r.write(r.arg(0), struct.pack("<2q", *which()))
+                return r.arg(0)
+            return fake
+
+        def turn(r):
+            r.write(r.arg(1), struct.pack("<6f", *self.turn))
+            return int(self.players)
+        self.m.use({**fakes, self.ours(SO_FAR): counts(lambda: self.arrived), self.ours(TAKEN): counts(lambda: self.taken),
+                    self.ours(TURN): turn}, None, imports)
+
+    def input(self, taken, turn, players):
+        self.taken, self.turn, self.players = tuple(taken), turn, players
 
     def axes(self, pitch, yaw):
         """Front and up, by the game's own SetAngles"""
@@ -128,7 +141,6 @@ class Frames:
                 m.call(self.ours(NOTE), [self.other_camera if other else camera, vec(*axis), 0], "void")
             m.call(self.ours(SYNCHRONIZE), [self.manager], "void")
             self.arrived = [a + b for a, b in zip(self.arrived, late)]
-            self.input()
         w.u64(self.nodes + 8, camera)
         w.write(self.info, bytes(0x1C60))
         w.write(self.info + 0xE40, self.provider[0] + self.provider[1])
@@ -136,7 +148,6 @@ class Frames:
         assert m.call(m.vas[INITIALIZE][0], args, "bool")
         if again:  # counts that come after the first picture of a frame are the next frame's
             self.arrived = [a + b for a, b in zip(self.arrived, again)]
-            self.input()
             m.call(m.vas[faithful.UPDATE_VIEW][0], [self.info + 0x20, self.info + 0x1C4C], "void")
         return m.read(self.info, 0x1C40), m.read(self.data, 0xC90)
 
@@ -288,12 +299,11 @@ def note(call, offset=(0, 0, 0), players=True, first=True, enabled=True, look_at
     """What the camera component notes for the latch: (camera, pitch axis, counts taken, turn)"""
     with Frames(call) as f:
         w, m = f.w, f.m
-        m.use({**pawn_camera.FAKES, "?IsFirstPerson@CPawn@@QEBA_NXZ": lambda r: int(first)}, None, pawn_camera.CRT)
+        f.use({**pawn_camera.FAKES, "?IsFirstPerson@CPawn@@QEBA_NXZ": lambda r: int(first)}, pawn_camera.CRT)
+        f.input((11, -12), (1, 2, 3, 4, 5, 6), players)
         s = pawn_camera.Scene(w, **{"active": 1, **how})
         w.write(s.data + pawn_camera.EFFECTIVE + CAMERA_OFFSET, vec(*map(f32, offset)))
         w.write(f.ours("?g_settings@@3UEnhancedSettings@@A") + LATE_LATCH, struct.pack("<i", enabled))
-        w.write(f.ours("?g_latchInputStandIn@@3ULatchInputStandIn@@A") + 16,
-                struct.pack("<2q6f?", 11, -12, 1, 2, 3, 4, 5, 6, players))
         if look_at:
             w.write(s.camera + 0xE0, w.vector([bytes(8)]))
         m.call(f.ours(UPDATE), [s.camera, ("f", 0.125), 0], "void")

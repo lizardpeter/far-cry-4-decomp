@@ -31,6 +31,9 @@ One count turns the view by `sensitivity * 0.0066` degrees, times `ads_sensitivi
 (P0006, P0010 to P0012). The sensitivity and acceleration of the options menu no longer matter. Details, and what else the
 mouse moves: [sensitivity.md](sensitivity.md).
 
+P0020 reads mouse and keyboard with raw input on a thread of its own, at any polling rate and without a fallback to the
+cursor ([input.md](input.md)). The log says `raw input: mouse` once it is registered.
+
 ## Adding a change
 
 1. The original function should be in `src/` and `matches`, so that a change isn't confused with a mistake.
@@ -38,7 +41,8 @@ mouse moves: [sensitivity.md](sensitivity.md).
    Everything it uses is the game's own; `FC4_ORIGINAL` (`enhanced/runtime/enhanced.h`) calls the function it replaces.
    Windows functions the game doesn't import are listed in `enhanced/runtime/imports.tsv`.
 3. Add the row to `records/patches.tsv`, with the address, and mark the bug `fixed <patch id>`.
-4. Test it in `tests/enhanced/`: where it must equal the original, and what it changes.
+4. Test it in `tests/enhanced/`: where it must equal the original, and what it changes. Code that needs Windows itself is
+   tested by a program in `tests/enhanced/native/` (`build.py` there), which CI runs.
 
 The build refuses functions that can't be replaced safely: those the linker folded with others, those under 5 bytes, and
 those with a branch into their first 5. A function the compiler inlined has to be replaced in its callers.

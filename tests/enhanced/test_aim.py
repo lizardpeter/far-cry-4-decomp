@@ -18,6 +18,7 @@ LISTENER = "@CPawnInputListener@@"
 FIRST = "@CPawnBeautifierFirst@@"
 CONTEXT = "AEAUSContext@ITerminalInputListener@@"
 STAND_IN = {0x5FF1C0: controller.execute, 0x5FF1D0: lambda r: 0x7700}
+FRAME_COUNTER = 8  # in CTimer
 SLOTS = 0x5FFC00  # terminal, sway, listener, the type of components that the pawn doesn't have
 
 
@@ -311,6 +312,75 @@ def nothing_left(call):
     done(m)
 
 
+# --- the late latch asks how the next counts will turn the view (enhanced/latch/latch_input.cpp)
+TURN = "?LatchTurnPerCount@@YA_NAEAVCPawn@@AEAULatchTurn@@@Z"
+GET_COMPONENT = "?GetComponent@CEntity@@QEBAPEAVCEntityComponent@@AEBVCStringID@@@Z"
+BEAUTIFIER_INFO = "?GetClassHierarchyInfo@CPawnBeautifierComponent@@SAPEBUSHierarchyInfo@CDynamicType@@XZ"
+CONTEXT_BEAUTIFIER = "??$GetContextBeautifier@VCPawnBeautifierFirst@@@CPawnBeautifierComponent@@QEAAPEAVCPawnBeautifierFirst@@XZ"
+
+
+def turn_per_count(g, taking=1):
+    """(yaw and pitch per count, room to the left, right, up, down) in radians, or None if the mouse has no view to turn"""
+    m, out = g.m, g.w.alloc(bytes(24))
+    m.call(m.recon.exports["?SetGameMotion@RawInput@@YAXAEBUGameMotion@1@@Z"], [g.w.alloc(struct.pack("<3qB7x", 0, 0, 0, taking))], "void")
+    return struct.unpack("<6f", m.read(out, 24)) if m.call(m.recon.exports[TURN], [g.pawn, out], "bool") & 0xFF else None
+
+
+def late_counts(call):
+    """What the latch adds for counts is what the simulation turns by for the same counts one frame later."""
+    m = call.machine
+    beautifier, info = [0], [0]
+    m.use(FAKES | {CONTEXT_BEAUTIFIER: lambda r: beautifier[0], GET_COMPONENT: lambda r: 0x7800 if r.m.read(r.arg(1), 4) == b"eyes"
+                   else FAKES[GET_COMPONENT](r), BEAUTIFIER_INFO: lambda r: info[0]}, None, IMPORTS)
+
+    def game(**options):
+        g = Game(m, **options)
+        beautifier[0], info[0] = g.beautifier, g.w.alloc(struct.pack("<QQ", 0, 6) + b"eyes" * 6)
+        g.frame(3, 0)
+        return g
+
+    for options in ({}, dict(invert=1), dict(sensitivity=6.0), dict(ads=0.5, iron=1, percent=1.0), dict(ads=0.5, iron=1, percent=0.4),
+                    dict(sway=0.0, angles=(0.3, 0.0, 3.1)), dict(menu=0.1)):
+        g = game(**options)
+        yaw, pitch, *room = turn_per_count(g)
+        before = g.yaw, g.pitch
+        g.frame(40, -25)
+        for got, wanted in ((40 * yaw, g.yaw - before[0]), (25 * pitch, g.pitch - before[1])):  # the map negates y
+            assert wanted and abs(math.degrees(got) - wanted) < 1e-5, f"{options}: {math.degrees(got)} degrees, not {wanted}"
+        assert room[0] > 3 and room[1] > 3, f"room for the yaw: {room}"
+    # up to the limits of the pitch, and no further
+    g = game(limit=1.0)
+    _, pitch, left, right, up, down = turn_per_count(g)
+    top = g.pitch
+    g.frame(0, -math.copysign(1e6, pitch))
+    close(g.pitch - top, math.degrees(up), 1e-4, "to the upper limit")
+    assert turn_per_count(g)[4] == 0.0, "room above the limit"
+    # and where the mouse doesn't turn it
+    g = game()
+    assert turn_per_count(g) and not turn_per_count(g, taking=0), "a mouse that isn't the game's"
+    for name, at, value in (("locked", g.listener + 0xE7, b"\x01"), ("the yaw is limited", g.beautifier + 0xD0, b"\x01"),
+                            ("a later frame", g.timer + FRAME_COUNTER, struct.pack("<I", 77)),
+                            ("paused", g.timer + 0x58, b"\x01"), ("a stick", None, None)):
+        old = at and m.read(at, len(value))
+        if at:
+            g.w.write(at, value)
+        else:
+            g = Game(m, stick=(0.9, -0.4))
+            beautifier[0] = g.beautifier
+            g.frame(0, 0)
+        assert not turn_per_count(g), f"the latch turns the view: {name}"
+        if at:
+            g.w.write(at, old)
+            assert turn_per_count(g), name
+    for at, sides in ((g.listener + 0xE9, 2), (g.listener + 0xEA, 3), (g.listener + 0xEB, 4)):
+        g = game()
+        g.w.write(g.listener + 0xE9 + sides - 2, b"\x01")
+        assert turn_per_count(g)[sides] == 0.0 and turn_per_count(g)[2 if sides == 3 else 3] > 3, "a blocked side"
+    beautifier[0] = 0
+    assert not turn_per_count(g), "not the view of the player's eyes"
+    done(m)
+
+
 # --- mounted weapons and the camera behind the player
 MOUNTED = f"@CMountedWeaponInputListener@@UEAAX"
 M_EXECUTE, M_UPDATE = f"?Execute{MOUNTED}AEBVCActionValue@@{CONTEXT}@Z", f"?UpdateTerminalListener{MOUNTED}{CONTEXT}_N@Z"
@@ -391,6 +461,7 @@ CASES = [
      "same": stick_only(faithful[PROCESS]["inputs"])},
     {"name": UPDATE, "ret": "void", "fakes": FAKES, "imports": IMPORTS, "check": nothing_left,
      "same": stick_only(faithful[UPDATE]["inputs"])},
+    {"name": UPDATE, "ret": "void", "fakes": FAKES, "imports": IMPORTS, "check": late_counts},
     {"name": RESET, "ret": "void", "imports": IMPORTS, "check": reset, "fakes": FAKES | {
         "?GetComponent@CEntity@@QEBAPEAVCEntityComponent@@AEBVCStringID@@@Z": lambda r: 0}},
     {"name": M_EXECUTE, "ret": "void", "fakes": mounted.FAKES, "imports": mounted.look.IMPORTS, "check": gun,

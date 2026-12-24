@@ -26,6 +26,7 @@ protected:
     void UpdateSnapAtTarget(float deltaTime, ndAngle3<float>& lookAngles);
     void RestoreFOV();
 
+    friend struct LatchAccess;  // enhanced/latch
     ndAngle3<float> m_minLookAngle;
     ndAngle3<float> m_maxLookAngle;
     bool m_enableYawLimits;

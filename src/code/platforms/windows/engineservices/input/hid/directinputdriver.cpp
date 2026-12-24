@@ -1,11 +1,14 @@
 // HID::DirectInputDriver. The original's symbols carry no path for this file: this one is ours. Not here yet: the
-// constructor, the destructor, EnumerateDevices, IsXInputDevice (they need ndSet) and CreateJoystickDevice, whose table
-// maps 38 known pads.
+// constructor, the destructor and CreateJoystickDevice, whose table maps 38 known pads.
 #include "code/platforms/windows/engineservices/input/hid/directinputdriver.h"
 #include "code/engineservices/input/hid/hidinputmanager.h"
 #include "code/platforms/windows/engineservices/input/hid/directinputjoystick.h"
 #include "code/platforms/windows/engineservices/input/hid/directinputkeyboard.h"
 #include "code/platforms/windows/engineservices/input/hid/directinputmouse.h"
+
+FC4_CRT int _wcslwr_s(WCHAR* string, uint64 size);
+FC4_CRT int wcsncmp(const WCHAR* a, const WCHAR* b, uint64 count);
+template <uint64 N> int swprintf_s(WCHAR (&out)[N], const WCHAR* format, ...);
 
 namespace HID {
 // 1800992D0  Every device's states are swapped once a frame, read or not. One device lost ends the update: all are
@@ -247,6 +250,33 @@ int DirectInputDriver::EnumDevicesCallback(const DIDEVICEINSTANCEW* instance, vo
     return driver ? static_cast<DirectInputDriver*>(driver)->EnumDevicesCallback(instance) : DIENUM_STOP;
 }
 
+// 1800B82B0  Notes the device's path, and tells whether XInput has it: Windows names those "ig_00", "ig_01" and so on.
+// The device is never released.
+bool DirectInputDriver::IsXInputDevice(const _GUID& productGuid) {
+    IDirectInputDevice8W* device = nullptr;
+    if (m_directInput->CreateDevice(productGuid, &device, nullptr) < 0)
+        return false;
+    DIPROPDWORD ids;
+    ids.diph.dwSize = sizeof(ids);
+    ids.diph.dwHeaderSize = sizeof(ids.diph);
+    ids.diph.dwObj = 0;
+    ids.diph.dwHow = 0;
+    device->GetProperty(*reinterpret_cast<const _GUID*>(DIPROP_VIDPID), &ids);
+    DIPROPGUIDANDPATH path;
+    memset(&path, 0, sizeof(path));
+    path.diph.dwSize = sizeof(path);
+    path.diph.dwHeaderSize = sizeof(path.diph);
+    path.diph.dwObj = 0;
+    path.diph.dwHow = 0;
+    device->GetProperty(*reinterpret_cast<const _GUID*>(DIPROP_GUIDANDPATH), &path);
+    m_devicePaths.Insert(path.wszPath);
+    _wcslwr_s(path.wszPath, 260);
+    WCHAR xInputPath[64];
+    int length = swprintf_s(xInputPath, FC4_WIDE("\\\\?\\hid#vid_%04x&pid_%04x&ig_0"), ids.dwData & 0xffff,
+                            ids.dwData >> 16);
+    return wcsncmp(path.wszPath, xInputPath, length) == 0;
+}
+
 // 1800B86F0
 int DirectInputDriver::EnumDevicesCallback(const DIDEVICEINSTANCEW* instance) {
     if (!instance)
@@ -308,5 +338,16 @@ int DirectInputDriver::EnumDevicesCallback(const DIDEVICEINSTANCEW* instance) {
     device->Setup(m_directInput);
     m_devices[m_enumeratedDeviceCount++] = device;
     return DIENUM_CONTINUE;
+}
+
+// 1800B8D00
+__declspec(noinline) void DirectInputDriver::EnumerateDevices() {  // called, not expanded, by the original too
+    m_xInputDeviceCount = 0;
+    m_orbisDeviceCount = 0;
+    if (!m_directInput)
+        return;
+    m_devicePaths.Clear();
+    m_directInput->EnumDevices(0, EnumDevicesCallback, this, DIEDFL_ATTACHEDONLY);
+    SetFoundDeviceCount(m_enumeratedDeviceCount);
 }
 }  // namespace HID

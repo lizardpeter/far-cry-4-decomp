@@ -4,6 +4,7 @@
 #include "fc4.h"
 
 class CPawn;
+class CPawnInputListener;
 class CWeapon;
 
 constexpr double RADIANS_PER_DEGREE = 0.017453292519943295;
@@ -17,3 +18,10 @@ double GetAimDownSightsShare(CPawn* pawn);
 __forceinline double GetMouseCounts(float raw) { return raw >= 1.0f || raw <= -1.0f ? raw : 0.0; }
 
 double GetMouseDegreesPerCount(double aimDownSightsShare);
+
+// Whether what the mouse moves from now on will turn this view in the next frame, as far as this frame can tell. After
+// the listener's update. Counts to a side that is blocked don't.
+struct MouseSides {
+    bool left, right, upDown;
+};
+bool MouseTurnsView(CPawnInputListener& listener, MouseSides& sides);

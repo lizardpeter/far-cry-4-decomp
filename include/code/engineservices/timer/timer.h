@@ -18,6 +18,7 @@ public:
     // Frame times: "sys" runs on while the game is paused, "game" doesn't.
     __forceinline float GetFrameSysTime() const { return (float)m_FrameTime; }
     __forceinline float GetFrameSysTimeNoSlowmo() const { return (float)m_FrameTimeNoSlowmo; }
+    __forceinline unsigned int GetFrameCounter() const { return m_ulFrameCounter; }  // our name
     __forceinline float GetGameTime() const { return (float)m_CurrentTimeNoPauseTime; }
     float GetFrameGameTime() const;
     float GetFrameRate() const;

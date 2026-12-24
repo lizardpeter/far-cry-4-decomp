@@ -6,6 +6,8 @@ result comes from the object, so that it can differ from input to input. Windows
 import random
 import struct
 
+from unicorn.x86_const import UC_X86_REG_RSP as X86_RSP
+
 rng = random.Random(7)
 DEVICE_SIZE = {"Device": 0x840, "Keyboard": 0xA40, "Mouse": 0x898, "Joystick": 0x8F0, "GameController": 0x920}
 COM = 0x5FF100  # the stubs' addresses, on the harness's sentinel page
@@ -758,6 +760,78 @@ driver_case("EnumDevicesCallback", "AEAAHPEBUDIDEVICEINSTANCEW@@@Z", "u32", [
     enum(0x115), enum(0x15, 3), enum(0x12, 3), enum(0x13, 2, [dev(), dev()]), enum(0x12, 2, [dev(), same_guid(2)]),
     enum(0x12, 2, [same_guid(2, valid=0), dev()]), enum(0x12, 2, [same_guid(2, com=0)]), enum(0x12, enumerated=256),
     enum(0x12, fail=0x898), enum(0x13, fail=0xA40)], fakes=SOFT_JOYSTICK)
+
+
+def enum_devices(r):  # finds three devices; seen are the counts and the paths at that moment
+    r.m.calls.append(("EnumDevices", r.arg(1) & 0xFFFFFFFF, r.m.canon(r.arg(2)), r.m.u64(r.mu.reg_read(X86_RSP) + 0x28)
+                      & 0xFFFFFFFF, r.read(r.arg(3) + 0x868, 0x28), r.read(r.arg(3) + 0x898, 8)))
+    r.write(r.arg(3) + 0x860, b"\3\0")
+    return 0
+
+
+TREE = {"?Init@SacRBTreeBase@Gear@@IEAAXXZ": lambda r: r.m.calls.append(("Init", r.arg(0))),
+        0x181163470: lambda r: r.m.calls.append(("InternalClear", r.arg(0), r.arg(1)))}
+
+
+def enumerating(di):
+    def setup(w):
+        d = driver(w, [], di=di, enumerated=1)
+        w.write(d + 0x868, struct.pack("<QQQ", 1, 2, 0x4444))
+        w.write(d + 0x898, struct.pack("<II", 5, 6))
+        return [d]
+    return setup
+
+
+driver_case("EnumerateDevices", "AEAAXXZ", "void", [enumerating(0), enumerating(1)],
+            fakes={**TREE, DIRECT_INPUT + 0x20: enum_devices})
+PATHS = ["\\\\?\\HID#VID_045E&PID_028E&IG_00#7&1", "\\\\?\\hid#vid_045e&pid_028e#7", "", "\\\\?\\hid#vid_045e&pid_028e&ig_05",
+         "\\\\?\\hid#vid_045e&pid_028e&ig_1", "\\\\?\\hid#vid_145e&pid_028e&ig_00"]
+
+
+def get_property(r):
+    size = struct.unpack("<I", r.read(r.arg(2), 4))[0]
+    r.m.calls.append(("GetProperty", r.arg(1), r.read(r.arg(2), 16)))
+    path = r.m.u64(r.arg(0) + 8)
+    r.write(r.arg(2) + 16, r.read(path, 4) if r.arg(1) == 24 else b"g" * 16 + r.read(path + 8, size - 32))
+    return 0
+
+
+def insert(r):
+    r.m.calls.append(("InsertUnique", r.arg(0), r.m.wstr(r.m.u64(r.arg(2)) + 0x18) if r.m.u64(r.arg(2)) else None))
+    r.write(r.arg(1), bytes(16))
+    return r.arg(1)
+
+
+def lower(r):
+    r.m.calls.append(("_wcslwr_s", r.arg(1)))
+    r.write(r.arg(0), wide(r.m.wstr(r.arg(0)).lower()))
+    return 0
+
+
+def swprintf_s(r):
+    text = r.m.wstr(r.arg(1)).replace("%04x", "{:04x}").format(r.arg(2) & 0xFFFFFFFF, r.arg(3) & 0xFFFFFFFF)
+    r.write(r.arg(0), wide(text))
+    return len(text)
+
+
+def wcsncmp(r):
+    a, b, n = r.m.wstr(r.arg(0)), r.m.wstr(r.arg(1)), r.arg(2)
+    return 0 if a[:n] == b[:n] else 1
+
+
+def with_path(path, fail=0):
+    def setup(w):
+        vtable = w.alloc(b"".join(struct.pack("<Q", COM + 8 * i) for i in range(len(SLOTS))))
+        com = w.alloc(struct.pack("<QQ", vtable, w.alloc(struct.pack("<Q", 0x028E045E) + wide(path).ljust(520, b"\0"))))
+        d = driver(w, [])
+        w.u64(d + 8, direct_input(w, fail, com))
+        return [d, GUIDS[1]]
+    return setup
+
+
+driver_case("IsXInputDevice", "AEAA_NAEBU_GUID@@@Z", "bool", [with_path(p) for p in PATHS] + [with_path(PATHS[0], 0x80004005)],
+            fakes={COM + 0x28: get_property, 0x1800B3CC0: insert, 0x1800985C0: swprintf_s})
+CASES[-1]["imports"] = {**IMPORTS, "_wcslwr_s": lower, "wcsncmp": wcsncmp}
 case(sym("Driver", "EnumDevicesCallback", "CAHPEBUDIDEVICEINSTANCEW@@PEAX@Z"), "u32", [
     lambda w: [instance(0x19), 0], lambda w: [0, driver(w, [])], lambda w: [instance(0x19), driver(w, [])]],
     fakes=SOFT_JOYSTICK)

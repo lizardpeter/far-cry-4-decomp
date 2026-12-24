@@ -14,6 +14,8 @@ from build_recon import CFLAGS, compile_one, nm, run  # noqa: E402
 
 GEAR = "enhanced/external/technology-group/framework/gear/private/src/thread/ms/"
 PROGRAMS = {
+    # needs a desktop: it moves the mouse and presses keys. On Wine with its `null` graphics driver, as X11 adds movement
+    "raw_input_test": ["enhanced/input/raw_input.cpp"],
     "present_test": ["enhanced/present/present.cpp", "enhanced/present/window.cpp", "enhanced/present/reflex.cpp"],
     # threads that share the locks, pools, heap and reads; writes a file of 16 MB in the current folder
     "stress": [GEAR + "spinlock.cpp", GEAR + "adaptivelock.cpp", "enhanced/code/platforms/win32/core/mem/memmngprivateplatform.cpp",

@@ -11,6 +11,10 @@ public:
     __forceinline CInputDeviceHandle(const CInputDeviceHandle& h)
         : m_driverIndex(h.m_driverIndex), m_inputDeviceId(h.m_inputDeviceId) {}
     CInputDeviceHandle& operator=(const CInputDeviceHandle&) = default;
+    __forceinline bool IsValid() const { return m_inputDeviceId != ~0u; }  // our name
+    __forceinline bool operator!=(const CInputDeviceHandle& h) const {
+        return m_inputDeviceId != h.m_inputDeviceId || m_driverIndex != h.m_driverIndex;
+    }
 
     uint32 m_driverIndex;
     uint32 m_inputDeviceId;
