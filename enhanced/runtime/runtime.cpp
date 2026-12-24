@@ -53,6 +53,10 @@ static void Join(wchar_t* out, const wchar_t* folder, const wchar_t* file) {
     }
 }
 
+bool EnhancedPatchOn(const wchar_t* patch) {
+    return GetPrivateProfileIntW(L"patches", patch, 1, g_ini) != 0;
+}
+
 void EnhancedLog(const char* text) {
     if (!g_log || g_log == (HANDLE)~0ull)
         return;
@@ -159,7 +163,7 @@ static void Install(unsigned char* image) {
 
     for (unsigned int i = 0; i < fc4_redirect_count; ++i) {
         const Redirect& r = fc4_redirects[i];
-        if (!GetPrivateProfileIntW(L"patches", r.patch, 1, g_ini)) {
+        if (!EnhancedPatchOn(r.patch)) {
             EnhancedLog("switched off in fc4_enhanced.ini:");
             EnhancedLog(r.name);
             continue;

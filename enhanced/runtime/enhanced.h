@@ -8,6 +8,9 @@
 #define FC4_ORIGINAL(ret, alias, decorated, ...) \
     extern "C" __declspec(dllimport) ret alias(__VA_ARGS__) __asm__("original$" decorated)
 
+// Whether a patch of records/patches.tsv is on in fc4_enhanced.ini, as all are unless they are switched off there.
+bool EnhancedPatchOn(const wchar_t* patch);
+
 // A line in fc4_enhanced.log, next to the game's exe.
 void EnhancedLog(const char* text);
 void EnhancedLog(const char* text, uint64 hex);

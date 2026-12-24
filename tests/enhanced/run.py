@@ -7,8 +7,8 @@ Cases are the CASES lists of tests/enhanced/test_*.py: {"name", "ret", "same": [
 
 - `same`: inputs, as in tests/differential, on which the replacement must behave exactly as the original.
 - `check(call)`: the intended change. `call(args)` runs the replacement and `call(args, original=True)` the original;
-  both return the result, floats as floats, and leave the observed calls in `call.observed`. It asserts. `call.machine` is
-  the Machine, for a check that makes many calls in a row.
+  both return the result, floats as floats, and leave the observed calls in `call.observed` and the test's memory in
+  `call.heap`. It asserts. `call.machine` is the Machine, for a check that makes many calls in a row.
 
 Every replaced function needs a case with a `check`; it can have several, in several files.
 """
@@ -67,7 +67,7 @@ def main():
             return out
 
         def call(item, original=False):
-            v, *_, call.observed = run(va if original else ours, item)
+            v, _, call.heap, call.observed = run(va if original else ours, item)
             return struct.unpack("<f", struct.pack("<I", v))[0] if case["ret"] == "float" else v
 
         call.machine = m
