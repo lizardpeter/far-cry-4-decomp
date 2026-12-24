@@ -16,7 +16,7 @@ play yet.
 | Reflex | Sleep and markers around simulation, submit and present | frame loop, present | P0031, P0040 to P0045: built ([presentation.md](presentation.md)) |
 | Frame pacing | Uncapped, or capped by a precise timer; QueryPerformanceCounter throughout | frame loop, timers | P0030, P0031: built ([frame-rate.md](frame-rate.md)) |
 | Frame-rate independence | Simulation, smoothing and animation that give the same result at any rate; each case is a row in `records/bugs.tsv` | the code each row names | P0032 to P0037: the worst cases; the rest are ledger rows |
-| Vulkan | A native Vulkan renderer behind the engine's own device interface (`Device3D`), no translation layer | `CRenderDeviceD3D11`, state cache, resources, shader files, the frame graph | in work |
+| Vulkan | A native Vulkan renderer behind the engine's own device interface (`Device3D`), no translation layer | `CRenderDeviceD3D11`, state cache, resources, shader files, the frame graph | P0070 to P0076, `renderer=1`: draws test scenes through the engine's functions; no frame of the game yet ([vulkan.md](vulkan.md)) |
 | Display | Native resolution and refresh rate, exclusive full screen, borderless, field of view | window and settings code | P0040 to P0047, P0080 to P0082: built ([fov.md](fov.md)) |
 | Own server | Accounts and private matches on a server of ours instead of Ubisoft's; no Uplay or Steam sign-in is imitated | RendezVous client | P0090 to P0092, `server/`: private matches ([online.md](online.md)); invitations, co-op joining and statistics are missing |
 | Jobs and memory | Any processor, job queues without spinning, locks and heaps that scale | `Gear::Shears`, the allocators | P0060 to P0069: built ([threads.md](threads.md)) |
