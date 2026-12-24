@@ -60,6 +60,7 @@ struct CEnginePipelineTimingLayout {
 
 class CGPUTiming {
 public:
+    void OnBeginFrame();                  // render thread
     void AddFlipGpuWait(float time);  // Present's duration
     void ResetGpuWait();
 

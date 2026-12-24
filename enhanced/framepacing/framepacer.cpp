@@ -1,3 +1,5 @@
+#include "present/present.h"
+#include "present/reflex.h"
 #include "framepacing/framepacer.h"
 #include "runtime/settings.h"
 #include "windows_decls.h"
@@ -94,6 +96,9 @@ void ReportEngineIdle(double waited, double frameTime) {
 }
 
 void WaitForFrameStart() {
+    EnhancedWaitForPresent();
+    EnhancedReflexBeginFrame();
+
     int limit = g_settings.max_fps;
     if (!g_hasFocus && g_settings.max_fps_unfocused && (!limit || g_settings.max_fps_unfocused < limit))
         limit = g_settings.max_fps_unfocused;

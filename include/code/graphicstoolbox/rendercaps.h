@@ -2,10 +2,22 @@
 #pragma once
 #include "code/core/containers/vector.h"
 #include "code/core/mem/dunianew.h"
+#include "code/graphicstoolbox/config/renderconfig.h"
 
 class CPlatformContext;
-class CRenderCapsDisplayMode;
+
+class CRenderCapsDisplayMode {
+public:
+    ndVector<int> m_refreshRates;  // whole Hz
+    unsigned char m_viewports[0x10];  // an ndVector of rectangles, one for each monitor
+    uint32 m_width, m_height;
+    bool m_isMultiMonitor;
+    bool unk_29, unk_2a;
+    CRenderConfig::EAspectRatio m_aspectRatio;
+};
 class CRenderCapsMultiSamplingType;
+FC4_OFFSET(CRenderCapsDisplayMode, m_width, 0x20);
+FC4_SIZE(CRenderCapsDisplayMode, 0x30);
 
 class CRenderCapsBase {
 public:
@@ -38,6 +50,11 @@ public:
     using CRenderCapsBase::FetchCaps;
     virtual void FetchCaps(const CPlatformContext& context);
 
+    static void DetectDesktopMonitorResolution();
+    static unsigned int DesktopMonitorResolutionX();
+    static unsigned int DesktopMonitorResolutionY();
+    void ValidateResolutions(uint32 width, uint32 height);
+
     // The desktop's size, found at startup.
     __forceinline static unsigned int GetMonitorResolutionX() { return ms_monitorResolutionX; }  // our names
     __forceinline static unsigned int GetMonitorResolutionY() { return ms_monitorResolutionY; }
@@ -45,7 +62,7 @@ public:
     __forceinline static CRenderCaps* GetInstance() { return ms_instance; }
 
 private:
-    struct {  // ndVectors of modes and of sample types
+    struct SList {  // ndVectors: of display modes, of their aspect ratios, and two of sample types
         void* m_data;
         uint32 m_size, m_capacity;
     } m_lists[4];
@@ -53,6 +70,8 @@ private:
     float m_aspectRatios[5];
 
 protected:
+    void DetectAvailableResolutions(const CPlatformContext& context);
+
     FC4_EXTERN_MEMBER CRenderCaps* ms_instance;
     FC4_EXTERN_MEMBER unsigned int ms_monitorResolutionX;
     FC4_EXTERN_MEMBER unsigned int ms_monitorResolutionY;

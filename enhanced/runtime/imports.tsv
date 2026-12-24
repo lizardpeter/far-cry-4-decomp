@@ -17,3 +17,10 @@ KERNEL32.dll	GetPrivateProfileStringW
 KERNEL32.dll	CloseHandle
 KERNEL32.dll	CreateWaitableTimerExW
 KERNEL32.dll	SetWaitableTimer
+USER32.dll	SetTimer
+USER32.dll	KillTimer
+USER32.dll	GetWindowRect
+USER32.dll	IsIconic
+USER32.dll	SetWindowLongPtrA
+USER32.dll	CallWindowProcA
+KERNEL32.dll	LoadLibraryExW
