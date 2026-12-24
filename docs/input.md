@@ -63,6 +63,8 @@ By weight. Each is a row in `records/bugs.tsv`.
 8. Smaller ones: a failed `GetClientRect` repeats old counts (step 5); only the first mouse is bound (18009E8A0); sensitivity
    has 101 steps; angles are float radians, which is fine for one count but not for summing thousands of tiny steps.
 
+The enhanced build takes 1 to 3 and the frames without time away: [sensitivity.md](sensitivity.md).
+
 High DPI alone loses nothing: no step clamps or rounds a mouse value. It only moves the counts up the curve.
 
 ## Keyboard and pads
@@ -85,13 +87,12 @@ High DPI alone loses nothing: no step clamps or rounds a mouse value. It only mo
   and `GetInputValue` returns it for inputs 8 and 9. No other step needs to know. No fallback to the cursor: when raw input
   can't be registered, say so.
 - **Focus.** `Acquire` and `Unacquire` already follow it. Counts gathered without focus are thrown away on `Acquire`.
-- **Step 9 has to change too**, or raw input gains little: send `look` every frame whatever the last value was, leave out the
-  curve and the power, multiply by the map's sensitivity only. Do it for the mouse's bindings alone. The menu's sensitivity
-  should then be a free number, with 1 as 0.036 degrees a count. Without the curve slow movement turns up to 3.6 times
-  further than before, so the default needs choosing again.
+- **Steps 9, 12 and 13 are done** (P0006, P0010): an action carries the raw counts beside its value, and the view turns by
+  those alone, in any split over frames. The device only has to deliver every count once, as a float. See
+  [sensitivity.md](sensitivity.md).
 - **Short presses.** A key that went down and up since the last frame must read as down for one frame, so that
   `IsButtonDown` for this frame and the last still gives a press, then a release.
-- **Late latch.** What has arrived since step 5 is taken again just before the frame is recorded, goes through the
-  multipliers of steps 11 to 13, and turns only the matrices. The simulation takes the same counts in its next frame, once:
-  keep one total for each consumer.
-- **Frames without game time.** Take counts only in frames that apply them, or keep them until one does.
+- **Late latch.** What has arrived since step 5 is taken again just before the frame is recorded, multiplied by
+  `GetMouseDegreesPerCount` (`enhanced/input/sensitivity.h`), and turns only the matrices. The simulation takes the same counts in
+  its next frame, once: keep one total for each consumer.
+- **Frames without game time.** P0010 keeps their counts for the next frame, and drops them while the game is paused.

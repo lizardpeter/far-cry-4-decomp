@@ -1,22 +1,115 @@
+#include "code/game/pawn/pawninputlistener.h"
+#include "code/engine/input/actionvalue.h"
+#include "code/engineservices/timer/timer.h"
+#include "code/game/weapons/mountedweapon.h"
+#include "input/sensitivity.h"
 #include "runtime/enhanced.h"
 
-class CPawnInputListener {
-private:
-    void UpdateLook(float deltaTime);
-
-    char unk_0[0xAC];
-    float m_LastUpDown;
-    float m_LastLeftRight;
-
-    static __forceinline void CheckLayout() { FC4_OFFSET(CPawnInputListener, m_LastUpDown, 0xAC); }
-};
-
+FC4_ORIGINAL(void, OriginalProcessLook,
+             "?ProcessLook@CPawnInputListener@@AEAAXAEBVCInputAxisValue@@AEAUSContext@ITerminalInputListener@@@Z",
+             CPawnInputListener* self, const CInputAxisValue& axisValue, void* context);
 FC4_ORIGINAL(void, OriginalUpdateLook, "?UpdateLook@CPawnInputListener@@AEAAXM@Z", CPawnInputListener* self, float deltaTime);
+FC4_ORIGINAL(void, OriginalResetInputs, "?ResetInputs@CPawnInputListener@@AEAAXXZ", CPawnInputListener* self);
 
-// P0035 (B0028). 180C53690
-// The original averages a stick's value with the last frame's while the stick moves outwards. It does so only if the
-// value is larger than the last one, so it is told that the last one was larger. The mouse was never averaged.
+// What the mouse has moved and no frame has turned the view by yet, and what rounding the angles left over.
+static struct {
+    CPawnInputListener* listener;
+    double yaw, pitch;          // degrees, right and up
+    double yawRest, pitchRest;  // radians, less than a float's last digit
+    bool helper;                // an aiming helper made the last value: it isn't the mouse's movement
+
+    void Forget() { yaw = pitch = 0.0; }
+} g_mouse;
+
+// P0010 (B0025, B0026). 180C3A230
+// Counts become degrees here, by the settings alone: no weapon, stance, sprint, cover or menu multiplier. The original
+// still does all its work, because animation, sway and sprinting read what it leaves. A count is kept until a frame turns the view by it,
+// and only while the game is paused, or the view isn't the pawn's to turn, is it thrown away.
+void CPawnInputListener::ProcessLook(const CInputAxisValue& axisValue, SContext& context) {
+    if (g_mouse.listener != this) {
+        g_mouse = {};
+        g_mouse.listener = this;
+    }
+    bool turns = axisValue.m_usedAxis >= 2 && !m_lookLocked &&
+                 (!m_lookPOVEnabled || (m_lookPOV.x == 0.0f && m_lookPOV.y == 0.0f));
+    OriginalProcessLook(this, axisValue, &context);
+    g_mouse.helper = m_pawn->GetSkills().m_zoomFOV.m_aimHelperActivated;
+    const CTimer* timer = CTimer::GetInstance();
+    if (!m_LookIsMouseInput || g_mouse.helper || !turns || timer->IsGamePaused() || timer->IsGamePausedByCheat() ||
+        CMountedWeapon::GetCurrentMountedWeapon(m_pawn))
+        return g_mouse.Forget();
+
+    double x = GetMouseCounts(axisValue.GetRawAxisValue(0));
+    double y = GetMouseCounts(axisValue.GetRawAxisValue(1));
+    if (m_gamerProfileConfig && m_gamerProfileConfig->m_mouseInvertY)
+        y = -y;
+    if (m_blockLookUpDown)
+        y = 0.0;
+    if ((m_blockLookLeft && x < 0.0) || (m_blockLookRight && x > 0.0))
+        x = 0.0;
+    double degrees = GetMouseDegreesPerCount(GetAimDownSightsShare(m_pawn));
+    g_mouse.yaw += x * degrees;
+    g_mouse.pitch += y * degrees;
+}
+
+constexpr double PI = 3.1415926535897932;
+
+// Writes an angle and keeps what a float has no room for, to go with the next turn.
+static void Set(ndAngle<float>& angle, double& rest, double value) {
+    angle.m_value = (float)value;
+    rest = value - (double)angle.m_value;
+}
+
+// P0010. 180C53690
+// The view turns by exactly what the mouse moved: once, whatever the frame time and slow motion are, and without
+// following an enemy that the stick's aiming help was following. Recoil is still taken back before the view goes down.
 void CPawnInputListener::UpdateLook(float deltaTime) {
-    m_LastUpDown = m_LastLeftRight = 1e18f;
+    if (!m_LookIsMouseInput || g_mouse.listener != this || g_mouse.helper) {
+        // A stick (B0028): the original averages its value with the last frame's while the stick moves outwards, that is
+        // if the value is the larger one. So it is told that the last one was larger.
+        m_LastUpDown = m_LastLeftRight = 1e18f;
+        return OriginalUpdateLook(this, deltaTime);
+    }
+
+    // The original does the rest: it starts from the angles the pawn came to, and turns by nothing.
+    float upDown = m_lookUpDown, leftRight = m_lookLeftRight;
+    m_lookUpDown = m_lookLeftRight = 0.0f;
+    m_followEnemy = false;
     OriginalUpdateLook(this, deltaTime);
+    m_lookUpDown = upDown;
+    m_lookLeftRight = leftRight;
+
+    double yaw = -g_mouse.yaw * RADIANS_PER_DEGREE, pitch = g_mouse.pitch * RADIANS_PER_DEGREE;
+    g_mouse.Forget();
+    const CPawnSkills& skills = m_pawn->GetSkills();
+    if (skills.m_inventoryWheelOpen || skills.m_craftingWheelOpen || skills.m_coopComWheelOpen)
+        return;
+    if (pitch < 0.0) {
+        if (CWeapon* weapon = m_pawn->GetInventoryView()->GetEquippedWeapon()) {
+            ndAngle<float>& deflection = weapon->GetRecoil().m_desired.m_deflection;
+            if (__builtin_fabsf(deflection.m_value) > 1e-06f) {
+                double left = (double)deflection.m_value + pitch;
+                pitch = left < 0.0 ? left : 0.0;
+                deflection.m_value = left > 0.0 ? (float)left : 0.0f;
+            }
+        }
+    }
+    CPawnDataContainer& desired = m_pawn->GetDesiredData();
+    ndAngle3<float>& look = desired.m_lookAngles;
+    yaw += (double)look[2].m_value + g_mouse.yawRest;
+    while (yaw > PI)
+        yaw -= 2.0 * PI;
+    while (yaw <= -PI)
+        yaw += 2.0 * PI;
+    pitch += (double)look[0].m_value + g_mouse.pitchRest;
+    pitch = pitch > PI ? PI : pitch < -PI ? -PI : pitch;  // not round to the other side: its limit comes later
+    Set(look[2], g_mouse.yawRest, yaw);
+    Set(look[0], g_mouse.pitchRest, pitch);
+    desired.m_aimAngles = desired.m_lookAngles;
+}
+
+// P0010. 180C3A630
+void CPawnInputListener::ResetInputs() {
+    OriginalResetInputs(this);
+    g_mouse.Forget();
 }

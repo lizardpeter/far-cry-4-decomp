@@ -153,7 +153,7 @@ def obstruction(call):
         assert 25 <= len([c for c in s.m.calls if c[0].startswith("Emitter")]) <= 30
 
 
-# --- P0035
+# --- P0010, the stick
 def stick(call):
     # The stick goes out over 0.1 s, stays, and comes back over 0.1 s: a turn of 0.4 half turns.
     def turned(fps, original, mouse=0):

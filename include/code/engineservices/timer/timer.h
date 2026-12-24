@@ -11,6 +11,8 @@ public:
     void Update();
 
     __forceinline bool IsGamePaused() const { return m_gamePaused; }
+    __forceinline bool IsGamePausedByCheat() const { return m_gamePausedByCheat; }
+    __forceinline float GetSlowmoFactor() const { return (float)m_slowmoFactor; }  // our name
     __forceinline void SetGamePausedByCheat(bool paused) { m_gamePausedByCheat = paused; }
 
     // Frame times: "sys" runs on while the game is paused, "game" doesn't.

@@ -1,22 +1,10 @@
 // HID::InputManager: the input drivers and what they report this frame (partial).
 #pragma once
+#include "code/engineservices/input/hid/hidinputdevicehandle.h"
 #include "code/engineservices/input/hid/hidclientinterface.h"
 #include "code/engineservices/input/hid/hidinputdriver.h"
 
 namespace HID {
-class CInputDeviceHandle {
-public:
-    __forceinline CInputDeviceHandle() : m_driverIndex(~0u), m_inputDeviceId(~0u) {}
-    __forceinline CInputDeviceHandle(uint32 driverIndex, uint32 deviceId)
-        : m_driverIndex(driverIndex), m_inputDeviceId(deviceId) {}
-    __forceinline CInputDeviceHandle(const CInputDeviceHandle& h)
-        : m_driverIndex(h.m_driverIndex), m_inputDeviceId(h.m_inputDeviceId) {}
-    CInputDeviceHandle& operator=(const CInputDeviceHandle&) = default;
-
-    uint32 m_driverIndex;
-    uint32 m_inputDeviceId;
-};
-
 struct DeviceEvent {
     CInputDeviceHandle m_DeviceHandle;
 };

@@ -1,61 +1,8 @@
 // CInputController: turns the controls of HID::InputMapper into the actions of ActionMaps\HIDInputMap.xml (partial).
 #pragma once
+#include "code/engine/input/actionvalue.h"
+#include "code/engine/input/curvehandle.h"
 #include "code/engineservices/input/hid/hidinputmapper.h"
-
-class CEntityArchetypeId {
-public:
-    __forceinline CEntityArchetypeId() : m_id(0) {}
-    __forceinline CEntityArchetypeId(const CEntityArchetypeId& id) : m_id(id.m_id) {}
-
-    uint64 m_id;
-};
-
-// code/engineservices/curveobj.h (partial)
-class CCurveObj {
-public:
-    float GetValue(float x) const;
-};
-
-// code/engine/curvemgr.h (partial)
-class TCurveHandle {
-public:
-    TCurveHandle(CEntityArchetypeId id);
-    __forceinline TCurveHandle(const TCurveHandle& h) : m_curveId(h.m_curveId), m_curvePtr(h.m_curvePtr) {}
-    __forceinline const CCurveObj* GetPtr() const { return m_curveId.m_id && m_curvePtr ? *m_curvePtr : nullptr; }
-
-    CEntityArchetypeId m_curveId;
-    CCurveObj** m_curvePtr;
-};
-FC4_SIZE(TCurveHandle, 0x10);
-
-// Up to three axes, after and before curves, dead zones and sensitivity.
-class CInputAxisValue {
-public:
-    enum { MAX_AXIS = 3 };
-
-    __forceinline CInputAxisValue() : m_axisValue{}, m_rawAxisValue{}, m_usedAxis(0) {}
-    __forceinline CInputAxisValue(float value, float raw) : m_axisValue{value}, m_rawAxisValue{raw}, m_usedAxis(1) {}
-    __forceinline CInputAxisValue(float x, float y, float rawX, float rawY)
-        : m_axisValue{x, y}, m_rawAxisValue{rawX, rawY}, m_usedAxis(2) {}
-    __forceinline float GetRawAxisValue(uint32 axis) const { return axis < m_usedAxis ? m_rawAxisValue[axis] : 0.0f; }
-
-    float m_axisValue[MAX_AXIS];
-    float m_rawAxisValue[MAX_AXIS];
-    uint32 m_usedAxis;
-};
-
-class CActionValue {
-public:
-    __forceinline CActionValue() : m_signal(~0u), m_isMouseInput(false) {}
-    __forceinline CActionValue(uint32 signal, const CInputAxisValue& value)
-        : m_signal(signal), m_axisValue(value), m_isMouseInput(false) {}
-
-    uint32 m_signal;  // a CStringID
-    CInputAxisValue m_axisValue;
-    HID::CInputDeviceHandle m_deviceHandle;
-    bool m_isMouseInput;
-};
-FC4_SIZE(CActionValue, 0x2C);
 
 class IInputCommand {
 public:

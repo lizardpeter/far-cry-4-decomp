@@ -1017,11 +1017,14 @@ pc_proto	1800E6040	matches	src/code/engineservices/timer/lifetimer.cpp
 pc_proto	1800E6060	matches	src/code/engineservices/timer/lifetimer.cpp	
 pc_proto	1800E60A0	matches	src/code/engineservices/timer/lifetimer.cpp	
 pc_proto	1800E7040	matches	src/code/engineservices/engineservices.cpp	
+pc_proto	1800E80A0	matches	src/code/engineservices/timer/budgettimer.cpp	
+pc_proto	1800E8140	matches	src/code/engineservices/timer/budgettimer.cpp	
 pc_proto	1800E81A0	matches	src/code/engineservices/timer/lifetimer.cpp	
 pc_proto	1800E8B50	matches	src/code/engineservices/nomadobject/membertemplates.cpp	
 pc_proto	1800E9370	matches	src/code/engineservices/timer/budgettimer.cpp	
 pc_proto	1800E93F0	matches	src/code/engineservices/timer/budgettimer.cpp	
 pc_proto	1800E9460	matches	src/code/engineservices/timer/budgettimer.cpp	
+pc_proto	1800E9620	matches	src/code/engineservices/timer/budgettimer.cpp	
 pc_proto	1800E9920	matches	src/code/engineservices/timer/budgettimer.cpp	
 pc_proto	1800E9930	matches	src/code/engineservices/timer/budgettimer.cpp	
 pc_proto	1800E9980	matches	src/code/engineservices/timer/budgettimer.cpp	
@@ -1037,6 +1040,10 @@ pc_proto	1800F1010	matches	src/code/core/strings/cmdlineutils.cpp
 pc_proto	1800F1410	matches	src/code/core/containers/string.cpp	
 pc_proto	18011EFF0	matches	src/code/graphicstoolbox/camera/simplecamera.cpp	finite inputs
 pc_proto	18011F000	matches	src/code/graphicstoolbox/camera/simplecamera.cpp	finite inputs
+pc_proto	18011F240	matches	src/code/graphicstoolbox/config/renderconfig.cpp	
+pc_proto	18011F260	matches	src/code/graphicstoolbox/config/renderconfig.cpp	
+pc_proto	18011F2B0	matches	src/code/graphicstoolbox/config/renderconfig.cpp	
+pc_proto	18011F2D0	matches	src/code/graphicstoolbox/config/renderconfig.cpp	
 pc_proto	18011FD50	matches	src/code/core/containers/stringutils.cpp	
 pc_proto	180120090	matches	src/code/platforms/windows/graphicstoolbox/device3d/device3d.cpp	
 pc_proto	1801200E0	matches	src/code/platforms/windows/graphicstoolbox/device3d/device3d.cpp	
@@ -1082,6 +1089,7 @@ pc_proto	18014F9C0	matches	src/code/graphicstoolbox/shaderframework/shaderhandle
 pc_proto	18014F9F0	matches	src/code/graphicstoolbox/shaderframework/shaderhandlermanager.cpp	
 pc_proto	18014FA80	matches	src/code/graphicstoolbox/shaderframework/shaderhandlermanager.cpp	
 pc_proto	18014FC20	matches	src/code/platforms/windows/graphicstoolbox/shaderframework/shaderhandlermanagernative.cpp	
+pc_proto	18014FCA0	matches	src/code/graphicstoolbox/shaderhandler/shaderparameterprovider.cpp	finite inputs
 pc_proto	1801513D0	matches	src/code/graphicstoolbox/shadercache/shaderloadingstrategy.cpp	
 pc_proto	180151430	matches	src/code/graphicstoolbox/shadercache/shaderloadingstrategy.cpp	
 pc_proto	180151500	matches	src/code/graphicstoolbox/shaderframework/renderlist.cpp	
@@ -1125,6 +1133,7 @@ pc_proto	18015EEB0	matches	src/code/graphicstoolbox/shadercache/shadercache.cpp
 pc_proto	18015F1A0	matches	src/code/graphicstoolbox/shadercache/shadercache.cpp	
 pc_proto	18015FA40	matches	src/code/graphicstoolbox/shaderframework/renderlist.cpp	
 pc_proto	180164750	matches	src/code/graphicstoolbox/controlcamera.cpp	finite inputs
+pc_proto	1801648C0	matches	src/code/graphicstoolbox/projectionmatrix.cpp	finite inputs
 pc_proto	180165360	matches	src/code/graphicstoolbox/camera.cpp	finite inputs
 pc_proto	1801656D0	matches	src/code/graphicstoolbox/projectionmatrix.cpp	finite inputs
 pc_proto	180165800	matches	src/code/graphicstoolbox/projectionmatrix.cpp	finite inputs
@@ -1142,6 +1151,7 @@ pc_proto	180169920	matches	src/code/graphicstoolbox/camera.cpp	finite inputs
 pc_proto	1801699C0	matches	src/code/graphicstoolbox/camera.cpp	finite inputs
 pc_proto	18016A510	matches	src/code/graphicstoolbox/controlcamera.cpp	finite inputs
 pc_proto	18016A5D0	matches	src/code/graphicstoolbox/controlcamera.cpp	finite inputs
+pc_proto	18016AF80	matches	src/code/graphicstoolbox/projectionmatrix.cpp	finite inputs
 pc_proto	18016CFD0	matches	src/code/core/containers/stringutils.cpp	
 pc_proto	180177A20	matches	src/code/platforms/windows/graphicstoolbox/device3d/renderdeviced3d11.cpp	
 pc_proto	180177A40	matches	src/code/graphicsrenderer/renderer/deviceaccess.cpp	
@@ -1163,6 +1173,9 @@ pc_proto	180178150	matches	src/code/platforms/windows/graphicstoolbox/device3d/r
 pc_proto	180178220	matches	src/code/platforms/windows/graphicstoolbox/device3d/resourceviewhelpers.cpp	
 pc_proto	1801782E0	matches	src/code/platforms/windows/graphicstoolbox/device3d/statecache.cpp	
 pc_proto	180178390	matches	src/code/platforms/windows/graphicstoolbox/device3d/texturenative.cpp	
+pc_proto	180178B00	matches	src/code/graphicstoolbox/rendercaps.cpp	
+pc_proto	180178B60	matches	src/code/graphicstoolbox/rendercaps.cpp	
+pc_proto	180178B70	matches	src/code/graphicstoolbox/rendercaps.cpp	
 pc_proto	180178B90	matches	src/code/platforms/windows/graphicstoolbox/device3d/statecache.cpp	
 pc_proto	180178C30	matches	src/code/platforms/windows/graphicstoolbox/device3d/statecache.cpp	
 pc_proto	180178CD0	matches	src/code/platforms/windows/graphicstoolbox/device3d/statecache.cpp	
@@ -1236,6 +1249,7 @@ pc_proto	18017DD70	matches	src/code/platforms/windows/graphicstoolbox/device3d/s
 pc_proto	18017E1A0	matches	src/code/platforms/windows/graphicstoolbox/device3d/vertexbuffernative.cpp	
 pc_proto	18017E2F0	matches	src/code/platforms/windows/graphicstoolbox/device3d/vertexbuffernative.cpp	
 pc_proto	18017E310	matches	src/code/platforms/windows/graphicstoolbox/device3d/vertexbuffernative.cpp	
+pc_proto	18017EBB0	matches	src/code/graphicstoolbox/rendercaps.cpp	
 pc_proto	18017F5C0	matches	src/code/platforms/windows/graphicstoolbox/device3d/statecache.cpp	
 pc_proto	18017FAC0	matches	src/code/platforms/windows/graphicstoolbox/device3d/statecache.cpp	
 pc_proto	18017FC00	matches	src/code/platforms/windows/graphicstoolbox/device3d/statecache.cpp	
@@ -1298,6 +1312,7 @@ pc_proto	180192220	matches	src/code/platforms/windows/graphicstoolbox/device3d/r
 pc_proto	180192450	matches	src/code/platforms/windows/graphicstoolbox/device3d/vertexdeclarationnative.cpp	
 pc_proto	1801AC5A0	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	1801C2630	matches	src/code/core/xml/readonlyxml.cpp	
+pc_proto	1801C2B00	matches	src/code/graphicsdatabase/base/sceneobjectmanager.cpp	finite inputs
 pc_proto	1801D83D0	matches	src/code/engineservices/nomadobject/membertemplates.cpp	
 pc_proto	1801D9250	matches	src/code/engineservices/nomadobject/membertemplates.cpp	
 pc_proto	1801DC4E0	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
@@ -1307,19 +1322,28 @@ pc_proto	180229D30	matches	src/code/core/math/inlines.cpp	finite inputs; NaN beh
 pc_proto	18022B000	matches	src/code/graphicsrenderer/helpers/camerahelper.cpp	finite inputs
 pc_proto	180231320	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	1802343C0	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
+pc_proto	180235580	matches	src/code/graphicsrenderer/helpers/camerahelper.cpp	finite inputs
 pc_proto	180239410	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	18023D8D0	matches	src/code/graphicsrenderer/helpers/camerahelper.cpp	finite inputs
 pc_proto	18023DA10	matches	src/code/graphicsrenderer/helpers/camerahelper.cpp	finite inputs
 pc_proto	180247450	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	18027E0B0	matches	src/code/engineservices/timer/timer.cpp	
 pc_proto	180282670	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
+pc_proto	180283C00	matches	src/code/graphicsrenderer/renderer/framerenderer/highlevelviewinfo.cpp	finite inputs
 pc_proto	180283DA0	matches	src/code/engineservices/nomadobject/member.cpp	
 pc_proto	180283DD0	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
+pc_proto	180292130	matches	src/code/graphicsrenderer/renderer/framerenderer/highlevelviewinfo.cpp	finite inputs
+pc_proto	180296530	matches	src/code/graphicsrenderer/renderer/framerenderer/highlevelviewinfo.cpp	finite inputs
+pc_proto	18029A720	matches	src/code/graphicsrenderer/renderer/framerenderer/highlevelviewinfo.cpp	finite inputs
+pc_proto	18029A980	matches	src/code/graphicsrenderer/renderer/framerenderer/highlevelviewinfo.cpp	finite inputs
+pc_proto	1802A1A80	matches	src/code/graphicsrenderer/renderer/framerenderer/highlevelviewinfo.cpp	finite inputs
 pc_proto	1802C2F40	compiles	src/code/engineservices/timer/timer.cpp	
 pc_proto	1802FB0C0	matches	src/code/graphicsrenderer/renderer/scenerendererfacade.cpp	
 pc_proto	1802FB0D0	matches	src/code/graphicsrenderer/renderer/scenerendererfacade.cpp	
 pc_proto	1802FB0F0	matches	src/code/graphicsrenderer/renderer/scenerendererfacade.cpp	
 pc_proto	1802FB130	matches	src/code/graphicsrenderer/renderer/scenerendererfacade.cpp	
+pc_proto	1802FE470	compiles	src/code/engineservices/timer/budgettimer.cpp	
+pc_proto	1802FEE70	matches	src/code/graphicsrenderer/renderer/scenerendererframegraph.cpp	finite inputs
 pc_proto	180300260	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	180300380	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	18030B5E0	matches	src/code/graphicsrenderer/renderer/scenerendererfacade.cpp	
@@ -1354,8 +1378,13 @@ pc_proto	18045C0A0	matches	src/code/engineservices/nomadobject/membertemplates.c
 pc_proto	18045C740	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
 pc_proto	18046D760	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	18046D7E0	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
+pc_proto	1804A2710	matches	src/code/physics/private/physworldimpl.cpp	
+pc_proto	1804A57F0	matches	src/code/physics/physworld.cpp	
+pc_proto	1804A5800	matches	src/code/physics/physworld.cpp	
+pc_proto	1804A5810	matches	src/code/physics/physworld.cpp	
 pc_proto	1804B4A10	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
 pc_proto	1804B5240	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
+pc_proto	1804B9450	matches	src/code/sound/emittermanager.cpp	
 pc_proto	1804FD180	matches	src/code/platforms/windows/engineservices/input/hid/directinputdriver.cpp	
 pc_proto	1804FD5B0	matches	src/code/platforms/windows/engineservices/input/hid/directinputdriver.cpp	
 pc_proto	180503290	matches	src/code/core/file/archive.cpp	
@@ -1454,6 +1483,7 @@ pc_proto	180866760	matches	src/code/game/camera/camerapawncomponent.cpp	finite i
 pc_proto	180866880	matches	src/code/game/camera/camerapawncomponent.cpp	finite inputs
 pc_proto	180866940	matches	src/code/game/camera/camerapawncomponent.cpp	finite inputs
 pc_proto	180868940	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
+pc_proto	180868A20	matches	src/code/game/pawn/beautifiers/beautifiermaths.cpp	
 pc_proto	18086B6A0	matches	src/code/game/camera/camerapawncomponent.cpp	finite inputs
 pc_proto	18086B6E0	matches	src/code/game/camera/camerapawncomponent.cpp	finite inputs
 pc_proto	18086B8C0	matches	src/code/game/camera/camerapawncomponent.cpp	finite inputs
@@ -1466,6 +1496,7 @@ pc_proto	180870900	matches	src/code/game/camera/cameragamecomponent.cpp	finite i
 pc_proto	180871490	matches	src/code/game/camera/camerapawncomponent.cpp	finite inputs
 pc_proto	180871670	matches	src/code/game/camera/camerapawncomponent.cpp	finite inputs
 pc_proto	180871E30	matches	src/code/game/camera/camerapawncomponent.cpp	finite inputs
+pc_proto	1808AAAD0	matches	src/code/game/component/quadrupedikgroundfollowcomponent.cpp	
 pc_proto	1808AB470	matches	src/code/engineservices/nomadobject/membertemplates.cpp	
 pc_proto	1808AB5C0	matches	src/code/engineservices/nomadobject/membertemplates.cpp	
 pc_proto	1808B3940	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
@@ -1477,6 +1508,7 @@ pc_proto	1808E68D0	matches	src/code/engineservices/nomadobject/membertemplates.c
 pc_proto	1808EAD60	matches	src/code/engineservices/nomadobject/membertemplates.cpp	
 pc_proto	1808F1060	matches	src/code/engineservices/nomadobject/membertemplates.cpp	
 pc_proto	1808F3AE0	matches	src/code/engineservices/nomadobject/membertemplates.cpp	
+pc_proto	180907220	matches	src/code/game/pawn/beautifiers/beautifiermaths.cpp	
 pc_proto	18094E6D0	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
 pc_proto	1809B4660	matches	src/external/gear/string/gearbasicstring.cpp	
 pc_proto	1809BDCF0	matches	src/code/core/strings/valuetowstring.cpp	
@@ -1497,6 +1529,7 @@ pc_proto	180AA6A10	matches	src/code/game/gamerprofile/gamerprofile.cpp
 pc_proto	180AE0E90	matches	src/code/platforms/windows/graphicstoolbox/device3d/renderdeviced3d11.cpp	
 pc_proto	180B18430	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	180B18890	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
+pc_proto	180B25B90	matches	src/code/game/pawn/beautifiers/pawnbeautifier.cpp	
 pc_proto	180B5E520	matches	src/code/core/thread/thread.cpp	
 pc_proto	180B68090	matches	src/code/engineservices/nomadobject/membertemplates.cpp	
 pc_proto	180B810F0	matches	src/code/platforms/windows/graphicstoolbox/device3d/renderdeviced3d11.cpp	
@@ -1558,9 +1591,12 @@ pc_proto	181480740	matches	src/code/crygame/crygame.cpp
 pc_proto	181481080	matches	src/code/crygame/crygame.cpp	
 pc_proto	1814EE7C0	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	1814F19E0	matches	src/code/core/xml/readonlyxml.cpp	
+pc_proto	1815A6C30	compiles	src/code/engineservices/timer/budgettimer.cpp	
+pc_proto	1815B9AA0	matches	src/code/fcx/fcxai/aidirector/spawnmanager/spawnmanager.cpp	
 pc_proto	181633670	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	1816C94C0	matches	src/code/platforms/windows/graphicstoolbox/device3d/renderdeviced3d11.cpp	
 pc_proto	181711870	matches	src/code/engineservices/nomadobject/member.cpp	
+pc_proto	181745A80	matches	src/code/fcx/fcxai/pawn/targetingsystem/targetingsystem.cpp	
 pc_proto	1818541A0	matches	src/code/core/strings/pathid.cpp	
 pc_proto	18187F550	matches	src/code/core/containers/string.cpp	
 pc_proto	1818DF0B0	matches	src/code/engineservices/nomaddb/nomaddbobjectsequentialid.cpp	

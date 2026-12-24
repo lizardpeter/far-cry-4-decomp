@@ -1,6 +1,6 @@
 // code/engine/entity/entity.h (partial)
 #pragma once
-#include "code/core/math/angle3.h"
+#include "code/core/math/matrix.h"
 #include "code/engine/entity/entitycomponent.h"
 
 class CBaseEvent;
@@ -25,8 +25,13 @@ public:
     __forceinline T* GetComponent() const {
         return static_cast<T*>(GetComponent(T::GetClassHierarchyInfo()->m_hierarchy[LEVEL]));
     }
+    __forceinline const Matrix44_tpl<float>& GetWorldMatrix() const { return m_worldMatrix; }
+    __forceinline bool IsBoundWithOwnAngles() const {  // our name
+        return m_binding && m_binding->unk_E9 && m_binding->unk_EC == 1;
+    }
     bool IsOkToUpdate() const;
     ndVec_tpl<float, 3> GetPos() const;
+    ndAngle3<float> GetAngles() const;
     void SetLocalPos(const ndVec_tpl<float, 3>& pos);
     void SetLocalAngles(const ndAngle3<float>& angles);
     // Attaches child to a bone of this entity.
@@ -36,8 +41,19 @@ public:
     EntityId m_ID;
     char unk_10[8];
     CEntityProxy* m_proxy;
+    Matrix44_tpl<float> m_worldMatrix;  // our name
+    char unk_60[0x10];
+    struct SBinding {  // our names
+        char unk_0[0xE9];
+        bool unk_E9;
+        int unk_EC;
+    };
+    SBinding* m_binding;
 };
 FC4_OFFSET(CEntity, m_proxy, 0x18);
+FC4_OFFSET(CEntity, m_worldMatrix, 0x20);
+FC4_OFFSET(CEntity, m_binding, 0x70);
+FC4_OFFSET(CEntity::SBinding, unk_EC, 0xEC);
 
 // code/engine/entity/entitysystem.h
 class CEntitySystem {

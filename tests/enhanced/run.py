@@ -7,9 +7,10 @@ Cases are the CASES lists of tests/enhanced/test_*.py: {"name", "ret", "same": [
 
 - `same`: inputs, as in tests/differential, on which the replacement must behave exactly as the original.
 - `check(call)`: the intended change. `call(args)` runs the replacement and `call(args, original=True)` the original;
-  both return the result, floats as floats, and leave the observed calls in `call.observed`. It asserts.
+  both return the result, floats as floats, and leave the observed calls in `call.observed`. It asserts. `call.machine` is
+  the Machine, for a check that makes many calls in a row.
 
-Every replaced function needs a case with a `check`.
+Every replaced function needs a case with a `check`; it can have several, in several files.
 """
 import argparse
 import importlib.util
@@ -29,24 +30,28 @@ def main():
     ap.add_argument("--build", default="pc_proto")
     ap.add_argument("--originals", default=str(ROOT / "originals"))
     ap.add_argument("-k", default="", help="only cases whose name contains this")
+    ap.add_argument("--module", default="", help="only test files whose name contains this")
     opt = ap.parse_args()
     m = Machine(opt.build, opt.originals, enhanced=True)
     cases, failed = {}, 0
     for path in sorted(Path(__file__).parent.glob("test_*.py")):
+        if opt.module not in path.stem:
+            continue
         spec = importlib.util.spec_from_file_location(path.stem, path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        cases |= {c["name"]: c for c in mod.CASES}
+        for c in mod.CASES:
+            cases.setdefault(c["name"], []).append(c)
     replaced = [r["name"] for r in read_tsv(ROOT / "build" / opt.build / "enhanced" / "redirects.tsv")]
     for name in replaced:
-        if name not in cases or "check" not in cases[name]:
+        if not opt.module and name not in cases or name in cases and not any("check" in c for c in cases[name]):
             failed += 1
             print(f"FAIL  {name}: replaced without a test")
     for name in cases:
         if name not in replaced:
             failed += 1
             print(f"FAIL  {name}: tested but not replaced")
-    for name, case in cases.items():
+    for name, case in [(n, c) for n, several in cases.items() for c in several]:
         if name not in replaced or opt.k not in name:
             continue
         va, ours = m.vas[name][0], m.recon.exports[name]
@@ -55,7 +60,9 @@ def main():
         def run(func, item):
             m.reset()
             result = m.call(func, item(World(m)) if callable(item) else item, case["ret"])
-            out = (result, *m.effects())
+            globals_, heap, observed = m.effects()
+            mine = range(m.recon.base, m.recon.base + m.recon.size)  # what only the enhanced build has isn't the game's
+            out = (result, {a: b for a, b in globals_.items() if a not in mine}, heap, observed)
             m.reset()
             return out
 
@@ -63,6 +70,7 @@ def main():
             v, *_, call.observed = run(va if original else ours, item)
             return struct.unpack("<f", struct.pack("<I", v))[0] if case["ret"] == "float" else v
 
+        call.machine = m
         for i, item in enumerate(case.get("same", [])):
             if d := difference(run(va, item), run(ours, item)):
                 failed += 1

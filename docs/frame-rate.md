@@ -54,7 +54,7 @@ doesn't. Tests: `tests/enhanced/test_frame_clock.py`, `test_frame_physics.py`, `
 | Removal of soldiers and animals over budget | 1815B9AA0 | P0034 | yes |
 | Velocity a ragdoll starts with | 180662000 | P0034 | yes, 0.2 s, on the path without a ragdoll driver |
 | Rays and muffling for sounds behind walls | 1804B9450 | P0034 | yes |
-| Stick averaged with the last frame's | 180C53690 | P0035 | yes: a push and release turns the same angle |
+| Stick averaged with the last frame's | 180C53690 | P0010 | yes: a push and release turns the same angle |
 | First update of an AI's targets | 181745A80 | P0036 | yes |
 | Mouse curve over counts per frame | 18079E6D0 | P0006 | yes |
 | Camera shake, offsets fading out, look-at, FOV noise | 180874E60, 180871670, 180865890, 180861DC0 | not needed | read: linear in time, or a curve over time |
