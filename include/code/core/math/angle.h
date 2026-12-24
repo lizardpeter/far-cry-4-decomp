@@ -36,6 +36,7 @@ public:
         return ndAngle(difference * lambda + a.m_value);
     }
 
+    FC4_EXTERN_MEMBER const ndAngle AngleZero;
     static constexpr F ms_180OnPi = F(57.295779513082321);
     static constexpr F ms_PiOn180 = F(0.017453292519943296);  // our name
     static constexpr F PI = F(3.1415926535897932);

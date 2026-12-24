@@ -58,14 +58,15 @@ doesn't. Tests: `tests/enhanced/test_frame_clock.py`, `test_frame_physics.py`, `
 | First update of an AI's targets | 181745A80 | P0036 | yes |
 | Mouse curve over counts per frame | 18079E6D0 | P0006 | yes |
 | Camera shake, offsets fading out, look-at, FOV noise | 180874E60, 180871670, 180865890, 180861DC0 | not needed | read: linear in time, or a curve over time |
-| AI's regeneration, a shot's spread going back, recoil of the arms | 180EA5940, 180D80F10, 180D1B740 | not needed | read: linear in time. The player's own regeneration (`CFCXCountersComponentPlayer`) hasn't been read |
+| AI's regeneration, recoil of the arms | 180EA5940, 180D1B740 | not needed | read: linear in time. The player's own regeneration (`CFCXCountersComponentPlayer`) hasn't been read |
 | `CriticalDamp`, `SmoothCD`, `AngleCriticalDamp` | 1814B6BB0, 18087F920, 180B24BD0 | not needed | read: their polynomial is within 0.1% of the exponential while a frame is shorter than the time constant |
 | Mouse acceleration, a power of the counts per frame | 18079E6D0 | no (B0014) | |
 | Hold and click counted in whole frames | 18079E6D0 | no (B0017) | |
 | Takedown turning; third-person look; swimming; elephant; AI driver's hands | 1813D2640, 1813C9E80, 180B4F1E0, 1813C7D70, 180884200, 1817BFA20 | no | in the bug list |
 | Straps and tails | 1804ED060 | no | in the bug list |
 | Characters and objects moved to the physics by `min(k dt, 1)` | 180608AF0, 18065F8B0 | no: small, and smaller with every frame more | |
-| Rate of fire | event in the firing animation | open | Shots fall on frames. Whether the animation keeps the remainder isn't known |
+| Rate of fire | `CGOStateMachineTrack::Update` 1800B3860 | right | Shots fall on frames, but the remainder is kept: [weapons.md](weapons.md) |
+| Spread of a burst, repair tool | [weapons.md](weapons.md) | P0100, P0101 | |
 
 Where the original moves by a constant share each frame, the enhanced build takes the consoles' 30 fps as the rate that
 share was meant for (`enhanced/framepacing/framerate.h`); `CTimer` starts with a frame time of 1/30 s too.

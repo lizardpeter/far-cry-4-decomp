@@ -1,20 +1,9 @@
-// code/game/pawn/beautifiers/pawnbeautifier.h, pawnbeautifierfirst.h (partial): makes what a pawn wants into what it does,
+// code/game/pawn/beautifiers/pawnbeautifierfirst.h (partial): makes what a pawn wants into what it does,
 // here for a player in first person.
 #pragma once
 #include "code/engine/input/curvehandle.h"
+#include "code/game/pawn/beautifiers/pawnbeautifier.h"
 #include "code/game/pawn/pawn.h"
-
-class CPawnBeautifier : public CEntityComponent {
-public:
-    CPawn* m_pawn;
-    void* m_beautifierComponent;
-    ndAngle3<float> m_previousSwayAngles;
-    ndAngle3<float> m_recoilLookAngles;
-    ndAngle3<float> m_prevRecoilLookAngles;
-    char unk_4C[0xB8 - 0x4C];
-};
-FC4_OFFSET(CPawnBeautifier, m_previousSwayAngles, 0x28);
-FC4_SIZE(CPawnBeautifier, 0xB8);
 
 class CPawnBeautifierFirst : public CPawnBeautifier {
 public:
