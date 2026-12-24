@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the enhanced DLL: enhanced/ as a drop-in XINPUT9_1_0.dll for one original build (docs/enhanced-build.md).
 
-    python3 tools/build_enhanced.py [--build pc_proto] [--originals originals]
+    python3 tools/build_enhanced.py [--build pc_proto] [--originals originals] [--with-src]
 
 Needs clang 18, lld and llvm. Writes build/<build>/enhanced/:
 
@@ -12,7 +12,8 @@ Needs clang 18, lld and llvm. Writes build/<build>/enhanced/:
 A function under enhanced/ with an original function's decorated name replaces it. Whatever enhanced/ uses and doesn't
 define is the original's: functions and globals by their address in the MAP, through slots that the DLL moves to where
 Windows loaded FC64.dll; imports by linking against the same DLLs. src/ isn't in the DLL, because the game already has
-that code.
+that code. --with-src puts it in all the same, to try the reconstruction in the running game (tools/live_src.py): the
+output goes to build/<build>/live/, and what can't be replaced there is left to the original instead of stopping the build.
 
 A function named vulkan$<decorated name> replaces it only when the game draws with Vulkan (the renderer setting); these
 are in vulkan_redirects.tsv, and enhanced/vulkan is where they come from (docs/vulkan.md).
@@ -35,6 +36,7 @@ import capstone
 import pefile
 
 from build_recon import CFLAGS, ROOT, check_prototypes, compile_one, nm, run
+from live_src import LiveSrc
 from tables import read_tsv, write_tsv
 
 RUNTIME = {"DllMain", "XInputGetState", "XInputSetState", "XInputGetCapabilities", "XInputGetDSoundAudioDeviceGuids"}
@@ -63,6 +65,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build", default="pc_proto")
     ap.add_argument("--originals", default=str(ROOT / "originals"))
+    ap.add_argument("--with-src", action="store_true", help="also replace what src/ has reconstructed")
     opt = ap.parse_args()
     spec = next(b for b in tomllib.loads((ROOT / "target.toml").read_text())["build"] if b["id"] == opt.build)
     exe = Path(opt.originals) / f"{opt.build}.exe"
@@ -71,7 +74,7 @@ def main():
     pe = pefile.PE(str(exe), fast_load=True)
     pe.parse_data_directories([1])
     base = pe.OPTIONAL_HEADER.ImageBase
-    out = ROOT / "build" / opt.build / "enhanced"
+    out = ROOT / "build" / opt.build / ("live" if opt.with_src else "enhanced")
     (out / "obj").mkdir(parents=True, exist_ok=True)
 
     symbols, at = defaultdict(list), defaultdict(list)
@@ -95,9 +98,15 @@ def main():
             if kind in "TDRB" and not name.startswith((".", "__real@", "__xmm@", "??_C@", "@feat")):
                 defined.setdefault(name, ("function" if kind == "T" else "data", str(src.relative_to(ROOT))))
         undefined |= {n for n, _ in nm(obj, "--undefined-only")}
+    check_prototypes(defined, symbols)
+    live = LiveSrc(opt.build, out, set(defined), {n.removeprefix(VULKAN) for n in defined if n.startswith(VULKAN)},
+                   symbols) if opt.with_src else None
+    if live:
+        objs += live.objs
+        undefined |= live.undefined
+        undefined -= live.defined
     undefined -= set(defined) | {"_fltused"}
     undefined = {n for n in undefined if not n.startswith("fc4_")}
-    check_prototypes(defined, symbols)
 
     # --- what gets replaced
     patches = {}
@@ -107,13 +116,15 @@ def main():
     md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
     md.detail = True
     wants_original = {n.removeprefix("__imp_").removeprefix("original$") for n in undefined if "original$" in n}
-    redirects, errors = [], []
-    for symbol, (kind, src) in sorted(defined.items(), key=lambda d: (d[0].startswith(VULKAN), d[0])):
+    redirects, errors, unreplaceable = [], [], 0
+    replacements = defined | ({n: ("src", s) for n, s in live.live.items()} if live else {})
+    for symbol, (kind, src) in sorted(replacements.items(), key=lambda d: (d[0].startswith(VULKAN), d[0])):
         name = symbol.removeprefix(VULKAN)  # those for Vulkan last: they win over a replacement for any renderer
         if symbol != name and name not in symbols:
             errors.append(f"{symbol} ({src}): the original has no such function")
-        if kind != "function" or name not in symbols or name in RUNTIME:
+        if kind == "data" or name not in symbols or name in RUNTIME:
             continue
+        found = len(errors)
         va = int(symbols[name][0]["va"], 16)
         where = f"{name} ({va:09X}, {src})"
         if len(at[va]) > 1:
@@ -132,12 +143,18 @@ def main():
         n = stolen(md, code, va)  # original$vulkan$<name> is the original of one for Vulkan
         if symbol in wants_original and (not n or (symbol != name and name in defined)):
             errors.append(f"{where}: its first instructions can't be moved, so its original can't be called")
-        if va not in patches:
+        if kind == "src":  # the original keeps what can't be replaced
+            unreplaceable += len(errors) > found
+            if len(errors) > found:
+                del errors[found:]
+                continue
+        elif va not in patches:
             errors.append(f"{where}: not in records/patches.tsv")
         # The runtime compares the 16 bytes at the address, so they are read from the image even when the function is
         # shorter (an import thunk is 6 bytes and is followed by the next one).
         first = pe.get_data(va - base, 16).ljust(16, b"\0")
-        redirects.append((symbol, va, n if symbol in wants_original else 0, first, patches.get(va, "")))
+        redirects.append((symbol, va, n if symbol in wants_original else 0, first,
+                          src if kind == "src" else patches.get(va, "")))
     replaced = {r[1] for r in redirects}
     errors += [f"records/patches.tsv: {p} lists {va:09X}, which nothing replaces" for va, p in patches.items()
                if va not in replaced]
@@ -152,7 +169,8 @@ def main():
         plain = name.removeprefix("__imp_")
         if plain.startswith("original$"):
             originals[plain.removeprefix("original$")] = name
-        elif plain in symbols and (name != plain or "f" in symbols[plain][0]["flags"]) and plain not in imports:
+        elif plain in symbols and (name != plain or "f" in symbols[plain][0]["flags"]) and (
+                plain not in imports or name not in symbols and any("f" not in r["flags"] for r in symbols[plain])):
             if len({r["va"] for r in symbols[plain]}) > 1:
                 errors.append(f"{plain}: {len(symbols[plain])} addresses in the MAP")
             moved.append((name, name != plain, symbols[plain][0]["va"]))
@@ -168,9 +186,12 @@ def main():
     asm += ["fc4_slots_end:"]
     asm += [f"\t.globl {quote(s)}\n{quote(s)}: .quad 0" for s in originals.values()]
     asm += ["\t.section .rdata,\"dr\"", "\t.globl fc4_redirects, fc4_redirect_count, fc4_timestamp, fc4_image_size, "
-            "fc4_preferred_base", "\t.balign 8", f"fc4_preferred_base: .quad 0x{base:X}",
+            "fc4_preferred_base, fc4_forwards, fc4_forward_count", "\t.balign 8", f"fc4_preferred_base: .quad 0x{base:X}",
             f"fc4_redirect_count: .long {len(redirects)}", f"fc4_timestamp: .long 0x{pe.FILE_HEADER.TimeDateStamp:X}",
-            f"fc4_image_size: .long 0x{pe.OPTIONAL_HEADER.SizeOfImage:X}", "\t.balign 8", "fc4_redirects:"]
+            f"fc4_image_size: .long 0x{pe.OPTIONAL_HEADER.SizeOfImage:X}",
+            f"fc4_forward_count: .long {len(live.forwards) if live else 0}", "\t.balign 8", "fc4_forwards:"]
+    asm += [f"\t.quad {quote(n)}, 0x{va - base:X}" for n, va in live.forwards] if live else []
+    asm += ["fc4_redirects:"]
     for i, (name, va, n, first, patch) in enumerate(redirects):
         renderer = "1" if name.startswith(VULKAN) else "0xffffffff"
         asm += [f"\t.long 0x{va - base:X}, {n}", "\t.byte " + ", ".join(map(str, first)), f"\t.quad {quote(name)}",
@@ -197,10 +218,14 @@ def main():
     write_tsv(out / "symbols.tsv", ["name", "va"], [(n, f"{int(v, 16):09X}") for n, v in rows])
     for file, vulkan in ("redirects.tsv", False), ("vulkan_redirects.tsv", True):
         write_tsv(out / file, ["name", "va", "patch", "src", "stolen"],
-                  [(n, f"{va:09X}", p, defined[n][1], size) for n, va, size, _, p in redirects
+                  [(n, f"{va:09X}", p, replacements[n][1], size) for n, va, size, _, p in redirects
                    if n.startswith(VULKAN) == vulkan])
     print(f"{opt.build}: {dll.relative_to(ROOT)}, {len(redirects)} functions replaced by {len(set(patches.values()))} "
-          f"patches, {len(moved)} symbols taken from the original")
+          f"patches{' and src/' if live else ''}, {len(moved)} symbols taken from the original")
+    if live:
+        print(f"  from src/: {sum(replacements[r[0]][0] == 'src' for r in redirects)}; {unreplaceable} more match but can't be "
+              "replaced (folded, too short); sent back to the original: "
+              + ", ".join(f"{n} {why}" for why, n in live.left_out.most_common()))
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ from session import Session
 from test_engineservices_timer import SLEEP, VAR
 
 UPDATE, UNLOCK, SYNCED = "?Update@CTimer@@QEAAXXZ", "?UnlockFrameRate@CTimer@@QEAAXXZ", "?SetSyncedGameTime@CTimer@@QEAAXM@Z"
+ELAPSED = "?IsElapsed@CBudgetTimer@@QEBA_NXZ"
 PACE = "?SynchMainToTargetNextGpuFrame@CEnginePipelineTiming@@QEAAXXZ"
 HZ = 10_000_000
 
@@ -120,6 +121,29 @@ def like_original(call):
             assert all(abs(x - y) < 1e-6 for x, y in zip(*fields)), f"{dt}/64 s, {k}: {fields[0]} and {fields[1]}"
 
 
+def loading_budget(call):
+    """The budget that CWorld::Update started has the same time left after a wait: here 5 ms, and a frame starts every 1/30 s"""
+    with Session(call) as s:
+        win.reset(step=1)
+        s.setting("max_fps", 30)
+        t = start(s, 5.0)
+        budget, watch = s.w.alloc(bytes(0xF0)), s.w.alloc(bytes(0x10))
+        enabled = s.w.alloc(b"\1")
+        s.w.write(budget + 8, struct.pack("<Q", watch))
+        s.w.write(budget + 0x38, struct.pack("<f", 0.005))
+        s.w.write(budget + 0x48, struct.pack("<QI", enabled, 1))
+        s.w.u64(s.w.va("?ms_instance@CBudgetTimer@@1PEAV1@EA"), budget)
+        for i in range(4):
+            win.now += HZ // 1000  # 1 ms of loading
+            s.w.write(watch, struct.pack("<Qf", win.now - HZ // 1000, 0.005))
+            before = win.now
+            s.run(UPDATE, [t])
+            assert not i or win.now - before > HZ // 50, "it should have waited"
+            used = win.now - struct.unpack("<Q", s.m.read(watch, 8))[0]
+            assert abs(used - HZ // 1000) < 20, f"{used / HZ * 1000:.2f} ms of the budget are used, not 1"
+            assert not s.run(ELAPSED, [budget], "bool", original=True) & 1, "nothing would be loaded in this frame"
+
+
 def cadence(call):
     for fps, frames, high in ((30, 30, True), (60, 60, True), (144, 144, True), (480, 160, True), (1000, 250, True),
                               (999, 111, True), (60, 20, False), (144, 24, False)):
@@ -176,6 +200,7 @@ def update(call):
     like_original(call)
     clock(call)
     cadence(call)
+    loading_budget(call)
 
 
 def pipeline(call, engine, render, frames=240, original=False):
