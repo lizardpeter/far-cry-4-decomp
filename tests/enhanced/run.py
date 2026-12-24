@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests of the enhanced build's replacements, in the emulator of tests/differential.
 
-    python3 tools/build_enhanced.py && python3 tests/enhanced/run.py [--build pc_proto] [--originals originals]
+    python3 tools/build_enhanced.py && python3 tests/enhanced/run.py [--build pc_proto] [--originals originals] [-k <text>]
 
 Cases are the CASES lists of tests/enhanced/test_*.py: {"name", "ret", "same": [...], "check": fn(call)}.
 
@@ -28,6 +28,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build", default="pc_proto")
     ap.add_argument("--originals", default=str(ROOT / "originals"))
+    ap.add_argument("-k", default="", help="only cases whose name contains this")
     opt = ap.parse_args()
     m = Machine(opt.build, opt.originals, enhanced=True)
     cases, failed = {}, 0
@@ -46,7 +47,7 @@ def main():
             failed += 1
             print(f"FAIL  {name}: tested but not replaced")
     for name, case in cases.items():
-        if name not in replaced:
+        if name not in replaced or opt.k not in name:
             continue
         va, ours = m.vas[name][0], m.recon.exports[name]
         m.use(case.get("fakes"), case.get("observe"), case.get("imports"), case.get("real", ()))

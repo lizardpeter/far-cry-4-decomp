@@ -7,6 +7,7 @@ import struct
 
 import test_device3d as faithful
 import test_graphicsrenderer_frametiming as timing
+from settings_of import configure
 from d3d11_com import DESC, FAKES, address, decode, INTERFACES, new_object, u32s
 from test_device3d import ACCESS, DEV, POINTER, REFRESH, TRIPLE, Rig, back_buffer, chain, chains, log, presenting
 
@@ -332,8 +333,7 @@ def enter(rate=0, size=(2560, 1440), result=0, modes=MODE_LIST, foreground=True,
         d = Display(IIDS.values(), modes=modes)
         r = game(w, d)
         d.fullscreen_result, d.foreground = result, foreground
-        settings = w.m.recon.exports["?g_settings@@3UEnhancedSettings@@A"]
-        w.u32(settings + 4 * 5, rate)
+        configure(w, refresh_rate=rate)
         w.u32(r.config + 0x20, size[0])
         w.u32(r.config + 0x24, size[1])
         w.u32(r.config + EXCLUSIVE_AT, 1)
@@ -466,8 +466,7 @@ def flipping(call):
         d = Display(IIDS.values())
         r = game(w, d)
         d.results = list(results)
-        settings = w.m.recon.exports["?g_settings@@3UEnhancedSettings@@A"]
-        w.u32(settings + 4 * 6, vsync)
+        configure(w, vsync=vsync)
         if handle:
             act(w, SURFACE, r.device, w.alloc(8), handle, ret="ptr")
         w.m.vas_running = w.alloc(8)
@@ -510,7 +509,6 @@ def polling(call):
 
 # --- P0044, the wait
 def waiting(call):
-    settings = "?g_settings@@3UEnhancedSettings@@A"
     present_frame = "?PresentFrame@@YAJPEAUIDXGISwapChain@@_N@Z"
 
     def run(steps, has=IIDS.values(), handle=SEMAPHORE, **options):
@@ -545,7 +543,6 @@ def waiting(call):
         call(setup)
         return call.trace
 
-    assert settings
     assert run(["wait"]) == [0] and call.tokens == 0, "nothing is out, and the count it starts with is taken"
     assert run(["present", "done", "wait", "wait"]) == [1, 0] and call.tokens == 0
     # In step: every frame is waited for once, and none is left over to let a later one start early.
@@ -589,8 +586,7 @@ def reflex(call):
     def run(level=1, nvidia=True, refused=False):
         def setup(w):
             w.m.display, w.m.have, w.m.nvidia, w.m.refused = Display(), ("nvapi_QueryInterface",), nvidia, refused
-            settings = w.m.recon.exports["?g_settings@@3UEnhancedSettings@@A"]
-            w.u32(settings + 4 * 8, level)
+            configure(w, reflex=level)
             w.m.ids = ids
             act(w, "?EnhancedReflexInitialize@@YAXPEAUID3D11Device@@@Z", 0xDE00)
             for _ in range(2):

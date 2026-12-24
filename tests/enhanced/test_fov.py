@@ -4,6 +4,7 @@ projection matrix it ends in."""
 import math
 import struct
 
+from settings_of import configure
 from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_RIP as RIP
 
@@ -45,8 +46,7 @@ FAKES = {**pawn.FAKES, **toolbox.VIDEO, UPDATE_FOV: redirect(UPDATE_FOV), UPDATE
 
 
 def settings(w, fov, affected=1):
-    at = w.m.recon.exports["?g_settings@@3UEnhancedSettings@@A"]
-    w.write(at + 8, struct.pack("<fi", fov, affected))
+    configure(w, fov=fov, ads_fov_affected=affected)
 
 
 class View:

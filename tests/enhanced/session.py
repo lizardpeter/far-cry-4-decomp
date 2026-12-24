@@ -1,6 +1,8 @@
 """For checks that run a function many times on one state, which `call` puts back after each call."""
 import struct
 
+from settings_of import configure
+
 
 class Session:
     def __init__(self, call):
@@ -33,14 +35,7 @@ class Session:
         return self.m.recon.exports[name]
 
     def setting(self, name, value):
-        """Sets one of g_settings, by its place in settings.h"""
-        import re
-        from pathlib import Path
-        text = (Path(__file__).parents[2] / "enhanced/runtime/settings.h").read_text()
-        fields = re.findall(r"^\s*X\((\w+),\s*(\w+),", text, re.M)
-        i = [n for _, n in fields].index(name)
-        self.w.write(self.ours("?g_settings@@3UEnhancedSettings@@A") + 4 * i,
-                     struct.pack("<f" if fields[i][0] == "float" else "<i", value))
+        configure(self.w, **{name: value})
 
     def f32(self, va, n=1):
         v = struct.unpack(f"<{n}f", self.m.read(va, 4 * n))
