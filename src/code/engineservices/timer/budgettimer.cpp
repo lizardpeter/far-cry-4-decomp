@@ -1,7 +1,8 @@
 #include "code/engineservices/timer/budgettimer.h"
+#include "code/core/mem/memmng.h"
+#include "external/gear/shears/control.h"
 
-// Not here yet, all of them the fiber's: the constructor and destructor (1800EBBD0, 1800E7FE0), CheckTimerFromFiber
-// (1800E9620), ResumeFiber (1800E80A0), FiberExecute (1800E8140), PrivateDoExec (1800E9710), ExecOnFiber (1800EBDF0)
+// Not here yet: the constructor and destructor (1800EBBD0, 1800E7FE0), PrivateDoExec (1800E9710), ExecOnFiber (1800EBDF0)
 // and Update (1800EBF90).
 
 // Console variables on Xbox 360. Periods are in milliseconds, times in seconds.
@@ -93,7 +94,54 @@ void CBudgetTimer::ComputePeriod() {
 }
 
 // 1800E4290  code/engineservices/timer/budgettimer.cpp:358
-bool CBudgetTimer::IsFiberExecuteInProgress() const { return m_taskActivity.m_scheduled; }
+bool CBudgetTimer::IsFiberExecuteInProgress() const { return m_task.IsExecuting(); }
+
+// 1800E9620  code/engineservices/timer/budgettimer.cpp:365  The table of entity ids in use belongs to whoever is running:
+// it is changed for the engine's before giving way, and back afterwards.
+void CBudgetTimer::CheckTimerFromFiber() const {
+    if (!m_onFiber || m_forceCompletion != ForceMode_None || !IsElapsed())
+        return;
+    const CEntityIdPatcher::IdsTable* idsTable = CEntityIdPatcher::GetIdsTable();
+    if (m_restorIdPatchMap && m_backupIdPathMap != idsTable) {
+        CEntityIdPatcher::RemoveIds(*idsTable);
+        CEntityIdPatcher::AddIdsTable(*m_backupIdPathMap);
+    }
+    m_onFiber = false;
+    CMemMng::SetFrameAllocatorForCurrentThread(true);
+    Gear::Shears::Control::GetInstance().YieldToFiber(Gear::Shears::ShearsFunctorR<bool>(this, &CBudgetTimer::IsOnFiber));
+    if (CEntityIdPatcher::GetIdsTable() != idsTable) {
+        m_backupIdPathMap = CEntityIdPatcher::GetIdsTable();
+        m_restorIdPatchMap = true;
+        CEntityIdPatcher::RemoveIds(*m_backupIdPathMap);
+        CEntityIdPatcher::AddIdsTable(*idsTable);
+    }
+}
+
+// 1815A6C30
+bool CBudgetTimer::IsOnFiber() const { return m_onFiber; }
+
+// 1800E80A0  code/engineservices/timer/budgettimer.cpp:420
+void CBudgetTimer::ResumeFiber() {
+    m_onFiber = true;
+    CMemMng::SetFrameAllocatorForCurrentThread(false);
+    Gear::Shears::Control::GetInstance().YieldToFiber(
+        Gear::Shears::ShearsFunctorR<bool>(this, &CBudgetTimer::FiberReturnToEngine));
+    if (!m_task.IsExecuting()) {
+        if (m_forceCompletion == ForceMode_All)
+            while (m_queued.Size() != 0)
+                Update();
+        m_forceCompletion = ForceMode_None;
+    }
+}
+
+// 1800E8140  code/engineservices/timer/budgettimer.cpp:443  False if the work isn't finished yet
+bool CBudgetTimer::FiberExecute(const CSimpleCallback0<void>& func, const CSimpleCallback0<void>& postfunc) {
+    m_func = func;
+    m_postFunc = postfunc;
+    m_task.Schedule();
+    ResumeFiber();
+    return !m_task.IsExecuting();
+}
 
 // 1800DFB50  code/engineservices/timer/budgettimer.cpp:459
 bool CBudgetTimer::FiberReturnToEngine() { return !m_onFiber; }

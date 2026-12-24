@@ -2,7 +2,8 @@
 
 PC prototype. Reconstructed: `src/code/crygame/crygame.cpp`, `src/code/engine/engine.cpp`,
 `src/code/engineservices/timer/`, `src/code/platforms/windows/fclaunch/main.cpp`, `.../renderer/gputiming.cpp`,
-`src/code/graphicsrenderer/renderer/scenerendererfacade.cpp`. What is marked (read) comes from the disassembly only.
+`src/code/graphicsrenderer/renderer/scenerendererfacade.cpp`,
+`src/code/physics/private/physworldimpl.cpp`. What is marked (read) comes from the disassembly only.
 
 ## Threads
 
@@ -80,7 +81,7 @@ the seconds of a refresh, 1/30 without a renderer; only the in-game editor asks 
 | `m_realFrameTime` A0 | scaled, **not** clamped | `m_syncedGameTime` |
 | `m_CurrentTimeNoPauseTime` 38 | sum of 48 | `CTimeAbsolute`, `CLifeTimer`, as float |
 
-Physics (`CPhysWorldImpl::TimeStep` 1804A2710, read) gathers frame time and takes steps of 1/60 s, 12 at most. With less than
+Physics (`CPhysWorldImpl::TimeStep` 1804A2710) gathers frame time and takes steps of 1/60 s, 12 at most. With less than
 that gathered it cuts the step by a quarter until it fits, down to 2.5 ms, so the step size follows the frame rate.
 
 ## Every wait
@@ -102,15 +103,17 @@ never sets the timer resolution, so a `Sleep` can last up to 15.6 ms.
 
 ## Where the enhanced build hooks in
 
+The clock, the frame limiter and the physics step are done: [frame-rate.md](frame-rate.md).
+
 | Feature | Place |
 |---|---|
-| Frame limiter, Reflex sleep | Before step 1, on worker 0: the last moment before messages and input. Take out `SynchMainToTargetNextGpuFrame` and the sleep in `CTimer::Update`, which do the same job badly |
-| Clock | `CTimer::Update`: 64-bit counter differences; then the clamp and scale as now |
+| Frame limiter, start of the frame | Done (P0031): first thing in `CTimer::Update`, step 3, just before the clock and the input poll. Reflex's sleep belongs there too |
+| Clock | Done (P0030): `CTimer::Update`, 64-bit counter differences; the clamp and scale as before |
 | Raw input | Counts gathered on their own thread, taken in `CInput::Update` in step 3 |
 | Late latch, first | `SAR_DoSynchRender` 180349E40, just before `CSceneObjectManager::Synchronize`: turn the `CSceneCamera` originals by the counts that came since step 3. The game keeps the angles of step 3 and gets those counts next frame |
 | Late latch, second | Render thread, after recording and before submission: the view constants of the main viewport, from a buffer written last. Culling and shadows keep the first latch's camera |
 | Reflex markers | Simulation start: step 1. Input sample: `CInput::Update`. Simulation end: before `SAR_Prepare`. Render submit start and end: the start of `RenderAllActiveViewport` and its call of `Flip`. Present start and end: around `Present` in 18018F100. The frame number is taken in step 1 and travels with the synchronized scene, because the two threads are a frame apart |
 | Waitable swap chain | In place of the event query in `OnBeginFrame`. `WaitForGpuSynchEvent` then has nothing to wait for |
-| Physics | A fixed step with interpolation in `CPhysWorldImpl::TimeStep`; the remainder is `m_timeStepRest` 20C |
+| Physics | Done (P0032): steps of exactly the frame time |
 
 Defects found on the way are rows in `records/bugs.tsv`.

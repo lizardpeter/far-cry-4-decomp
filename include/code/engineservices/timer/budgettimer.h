@@ -2,10 +2,9 @@
 // fiber and goes on next frame.
 #pragma once
 #include "code/core/basic/timer.h"
+#include "code/core/basic/callback.h"
 #include "code/core/containers/vector.h"
-
-template <class R> class CSimpleCallback0;
-template <class F> class CSimpleCallback;
+#include "external/gear/shears/ltsync.h"
 
 // Two pointers: the object, whose top bit marks an invoker the callback owns, and the function called with it.
 template <> class CSimpleCallback<bool()> {
@@ -15,6 +14,23 @@ public:
 private:
     void* m_object;
     bool (*m_function)(void*);
+};
+
+class EntityId;
+template <class T> struct LessThan;
+template <class First, class Second> struct Pair;
+template <class Key, class T, class Less, class Lock, class Container> class ndVectorMap;
+
+class CEntityIdPatcher {
+public:
+    typedef ndVectorMap<EntityId, EntityId, LessThan<EntityId>, NoLock, ndVector<Pair<EntityId, EntityId>>> IdsTable;
+
+    static void AddIdsTable(const IdsTable& ids);
+    static void RemoveIds(const IdsTable& ids);
+    static __forceinline const IdsTable* GetIdsTable() { return ms_idsTable; }  // our name
+
+private:
+    FC4_EXTERN_MEMBER const IdsTable* ms_idsTable;
 };
 
 struct CSysTimer {
@@ -57,11 +73,13 @@ public:
     bool IsElapsed() const;
     float GetCurrentLoadCost();  // 0 to 1
     bool IsFiberExecuteInProgress() const;
+    bool IsOnFiber() const;
     void ForceFiberCompletion(bool purgeQueue);
     bool ExecOnFiber(const CSimpleCallback0<void>& func, bool enqueueIfOccupied, const CSimpleCallback0<void>& postfunc);
     bool ExecTimeSlicedOnFiber(const CSimpleCallback0<void>& func, bool enqueueIfOccupied,
                                const CSimpleCallback0<void>& postfunc);
     void Update();
+    void CheckTimerFromFiber() const;  // for the work on the fiber: gives way when the time is up
 
     static __forceinline CBudgetTimer* GetInstance() { return ms_instance; }
     __forceinline bool IsEnabled() const { return m_enabledStack[m_enabledStack.Size() - 1]; }
@@ -91,6 +109,8 @@ private:
     }
     void Pause();
     void ComputePeriod();
+    void ResumeFiber();
+    bool FiberExecute(const CSimpleCallback0<void>& func, const CSimpleCallback0<void>& postfunc);
     bool FiberReturnToEngine();
     virtual void PrivateDoExec();
     __forceinline bool GetBoostPeriod() const {
@@ -115,18 +135,15 @@ private:
     float m_loadCost;
     float m_speed;
     EnabledStack m_enabledStack;
-    unsigned char m_task[0x28];  // CBudgetTimerFiberTask
-    struct {
-        unsigned int m_scheduled : 1;
-        unsigned int m_other : 31;
-    } m_taskActivity;  // its Gear::Shears::ActivityFlags
-    unsigned char m_taskEnd[0x14];
-    void* m_func[2];      // CSimpleCallback0<void>
-    void* m_postFunc[2];  // CSimpleCallback0<void>
-    bool m_onFiber;
+    struct Task : Gear::Shears::LonerTask {
+    } m_task;  // CBudgetTimerFiberTask: calls PrivateDoExec
+    CSimpleCallback0<void> m_func;
+    CSimpleCallback0<void> m_postFunc;
+    mutable bool m_onFiber;
     ForceMode m_forceCompletion;
-    const void* m_backupIdPathMap;
-    bool m_restorIdPatchMap;
+    // While work on the fiber is interrupted, the ids it was loading with, and whether there are any
+    mutable const CEntityIdPatcher::IdsTable* m_backupIdPathMap;
+    mutable bool m_restorIdPatchMap;
     ndVector<CSimpleCallback<bool()>> m_boostPeriodFuncs;
     ndVector<void*> m_queued;  // of SacPair<CSimpleCallback0<void>, CSimpleCallback0<void>>
 };
@@ -134,7 +151,8 @@ FC4_SIZE(CBudgetTimer, 0xF0);
 struct CBudgetTimerLayout {
     FC4_OFFSET(CBudgetTimer, m_speed, 0x40);
     FC4_OFFSET(CBudgetTimer, m_enabledStack, 0x48);
-    FC4_OFFSET(CBudgetTimer, m_taskActivity, 0x80);
+    FC4_OFFSET(CBudgetTimer, m_task, 0x58);
+    FC4_OFFSET(CBudgetTimer, m_func, 0x98);
     FC4_OFFSET(CBudgetTimer, m_onFiber, 0xB8);
     FC4_OFFSET(CBudgetTimer, m_boostPeriodFuncs, 0xD0);
 };

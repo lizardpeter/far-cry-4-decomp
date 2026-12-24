@@ -15,3 +15,5 @@ KERNEL32.dll	DisableThreadLibraryCalls
 MSVCR100.dll	exp
 KERNEL32.dll	GetPrivateProfileStringW
 KERNEL32.dll	CloseHandle
+KERNEL32.dll	CreateWaitableTimerExW
+KERNEL32.dll	SetWaitableTimer
