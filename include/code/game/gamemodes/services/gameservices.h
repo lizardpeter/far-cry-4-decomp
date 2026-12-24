@@ -32,6 +32,7 @@ public:
     }
     __forceinline float GetFocusFireFlickStickThreshold() const { return CallVirtual<float>(this, 0x138); }
     __forceinline float GetIntuitionIronsightLookSensitivityFactor() const { return CallVirtual<float>(this, 0x178); }
+    __forceinline void OnTriggerReleased(float time) { CallVirtual<void>(this, 0x400, time); }  // our name
 
 private:
     FC4_EXTERN_MEMBER CWeaponsService* ms_currentGameModeInstance;
@@ -68,4 +69,13 @@ public:
 
 protected:
     FC4_EXTERN_MEMBER CGameControllerManager* ms_instance;
+};
+
+class CSessionManager {
+public:
+    __forceinline static CSessionManager* GetInstance() { return ms_instance; }
+    bool IsHostingCurrentSession() const;
+
+protected:
+    FC4_EXTERN_MEMBER CSessionManager* ms_instance;
 };

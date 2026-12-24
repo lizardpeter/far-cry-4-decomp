@@ -22,7 +22,11 @@ public:
     ndAngle3<float> m_cameraBeautifierOffset;
     ndVec_tpl<float, 3> m_cameraBeautifierPosOffset;
     ndAngle3<float> m_targetCameraBeautifierOffset;
-    char unk_110[0x1D4 - 0x110];
+    char unk_110[0x128 - 0x110];
+    int m_stance;  // EStanceCrouch is 1
+    char unk_12C[0x148 - 0x12C];
+    ndVec_tpl<float, 3> m_worldSpeed;
+    char unk_154[0x1D4 - 0x154];
     float m_lookStickValues[2];
 };
 FC4_OFFSET(CPawnDataContainer, m_lookStickValues, 0x1D4);

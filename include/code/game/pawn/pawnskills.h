@@ -37,7 +37,8 @@ public:
     float m_verticalAngularSpeed;
     bool m_useIronSightDesired;  // CInterpolatingData<bool> m_useIronSight: m_desired and m_effective
     bool m_useIronSight;
-    char unk_17E[2];
+    bool m_useTriggerDesired;  // CInterpolatingData<bool> m_useTrigger
+    bool m_useTrigger;
     float m_lookSpeedSpreadOverride;
     float m_coverMoveSpeedMultiplier;
     float m_coverMoveSpeedMultiplierIronSight;

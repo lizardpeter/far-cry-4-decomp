@@ -29,6 +29,7 @@ public:
     __forceinline unsigned int GetTerminalCount() const { return m_terminalCount; }
     __forceinline ITerminal* GetFirstTerminal() const { return m_terminalCount ? *m_terminals : nullptr; }  // our name
     CTerminal* GetTerminalFocusedOnEntity(EntityId id);
+    bool IsFocusedOn(const TEntityHandle<CEntity>& entity);
     CTerminal* GetTerminal(unsigned int index);
     bool OnCameraUnloaded(CCameraComponent* camera);
     bool RemoveInputListener(ITerminalInputListener* listener);
