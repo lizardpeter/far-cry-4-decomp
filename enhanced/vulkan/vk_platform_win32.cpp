@@ -18,6 +18,17 @@ WINAPI_IMPORT int ReadFile(void*, void*, unsigned long, unsigned long*, void*);
 WINAPI_IMPORT int WriteFile(void*, const void*, unsigned long, unsigned long*, void*);
 WINAPI_IMPORT unsigned long GetFileSize(void*, unsigned long*);
 WINAPI_IMPORT int CloseHandle(void*);
+WINAPI_IMPORT int MoveFileExW(const wchar_t* from, const wchar_t* to, unsigned long flags);
+WINAPI_IMPORT unsigned long GetActiveProcessorCount(unsigned short group);
+WINAPI_IMPORT void* CreateThread(void* security, uint64 stackSize, unsigned long (*run)(void*), void* argument,
+                                 unsigned long flags, unsigned long* id);
+WINAPI_IMPORT int SetThreadPriority(void* thread, int priority);
+WINAPI_IMPORT int SwitchToThread();
+WINAPI_IMPORT void* CreateSemaphoreW(void* security, long initial, long most, const wchar_t* name);
+WINAPI_IMPORT int ReleaseSemaphore(void* semaphore, long count, long* before);
+WINAPI_IMPORT unsigned long WaitForSingleObject(void* handle, unsigned long milliseconds);
+WINAPI_IMPORT int QueryPerformanceCounter(long long* ticks);
+WINAPI_IMPORT int QueryPerformanceFrequency(long long* ticksPerSecond);
 
 constexpr unsigned long kHeapZeroMemory = 8;
 
@@ -46,21 +57,29 @@ void GfxVkPlatform_Free(void* block) {
         HeapFree(GetProcessHeap(), 0, block);
 }
 
-static void* Open(const char* name, bool write) {
-    wchar_t path[1200], *end = path;
-    for (const wchar_t* from = EnhancedFolder(); *from; ++from)
-        *end++ = *from;
-    while (*name && end < path + 1199)
-        *end++ = (unsigned char)*name++;
-    *end = 0;
+struct Path {
+    wchar_t text[1200];
+    explicit Path(const char* name, const char* suffix = "") {
+        wchar_t *end = text, *last = text + 1199;
+        for (const wchar_t* from = EnhancedFolder(); *from && end < last; ++from)
+            *end++ = *from;
+        const char* parts[] = {name, suffix};
+        for (const char* part : parts)
+            while (*part && end < last)
+                *end++ = (unsigned char)*part++;
+        *end = 0;
+    }
+};
+
+static void* Open(const Path& path, bool write) {
     // GENERIC_WRITE, CREATE_ALWAYS; or GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING
     void* file =
-        CreateFileW(path, write ? 0x40000000 : 0x80000000, write ? 0 : 1, nullptr, write ? 2 : 3, 0x80, nullptr);
+        CreateFileW(path.text, write ? 0x40000000 : 0x80000000, write ? 0 : 1, nullptr, write ? 2 : 3, 0x80, nullptr);
     return file == (void*)~0ull ? nullptr : file;
 }
 
 void* GfxVkPlatform_ReadFile(const char* name, unsigned long long* size) {
-    void* file = Open(name, false);
+    void* file = Open(Path(name), false);
     if (!file)
         return nullptr;
     unsigned long read = 0;
@@ -76,16 +95,86 @@ void* GfxVkPlatform_ReadFile(const char* name, unsigned long long* size) {
 }
 
 void GfxVkPlatform_WriteFile(const char* name, const void* data, unsigned long long size) {
-    void* file = Open(name, true);
+    const Path unfinished(name, ".new");
+    void* file = Open(unfinished, true);
     if (!file)
         return;
-    unsigned long written;
-    WriteFile(file, data, (unsigned long)size, &written, nullptr);
+    unsigned long written = 0;
+    const bool isWhole = WriteFile(file, data, (unsigned long)size, &written, nullptr) && written == size;
     CloseHandle(file);
+    if (isWhole)
+        MoveFileExW(unfinished.text, Path(name).text, 1 /* MOVEFILE_REPLACE_EXISTING */);
 }
 
 unsigned int GfxVkPlatform_ThreadId() {
     return GetCurrentThreadId();
+}
+
+unsigned int GfxVkPlatform_Processors() {
+    return GetActiveProcessorCount(0xFFFF /* ALL_PROCESSOR_GROUPS */);
+}
+
+struct ThreadStart {
+    void (*run)(void*);
+    void* argument;
+};
+
+static unsigned long RunThread(void* parameter) {
+    const ThreadStart start = *(ThreadStart*)parameter;
+    GfxVkPlatform_Free(parameter);
+    start.run(start.argument);
+    return 0;
+}
+
+void* GfxVkPlatform_StartThread(void (*run)(void* argument), void* argument) {
+    ThreadStart* start = (ThreadStart*)GfxVkPlatform_Alloc(sizeof(ThreadStart));
+    if (!start)
+        return nullptr;
+    *start = {run, argument};
+    void* thread = CreateThread(nullptr, 0, RunThread, start, 0, nullptr);
+    if (thread)
+        GfxVkPlatform_SetUrgent(thread, false);
+    else
+        GfxVkPlatform_Free(start);
+    return thread;
+}
+
+void GfxVkPlatform_SetUrgent(void* thread, bool urgent) {
+    SetThreadPriority(thread, urgent ? 1 : -2);  // THREAD_PRIORITY_ABOVE_NORMAL, _LOWEST
+}
+
+void GfxVkPlatform_JoinThread(void* thread) {
+    WaitForSingleObject(thread, ~0ul);
+    CloseHandle(thread);
+}
+
+void GfxVkPlatform_Yield() {
+    SwitchToThread();
+}
+
+void* GfxVkPlatform_CreateSemaphore() {
+    return CreateSemaphoreW(nullptr, 0, 0x7FFFFFFF, nullptr);
+}
+
+void GfxVkPlatform_Signal(void* semaphore, unsigned int count) {
+    ReleaseSemaphore(semaphore, (long)count, nullptr);
+}
+
+bool GfxVkPlatform_Wait(void* semaphore, unsigned int milliseconds) {
+    return WaitForSingleObject(semaphore, milliseconds) == 0;
+}
+
+void GfxVkPlatform_DestroySemaphore(void* semaphore) {
+    CloseHandle(semaphore);
+}
+
+unsigned long long GfxVkPlatform_Microseconds() {
+    static long long frequency;
+    long long ticks;
+    if (!frequency)
+        QueryPerformanceFrequency(&frequency);
+    QueryPerformanceCounter(&ticks);
+    return (unsigned long long)((double)ticks * 1e6 / (double)frequency);
 }
 
 const char* GfxVkPlatform_SurfaceExtension() {

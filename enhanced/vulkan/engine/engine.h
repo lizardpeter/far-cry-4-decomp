@@ -11,6 +11,7 @@
 #include "vulkan/vk_format.h"
 #include "vulkan/vk_platform.h"
 
+// The game's own of a function that is replaced only for Vulkan: FC4_ORIGINAL(..., "vulkan$?Foo@CBar@@QEAAXXZ", ...).
 #define FC4_VULKAN(decorated) __asm__("vulkan$" decorated)
 
 namespace Device3D {
@@ -82,7 +83,6 @@ private:
     void ApplyViewport();
     void Resolve(CTexture* source, CTexture* dest);
     bool PrepareDraw(PrimitiveType::Enum type);
-    void UpdateWindow();
     void GetWindowSize(const CSwapChain& swapChain, uint32& width, uint32& height) const;
     bool MakeBackBuffer(CSwapChain& swapChain);
 };
@@ -101,6 +101,7 @@ extern VulkanContext* g_vulkan;
             EnhancedLog("Vulkan: " text); \
         }                                 \
     } while (0)
+void VulkanAttachPresentation();         // window.cpp: after the device, before the window
 void VulkanLogError(const char* doing);  // with GfxVk_SetError's text
 
 // nativeSurfaceFormat, 1825ED3E0 (the MAP has two of that name, so it can't be the original's by name)

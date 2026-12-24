@@ -29,8 +29,33 @@ static ID3D11Device* s_device;
 static int (*s_setSleepMode)(ID3D11Device*, NvSleepMode*);
 static int (*s_sleep)(ID3D11Device*);
 static int (*s_setMarker)(ID3D11Device*, NvLatencyMarker*);
+static ReflexDriver s_driver;
 static bool s_isOn, s_hasBegun;
 static uint64 s_simulationFrame, s_renderFrame;  // 0: none yet
+
+static int SetMode(bool on, bool boost) {
+    NvSleepMode mode = {};
+    mode.version = VersionOf<NvSleepMode>();
+    mode.lowLatencyMode = on;
+    mode.lowLatencyBoost = boost;
+    mode.useMarkersToOptimize = true;
+    return s_setSleepMode(s_device, &mode);
+}
+
+static void Sleep() { s_sleep(s_device); }
+
+static void SetMarker(EReflexMarker marker, uint64 frame) {
+    NvLatencyMarker parameters = {};
+    parameters.version = VersionOf<NvLatencyMarker>();
+    parameters.frame = frame;
+    parameters.marker = marker;
+    s_setMarker(s_device, &parameters);
+}
+
+void EnhancedReflexInitialize(const ReflexDriver& driver) {
+    if (g_settings.reflex)
+        s_driver = driver;
+}
 
 void EnhancedReflexInitialize(ID3D11Device* device) {
     if (!g_settings.reflex)
@@ -47,38 +72,30 @@ void EnhancedReflexInitialize(ID3D11Device* device) {
     if (!initialize || !s_setSleepMode || !s_sleep || !s_setMarker || initialize() != 0)
         return EnhancedLog("Reflex: the NVIDIA driver is too old");
     s_device = device;
+    s_driver = {SetMode, Sleep, SetMarker};
 }
 
 static void Mark(EReflexMarker marker, uint64 frame) {
-    if (!s_isOn || !frame)
-        return;
-    NvLatencyMarker parameters = {};
-    parameters.version = VersionOf<NvLatencyMarker>();
-    parameters.frame = frame;
-    parameters.marker = marker;
-    s_setMarker(s_device, &parameters);
+    if (s_isOn && frame)
+        s_driver.mark(marker, frame);
 }
 
 void EnhancedReflexBeginFrame() {
-    if (!s_device)
+    if (!s_driver.sleep)
         return;
     if (!s_hasBegun) {
         s_hasBegun = true;
-        NvSleepMode mode = {};
-        mode.version = VersionOf<NvSleepMode>();
-        mode.lowLatencyMode = true;
-        mode.lowLatencyBoost = g_settings.reflex == 2;
-        mode.useMarkersToOptimize = true;
-        const int status = s_setSleepMode(s_device, &mode);
+        const bool boost = g_settings.reflex == 2;
+        const int status = s_driver.setMode(true, boost);
         s_isOn = status == 0;
         if (s_isOn)
-            EnhancedLog(mode.lowLatencyBoost ? "Reflex: on, with boost" : "Reflex: on");
+            EnhancedLog(boost ? "Reflex: on, with boost" : "Reflex: on");
         else
             EnhancedLog("Reflex: refused for this GPU:", unsigned(status));
     }
     if (!s_isOn)
         return;
-    s_sleep(s_device);
+    s_driver.sleep();
     ++s_simulationFrame;
     Mark(kReflexSimulationStart, s_simulationFrame);
 }
@@ -94,3 +111,5 @@ void EnhancedReflexMarker(EReflexMarker marker) {
 }
 
 bool EnhancedReflexIsOn() { return s_isOn; }
+
+unsigned long long EnhancedReflexRenderFrame() { return s_isOn ? s_renderFrame : 0; }

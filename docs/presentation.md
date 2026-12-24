@@ -7,8 +7,13 @@ original does it: [device3d.md](device3d.md), "Swap chains". The threads: [frame
 |---|---|
 | `enhanced/present/present.cpp` | makes swap chains, presents, waits |
 | `enhanced/present/window.cpp` | window modes, display modes, Alt+Enter, DPI |
+| `enhanced/present/devicemode.cpp` | the device's mode, handed to `window.cpp` |
 | `enhanced/present/reflex.cpp` | NVIDIA Reflex |
 | `enhanced/code/platforms/windows/graphicstoolbox/device3d/renderdeviced3d11.cpp` | the device's functions over these |
+
+The Vulkan renderer uses the window modes, Alt+Enter and Reflex's order of calls too, through `PresentBackend` and
+`ReflexDriver`: its own functions to wait, to enter and leave full screen, and to reach the driver
+([vulkan.md](vulkan.md)). The rest of this page is about Direct3D.
 
 ## The swap chain
 

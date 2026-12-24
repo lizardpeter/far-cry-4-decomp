@@ -12,14 +12,14 @@
 #define GFXVK_GLOBAL_FUNCTIONS(X) \
     X(CreateInstance) X(EnumerateInstanceExtensionProperties) X(EnumerateInstanceLayerProperties)
 
-#define GFXVK_INSTANCE_FUNCTIONS(X)                                                                                 \
-    X(DestroyInstance)                                                                                              \
-    X(EnumeratePhysicalDevices)                                                                                     \
-    X(GetPhysicalDeviceProperties)                                                                                  \
-    X(GetPhysicalDeviceFeatures2)                                                                                   \
-    X(GetPhysicalDeviceQueueFamilyProperties)                                                                       \
-    X(GetPhysicalDeviceMemoryProperties) X(GetPhysicalDeviceFormatProperties) X(EnumerateDeviceExtensionProperties) \
-        X(CreateDevice) X(GetDeviceProcAddr)
+#define GFXVK_INSTANCE_FUNCTIONS(X)           \
+    X(DestroyInstance)                        \
+    X(EnumeratePhysicalDevices)               \
+    X(GetPhysicalDeviceProperties)            \
+    X(GetPhysicalDeviceFeatures2)             \
+    X(GetPhysicalDeviceQueueFamilyProperties) \
+    X(GetPhysicalDeviceMemoryProperties)      \
+    X(GetPhysicalDeviceFormatProperties) X(EnumerateDeviceExtensionProperties) X(CreateDevice) X(GetDeviceProcAddr)
 
 // VK_KHR_surface: only an instance made for a window has these
 #define GFXVK_SURFACE_FUNCTIONS(X)             \
@@ -34,39 +34,49 @@
     X(DeviceWaitIdle)                                                                                                  \
     X(QueueSubmit2)                                                                                                    \
     X(AllocateMemory)                                                                                                  \
-    X(FreeMemory) X(MapMemory) X(CreateBuffer) X(DestroyBuffer) X(GetBufferMemoryRequirements) X(BindBufferMemory)     \
-        X(CreateBufferView) X(DestroyBufferView) X(CreateImage) X(DestroyImage) X(GetImageMemoryRequirements) X(       \
-            BindImageMemory) X(CreateImageView) X(DestroyImageView) X(CreateSampler) X(DestroySampler)                 \
-            X(CreateShaderModule) X(DestroyShaderModule) X(CreateDescriptorSetLayout) X(DestroyDescriptorSetLayout) X( \
-                CreatePipelineLayout) X(DestroyPipelineLayout) X(CreateDescriptorPool) X(DestroyDescriptorPool)        \
-                X(ResetDescriptorPool) X(AllocateDescriptorSets) X(UpdateDescriptorSets) X(CreatePipelineCache) X(     \
-                    DestroyPipelineCache) X(GetPipelineCacheData) X(CreateGraphicsPipelines) X(CreateComputePipelines) \
-                    X(DestroyPipeline) X(CreateCommandPool) X(DestroyCommandPool) X(ResetCommandPool)                  \
-                        X(AllocateCommandBuffers) X(BeginCommandBuffer) X(EndCommandBuffer) X(CmdExecuteCommands)      \
-                            X(CreateSemaphore) X(DestroySemaphore) X(GetSemaphoreCounterValue) X(WaitSemaphores)       \
-                                X(CmdPipelineBarrier2) X(CmdBeginRendering) X(CmdEndRendering) X(CmdBindPipeline)      \
-                                    X(CmdBindDescriptorSets) X(CmdBindVertexBuffers2) X(CmdBindIndexBuffer)            \
-                                        X(CmdSetViewport) X(CmdSetScissor) X(CmdSetStencilReference)                   \
-                                            X(CmdSetBlendConstants) X(CmdSetPrimitiveTopology) X(CmdDraw)              \
-                                                X(CmdDrawIndexed) X(CmdDrawIndirect) X(CmdDrawIndexedIndirect)         \
-                                                    X(CmdDispatch) X(CmdDispatchIndirect) X(CmdCopyBuffer)             \
-                                                        X(CmdCopyImage) X(CmdCopyBufferToImage)                        \
-                                                            X(CmdCopyImageToBuffer) X(CmdBlitImage) X(CmdResolveImage) \
-                                                                X(CmdClearColorImage) X(CmdClearDepthStencilImage)     \
-                                                                    X(CmdClearAttachments) X(CmdFillBuffer)            \
-                                                                        X(CreateQueryPool) X(DestroyQueryPool)         \
-                                                                            X(CmdBeginQuery) X(CmdEndQuery)            \
-                                                                                X(CmdResetQueryPool)                   \
-                                                                                    X(GetQueryPoolResults)
+    X(FreeMemory)                                                                                                      \
+    X(MapMemory)                                                                                                       \
+    X(CreateBuffer)                                                                                                    \
+    X(DestroyBuffer) X(GetBufferMemoryRequirements) X(BindBufferMemory) X(CreateBufferView) X(DestroyBufferView) X(    \
+        CreateImage) X(DestroyImage) X(GetImageMemoryRequirements) X(BindImageMemory) X(CreateImageView)               \
+        X(DestroyImageView) X(CreateSampler) X(DestroySampler) X(CreateShaderModule) X(DestroyShaderModule) X(         \
+            CreateDescriptorSetLayout) X(DestroyDescriptorSetLayout) X(CreatePipelineLayout) X(DestroyPipelineLayout)  \
+            X(CreateDescriptorPool) X(DestroyDescriptorPool) X(ResetDescriptorPool) X(AllocateDescriptorSets)          \
+                X(UpdateDescriptorSets) X(CreatePipelineCache) X(DestroyPipelineCache) X(GetPipelineCacheData)         \
+                    X(CreateGraphicsPipelines) X(CreateComputePipelines) X(DestroyPipeline) X(CreateCommandPool) X(    \
+                        DestroyCommandPool) X(ResetCommandPool) X(AllocateCommandBuffers) X(BeginCommandBuffer)        \
+                        X(EndCommandBuffer) X(CmdExecuteCommands) X(CreateSemaphore) X(DestroySemaphore) X(            \
+                            GetSemaphoreCounterValue) X(WaitSemaphores) X(CmdPipelineBarrier2) X(CmdBeginRendering)    \
+                            X(CmdEndRendering) X(CmdBindPipeline) X(CmdBindDescriptorSets) X(CmdBindVertexBuffers2)    \
+                                X(CmdBindIndexBuffer) X(CmdSetViewport) X(CmdSetScissor) X(CmdSetStencilReference)     \
+                                    X(CmdSetBlendConstants) X(CmdSetPrimitiveTopology) X(CmdSetCullMode)               \
+                                        X(CmdSetFrontFace) X(CmdSetDepthBiasEnable) X(CmdSetDepthBias) X(              \
+                                            CmdSetDepthTestEnable) X(CmdSetDepthWriteEnable) X(CmdSetDepthCompareOp)   \
+                                            X(CmdSetStencilTestEnable) X(CmdSetStencilOp) X(CmdSetStencilCompareMask)  \
+                                                X(CmdSetStencilWriteMask) X(CmdDraw) X(CmdDrawIndexed)                 \
+                                                    X(CmdDrawIndirect) X(CmdDrawIndexedIndirect) X(CmdDispatch)        \
+                                                        X(CmdDispatchIndirect) X(CmdCopyBuffer) X(CmdCopyImage)        \
+                                                            X(CmdCopyBufferToImage) X(CmdCopyImageToBuffer)            \
+                                                                X(CmdBlitImage) X(CmdResolveImage)                     \
+                                                                    X(CmdClearColorImage) X(CmdClearDepthStencilImage) \
+                                                                        X(CmdClearAttachments) X(CmdFillBuffer)        \
+                                                                            X(CreateQueryPool) X(DestroyQueryPool)     \
+                                                                                X(CmdBeginQuery) X(CmdEndQuery)        \
+                                                                                    X(CmdResetQueryPool)               \
+                                                                                        X(GetQueryPoolResults)
 
 // VK_KHR_swapchain: only a device made for a window has these
 #define GFXVK_SWAPCHAIN_FUNCTIONS(X) \
     X(CreateSwapchainKHR) X(DestroySwapchainKHR) X(GetSwapchainImagesKHR) X(AcquireNextImageKHR) X(QueuePresentKHR)
 
-// VK_EXT_full_screen_exclusive, whose structures are in vulkan_win32.h (which wants the Windows SDK's types). Its
-// functions are there or null.
+// Of extensions that not every driver has: there or null. VK_EXT_full_screen_exclusive's structures are in
+// vulkan_win32.h, which wants the Windows SDK's types.
 #define GFXVK_OPTIONAL_INSTANCE_FUNCTIONS(X) X(GetPhysicalDeviceSurfaceCapabilities2KHR)
-#define GFXVK_OPTIONAL_DEVICE_FUNCTIONS(X) X(AcquireFullScreenExclusiveModeEXT) X(ReleaseFullScreenExclusiveModeEXT)
+// And of VK_KHR_present_wait and VK_NV_low_latency2.
+#define GFXVK_OPTIONAL_DEVICE_FUNCTIONS(X) \
+    X(AcquireFullScreenExclusiveModeEXT)   \
+    X(ReleaseFullScreenExclusiveModeEXT)   \
+    X(WaitForPresentKHR) X(SetLatencySleepModeNV) X(LatencySleepNV) X(SetLatencyMarkerNV)
 typedef VkResult(VKAPI_PTR* PFN_vkAcquireFullScreenExclusiveModeEXT)(VkDevice device, VkSwapchainKHR swapchain);
 typedef VkResult(VKAPI_PTR* PFN_vkReleaseFullScreenExclusiveModeEXT)(VkDevice device, VkSwapchainKHR swapchain);
 enum { GFXVK_FULL_SCREEN_EXCLUSIVE_APPLICATION_CONTROLLED = 3 };

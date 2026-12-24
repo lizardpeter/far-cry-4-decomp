@@ -18,6 +18,7 @@ void GfxVkCommands::Continue(VkCommandBuffer commands, bool sameFrame) {
     boundPipeline = VK_NULL_HANDLE;
     boundLayout = VK_NULL_HANDLE;
     pipelineDirty = viewportDirty = scissorDirty = stencilDirty = blendFactorDirty = topologyDirty = true;
+    rasterizerDirty = depthStencilDirty = true;
     vertexDirty = indexDirty = imagesDirty = true;
     for (u32 i = 0; i < GFXVK_STAGES; i++)
         bindings[i].dirty = true;
@@ -71,8 +72,9 @@ void GfxVkCommands::SetRenderTargets(u32 count, const GfxVkTarget* targets, cons
     for (u32 i = 0; i < GFXVK_MAX_COLOR_TARGETS; i++)
         color[i] = i < count ? targets[i] : none;
     depth = newDepth;
-    pipelineDirty = true;  // the formats are part of the pipeline
-    imagesDirty = true;    // a target may be bound as a texture
+    pipelineDirty = true;      // the formats are part of the pipeline
+    depthStencilDirty = true;  // nothing is written to a depth buffer that is only read
+    imagesDirty = true;        // a target may be bound as a texture
     for (u32 i = 0; i < GFXVK_GRAPHICS_STAGES; i++)
         bindings[i].dirty = true;  // and reads as empty while it is one
 }
@@ -145,6 +147,7 @@ bool GfxVkCommands::BeginRendering() {
     renderPasses++;
     // dynamic state does not survive into a new render pass instance on every driver: set it again
     viewportDirty = scissorDirty = stencilDirty = blendFactorDirty = topologyDirty = true;
+    rasterizerDirty = depthStencilDirty = true;
     return true;
 }
 
@@ -251,12 +254,21 @@ void GfxVkCommands::SetScissor(const int* rect) {
 
 void GfxVkCommands::SetRenderStates(const GfxVkBlendState* newBlend, const GfxVkDepthStencilState* newDepthStencil,
                                     const GfxVkRasterizerState* newRasterizer, u8 newStencilRef) {
-    if (blend != newBlend || depthStencil != newDepthStencil || rasterizer != newRasterizer) {
-        scissorDirty |= !rasterizer || !newRasterizer || rasterizer->scissor != newRasterizer->scissor;
+    if (blend != newBlend) {
         blend = newBlend;
-        depthStencil = newDepthStencil;
-        rasterizer = newRasterizer;
         pipelineDirty = true;
+    }
+    if (depthStencil != newDepthStencil) {
+        depthStencil = newDepthStencil;
+        depthStencilDirty = true;
+    }
+    if (rasterizer != newRasterizer) {
+        const bool isNew = !rasterizer || !newRasterizer;
+        scissorDirty |= isNew || rasterizer->scissor != newRasterizer->scissor;
+        pipelineDirty |= isNew || rasterizer->depthClip != newRasterizer->depthClip ||
+                         rasterizer->polygonMode != newRasterizer->polygonMode;
+        rasterizer = newRasterizer;
+        rasterizerDirty = true;
     }
     if (stencilRef != newStencilRef) {
         stencilRef = newStencilRef;
@@ -565,13 +577,12 @@ bool GfxVkCommands::FlushDraw() {
         GfxVkPipelineKey key;
         memset(&key, 0, sizeof(key));
         for (u32 i = 0; i < GFXVK_GRAPHICS_STAGES; i++)
-            key.shaders[i] = shaders[i] ? shaders[i]->id : 0;
-        key.vertexLayout = vertexLayout ? vertexLayout->id : 0;
-        key.blend = blend->id;
-        key.depthStencil = depthStencil->id;
-        key.rasterizer = rasterizer->id;
+            key.shaders[i] = shaders[i] ? shaders[i]->hash : 0;
+        key.vertexLayout = vertexLayout ? vertexLayout->hash : 0;
+        key.blend = blend->hash;
         key.topologyClass = TopologyClass(topology);
-        key.depthReadOnly = depth.readOnly;
+        key.polygonMode = gfxVk.enabled.fillModeNonSolid ? rasterizer->polygonMode : VK_POLYGON_MODE_FILL;
+        key.depthClamp = !rasterizer->depthClip && gfxVk.enabled.depthClamp;
         key.colorCount = colorCount;
         for (u32 i = 0; i < colorCount; i++)
             key.colorFormats[i] = color[i].format;  // none: VK_FORMAT_UNDEFINED, and nothing is written
@@ -582,7 +593,7 @@ bool GfxVkCommands::FlushDraw() {
                 key.samples = color[i].image->samples;
         if (depth.image)
             key.samples = depth.image->samples;
-        pipeline = GfxVkPipeline_Get(&key, shaders, vertexLayout, blend, depthStencil, rasterizer);
+        pipeline = GfxVkPipeline_Get(&key, shaders, vertexLayout, blend);
         if (!pipeline)
             return false;
         pipelineDirty = false;
@@ -595,9 +606,10 @@ bool GfxVkCommands::FlushDraw() {
     }
     if (!BeginRendering())
         return false;
-    if (boundPipeline != pipeline->pipeline) {
-        vk.CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline->pipeline);
-        boundPipeline = pipeline->pipeline;
+    const VkPipeline best = pipeline->pipeline;  // a worker thread may just have made a better one
+    if (boundPipeline != best) {
+        vk.CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, best);
+        boundPipeline = best;
         pipelineBinds++;
         if (boundLayout != pipeline->layout) {
             // sets bound for another layout do not carry over: every stage binds again
@@ -605,6 +617,32 @@ bool GfxVkCommands::FlushDraw() {
             for (u32 i = 0; i < GFXVK_GRAPHICS_STAGES; i++)
                 bindings[i].dirty = true;
         }
+    }
+    if (rasterizerDirty) {
+        const GfxVkRasterizerState* r = rasterizer;
+        const bool hasBias = r->depthBias != 0.0f || r->slopeScaledDepthBias != 0.0f;
+        vk.CmdSetCullMode(cmd, r->cullMode);
+        // the viewport is flipped (SetViewport), so winding on screen is Direct3D's
+        vk.CmdSetFrontFace(cmd, r->frontCounterClockwise ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE);
+        vk.CmdSetDepthBiasEnable(cmd, hasBias);
+        vk.CmdSetDepthBias(cmd, r->depthBias, gfxVk.enabled.depthBiasClamp ? r->depthBiasClamp : 0.0f,
+                           r->slopeScaledDepthBias);
+        rasterizerDirty = false;
+    }
+    if (depthStencilDirty) {
+        const GfxVkDepthStencilState* d = depthStencil;
+        vk.CmdSetDepthTestEnable(cmd, d->depthTest);
+        vk.CmdSetDepthWriteEnable(cmd, d->depthWrite && !depth.readOnly);
+        vk.CmdSetDepthCompareOp(cmd, d->depthCompare);
+        vk.CmdSetStencilTestEnable(cmd, d->stencilTest);
+        const VkStencilFaceFlags faces[] = {VK_STENCIL_FACE_FRONT_BIT, VK_STENCIL_FACE_BACK_BIT};
+        for (u32 i = 0; i < 2; i++) {
+            const VkStencilOpState* face = i ? &d->back : &d->front;
+            vk.CmdSetStencilOp(cmd, faces[i], face->failOp, face->passOp, face->depthFailOp, face->compareOp);
+            vk.CmdSetStencilCompareMask(cmd, faces[i], face->compareMask);
+            vk.CmdSetStencilWriteMask(cmd, faces[i], depth.readOnly ? 0 : face->writeMask);
+        }
+        depthStencilDirty = false;
     }
     if (viewportDirty) {
         VkViewport any = viewport;
@@ -642,9 +680,14 @@ bool GfxVkCommands::FlushDraw() {
     return BindDescriptors(0, GFXVK_GRAPHICS_STAGES, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline->layout);
 }
 
+static bool Lost() {
+    GfxVkPipelines_DrawLost();
+    return false;
+}
+
 bool GfxVkCommands::Draw(u32 vertexCount, u32 instanceCount, u32 firstVertex, u32 firstInstance) {
     if (!FlushDraw())
-        return false;
+        return Lost();
     vk.CmdDraw(cmd, vertexCount, instanceCount, firstVertex, firstInstance);
     drawCount++;
     return true;
@@ -667,7 +710,7 @@ bool GfxVkCommands::PrepareIndexed() {
 bool GfxVkCommands::DrawIndexed(u32 indexCount, u32 instanceCount, u32 firstIndex, int vertexOffsetValue,
                                 u32 firstInstance) {
     if (!PrepareIndexed())
-        return false;
+        return Lost();
     vk.CmdDrawIndexed(cmd, indexCount, instanceCount, firstIndex, vertexOffsetValue, firstInstance);
     drawCount++;
     return true;
@@ -681,14 +724,17 @@ bool GfxVkCommands::PrepareDispatch() {
         GfxVk_SetError("a dispatch without a compute shader", 0);
         return false;
     }
+    const VkPipeline compute = GfxVkPipeline_GetCompute(shader);
+    if (!compute)
+        return false;
     EndRendering();
     WaitForWrites();
     if (!PrepareImages(GFXVK_CS, 1))
         return false;
     imagesDirty = true;  // what it wrote may be read by the next draw in another layout
-    vk.CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, shader->computePipeline);
+    vk.CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, compute);
     bindings[GFXVK_CS].dirty = true;
-    if (!BindDescriptors(GFXVK_CS, 1, VK_PIPELINE_BIND_POINT_COMPUTE, shader->computeLayout))
+    if (!BindDescriptors(GFXVK_CS, 1, VK_PIPELINE_BIND_POINT_COMPUTE, shader->layout))
         return false;
     shaderWrites |= shader->writes;
     dispatchCount++;
@@ -697,7 +743,7 @@ bool GfxVkCommands::PrepareDispatch() {
 
 bool GfxVkCommands::Dispatch(u32 x, u32 y, u32 z) {
     if (!PrepareDispatch())
-        return false;
+        return Lost();
     vk.CmdDispatch(cmd, x, y, z);
     return true;
 }

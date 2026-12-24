@@ -37,33 +37,47 @@ struct GfxVkShaderBinding {
     VkDescriptorType type;
 };
 
+// Something to be compiled, once: by a worker thread ahead of time, or by the thread that can't go on without it.
+struct GfxVkJob {
+    enum State : u32 { IDLE, QUEUED, RUNNING, DONE };
+    volatile u32 state;
+    void (*run)(void* of);
+    void* of;
+    GfxVkJob* next;
+    u32 worker;  // index + 1 of the thread it runs on
+};
+
 struct GfxVkShader {
-    u32 id;  // unique for the life of the process: what pipeline keys hold
+    u64 hash;  // of its code: what pipeline keys hold, and the file of pipelines used before
     GfxVkStage stage;
-    bool writes;  // it has read-write resources
+    bool writes;         // it has read-write resources
+    bool runsPerSample;  // a pixel shader that is part of a pipeline with the sample count
     VkShaderModule module;
     VkDescriptorSetLayout setLayout;
     u32 bindingCount;
     GfxVkShaderBinding bindings[GFXVK_BINDINGS];
-    VkPipelineLayout computeLayout;  // compute shaders: made with the shader
-    VkPipeline computePipeline;
+    VkPipelineLayout layout;  // of a compute shader's pipeline, or of the graphics shader's part of one
+    // What is compiled for it alone. Compute: the pipeline. Graphics: its part of a pipeline
+    // (VK_EXT_graphics_pipeline_library), of a vertex shader a second one that clamps depth instead of clipping
+    VkPipeline compiled[2];
+    GfxVkJob jobs[2];
 };
 
 struct GfxVkBlendState {
-    u32 id;
+    u64 hash;
     bool alphaToCoverage;
     VkPipelineColorBlendAttachmentState targets[GFXVK_MAX_COLOR_TARGETS];
 };
 
 struct GfxVkDepthStencilState {
-    u32 id;
+    u64 hash;
     bool depthTest, depthWrite, stencilTest;
     VkCompareOp depthCompare;
     VkStencilOpState front, back;  // the reference is set per draw
 };
 
 struct GfxVkRasterizerState {
-    u32 id;
+    u64 hash;
     VkPolygonMode polygonMode;
     VkCullModeFlags cullMode;
     bool frontCounterClockwise;
@@ -73,7 +87,7 @@ struct GfxVkRasterizerState {
 };
 
 struct GfxVkVertexLayout {
-    u32 id;
+    u64 hash;
     u32 attributeCount;
     VkVertexInputAttributeDescription attributes[GFXVK_VERTEX_ATTRIBUTES];
     u32 streamCount;
@@ -83,19 +97,21 @@ struct GfxVkVertexLayout {
 GfxVkShader* GfxVkShader_Create(GfxVkStage stage, const u32* spirv, u32 wordCount, const GfxVkShaderBinding* bindings,
                                 u32 bindingCount);
 void GfxVkShader_Destroy(GfxVkShader* shader);  // not while a queued frame uses it
-// The state objects are made once from a description (id ignored) and live until shutdown, as the game's do.
+// The state objects are made once from a description (its hash ignored) and live until shutdown, as the game's do.
 const GfxVkBlendState* GfxVkBlendState_Create(const GfxVkBlendState* description);
 const GfxVkDepthStencilState* GfxVkDepthStencilState_Create(const GfxVkDepthStencilState* description);
 const GfxVkRasterizerState* GfxVkRasterizerState_Create(const GfxVkRasterizerState* description);
 const GfxVkVertexLayout* GfxVkVertexLayout_Create(const GfxVkVertexLayout* description);
-void GfxVkPipelines_Shutdown();
-u32 GfxVkPipelines_Count();
 
+// ---- pipelines ----
+// Vulkan compiles shaders together with the state they are used with. What can be set by commands instead is no part of
+// the key: depth and stencil, culling, depth bias, viewport, topology within its class.
 struct GfxVkPipelineKey {
-    u32 shaders[GFXVK_GRAPHICS_STAGES];
-    u32 vertexLayout, blend, depthStencil, rasterizer;
-    bool depthReadOnly;  // the target's view is: nothing is written to it, whatever the state says
-    u32 topologyClass;   // VkPrimitiveTopology of the class; the exact topology is set per draw
+    u64 shaders[GFXVK_GRAPHICS_STAGES];  // hashes; 0: none
+    u64 vertexLayout, blend;
+    u32 topologyClass;  // VkPrimitiveTopology of the class
+    u32 polygonMode;
+    u32 depthClamp;
     u32 colorCount;
     u32 colorFormats[GFXVK_MAX_COLOR_TARGETS];
     u32 depthFormat;
@@ -103,10 +119,40 @@ struct GfxVkPipelineKey {
 };
 
 struct GfxVkPipeline {
-    GfxVkPipelineKey key;
-    VkPipeline pipeline;
-    VkPipelineLayout layout;
+    // What the file of used pipelines keeps
+    struct Description {
+        GfxVkPipelineKey key;
+        GfxVkVertexLayout vertexLayout;
+        GfxVkBlendState blend;
+        u32 unusedFor;  // how many times the game was started since it was drawn with
+    } description;
+    const GfxVkShader* shaders[GFXVK_GRAPHICS_STAGES];
+    VkPipelineLayout layout;       // null until both shaders are there
+    VkPipeline volatile pipeline;  // the best so far
+    VkPipeline linked, whole;      // from the shaders' parts, quickly; and compiled as one
+    GfxVkJob linkJob, wholeJob;
+    GfxVkPipeline* waiting[GFXVK_GRAPHICS_STAGES];  // the next one in the list for a shader that isn't loaded
 };
+
+// Starts the worker threads and reads the file of the pipelines used before, each of which is compiled as soon as its
+// shaders are loaded. Shutdown ends them and writes it; before the shaders go.
+void GfxVkPipelines_Start();
+void GfxVkPipelines_Shutdown();
+// One that can be drawn with now. Where nothing is ready it is made here, and counted: a draw never goes missing for
+// it.
+const GfxVkPipeline* GfxVkPipeline_Get(const GfxVkPipelineKey* key, const GfxVkShader* const* shaders,
+                                       const GfxVkVertexLayout* layout, const GfxVkBlendState* blend);
+VkPipeline GfxVkPipeline_GetCompute(const GfxVkShader* shader);
+void GfxVkPipelines_DrawLost();  // for the log: something couldn't be drawn
+struct GfxVkPipelineStats {
+    u32 used, known;          // drawn with; and with those of earlier runs
+    u32 ahead;                // compiled by the worker threads
+    u32 waits;                // times that the caller had to make something first
+    u32 waited, longestWait;  // microseconds
+    u32 lost;                 // draws and dispatches
+};
+GfxVkPipelineStats GfxVkPipelines_Stats();
+void GfxVkPipelines_Wait();  // until the worker threads have nothing to do
 
 struct GfxVkStageBindings {
     VkBuffer constantBuffer[GFXVK_CONSTANT_SLOTS];
@@ -235,13 +281,8 @@ private:
     VkDeviceSize indexOffset;
     VkIndexType indexType;
 
-    bool pipelineDirty, viewportDirty, scissorDirty, stencilDirty, blendFactorDirty, topologyDirty, vertexDirty,
-        indexDirty;
+    bool pipelineDirty, rasterizerDirty, depthStencilDirty, viewportDirty, scissorDirty, stencilDirty, blendFactorDirty,
+        topologyDirty, vertexDirty, indexDirty;
     bool imagesDirty;
     bool shaderWrites;  // a dispatch or draw since the last barrier may have written resources
 };
-
-const GfxVkPipeline* GfxVkPipeline_Get(const GfxVkPipelineKey* key, const GfxVkShader* const* shaders,
-                                       const GfxVkVertexLayout* layout, const GfxVkBlendState* blend,
-                                       const GfxVkDepthStencilState* depthStencil,
-                                       const GfxVkRasterizerState* rasterizer);

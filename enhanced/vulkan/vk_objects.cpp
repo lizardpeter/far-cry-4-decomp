@@ -615,7 +615,7 @@ struct StateList {
         Object* found = nullptr;
         for (u32 i = 0; i < count && !found; i++) {
             State known = *objects[i]->state;
-            known.id = description->id;
+            known.hash = description->hash;
             if (!memcmp(&known, description, sizeof(State)))
                 found = objects[i];
         }

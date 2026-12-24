@@ -10,6 +10,13 @@ enum EReflexMarker {  // NV_LATENCY_MARKER_TYPE
 };
 
 void EnhancedReflexInitialize(ID3D11Device* device);
+// What a driver is asked, for a renderer that reaches it another way than nvapi64.dll and Direct3D.
+struct ReflexDriver {
+    int (*setMode)(bool on, bool boost);  // 0: done
+    void (*sleep)();
+    void (*mark)(EReflexMarker marker, unsigned long long frame);
+};
+void EnhancedReflexInitialize(const ReflexDriver& driver);
 
 // Engine thread, at the start of a frame, after EnhancedWaitForPresent and before any limiter: sleeps as long as the driver
 // says, gives the frame its number and marks its simulation's start.
@@ -20,3 +27,4 @@ void EnhancedReflexHandOver();
 // Simulation and input markers count for the engine thread's frame, submission and present for the render thread's.
 void EnhancedReflexMarker(EReflexMarker marker);
 bool EnhancedReflexIsOn();
+unsigned long long EnhancedReflexRenderFrame();  // the number of the render thread's frame, 0 without Reflex

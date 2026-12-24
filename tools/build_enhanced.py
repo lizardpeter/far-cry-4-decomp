@@ -129,8 +129,8 @@ def main():
             if i.group(capstone.CS_GRP_JUMP) and i.operands and i.operands[0].type == capstone.x86.X86_OP_IMM \
                     and va < i.operands[0].imm < va + JUMP:
                 errors.append(f"{where}: {i.address:09X} branches into its first {JUMP} bytes")
-        n = stolen(md, code, va) if symbol == name else 0
-        if symbol == name and name in wants_original and not n:
+        n = stolen(md, code, va)  # original$vulkan$<name> is the original of one for Vulkan
+        if symbol in wants_original and (not n or (symbol != name and name in defined)):
             errors.append(f"{where}: its first instructions can't be moved, so its original can't be called")
         if va not in patches:
             errors.append(f"{where}: not in records/patches.tsv")

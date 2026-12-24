@@ -3,6 +3,7 @@
 #include "code/graphicstoolbox/config/renderconfig.h"
 #include "code/graphicstoolbox/device3d/occlusiontest.h"
 #include "code/platforms/windows/graphicstoolbox/device3d/renderstatecachenative.h"
+#include "present/reflex.h"
 #include "vulkan/engine/engine.h"
 
 using namespace Device3D;

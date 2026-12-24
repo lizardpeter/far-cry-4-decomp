@@ -16,7 +16,8 @@ from pathlib import Path
 
 from corpus import HERE, ROOT, build, shader_paths, shaders
 
-TESTS = {"triangle": ["x00000100.vso", "x000009a5.pso"], "otherlevel": ["x00000ea4.vso", "x0000326e.pso"], "swapchain": []}
+TESTS = {"triangle": ["x00000100.vso", "x000009a5.pso"], "otherlevel": ["x00000ea4.vso", "x0000326e.pso"], "swapchain": [],
+         "pipelines": ["x00000100.vso", "x000009a5.pso"]}
 
 
 def main():
