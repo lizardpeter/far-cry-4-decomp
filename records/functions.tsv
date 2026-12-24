@@ -819,11 +819,11 @@ pc_proto	18007C230	matches	src/code/core/xml/xmlparser.cpp
 pc_proto	18007C3E0	matches	src/code/core/xml/xmlparser.cpp	
 pc_proto	18007C6B0	matches	src/code/core/xml/xmlparser.cpp	
 pc_proto	18007C930	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
-pc_proto	18007C980	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
-pc_proto	18007C9D0	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
+pc_proto	18007C980	matches	src/code/crygame/entity/entitysystemupdater.cpp	
+pc_proto	18007C9D0	matches	src/code/crygame/entity/entitysystemupdater.cpp	
 pc_proto	18007CE60	matches	src/code/core/basic/dynamictype.cpp	
-pc_proto	18007D4B0	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
-pc_proto	18007D500	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
+pc_proto	18007D4B0	matches	src/code/crygame/entity/entitysystemupdater.cpp	
+pc_proto	18007D500	matches	src/code/crygame/entity/entitysystemupdater.cpp	
 pc_proto	180080E50	matches	src/code/engineservices/nomaddb/nomaddb.cpp	
 pc_proto	180080EF0	matches	src/code/engineservices/nomaddb/nomaddb.cpp	
 pc_proto	180080F00	matches	src/code/engineservices/nomaddb/nomaddbobjectgenid.cpp	
@@ -831,14 +831,23 @@ pc_proto	1800810D0	matches	src/code/core/math/inlines.cpp	finite inputs; NaN beh
 pc_proto	1800812B0	matches	src/code/engineservices/nomaddb/nomaddbobjectgenid.cpp	
 pc_proto	180081380	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	180081D00	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
-pc_proto	1800823A0	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
-pc_proto	1800823D0	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
+pc_proto	1800823A0	matches	src/code/crygame/entity/entitysystemupdater.cpp	
+pc_proto	1800823D0	matches	src/code/crygame/entity/entitysystemupdater.cpp	
 pc_proto	180082720	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
 pc_proto	180082CE0	matches	src/external/gear/string/gearbasicstring.cpp	
 pc_proto	1800846F0	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	180084820	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	180088490	matches	src/code/engineservices/nomaddb/nomaddbobjectgenid.cpp	
+pc_proto	18008ACA0	matches	src/code/engineservices/entity/entityproxy.cpp	
+pc_proto	18008ADE0	matches	src/code/engineservices/entity/entityproxy.cpp	
+pc_proto	18008AEF0	matches	src/code/engineservices/entity/entityproxy.cpp	
 pc_proto	18008E3E0	matches	src/code/engineservices/nomaddb/nomaddbobjectgenid.cpp	
+pc_proto	18008E680	matches	src/code/engineservices/entity/entityproxy.cpp	
+pc_proto	18008E6F0	matches	src/code/engineservices/entity/entityproxy.cpp	
+pc_proto	18008E720	matches	src/code/engineservices/entity/entityproxy.cpp	
+pc_proto	18008E7B0	matches	src/code/engineservices/entity/entityproxy.cpp	
+pc_proto	18008E8A0	matches	src/code/engineservices/entity/entityproxy.cpp	
+pc_proto	18008EB20	matches	src/code/engineservices/entity/entityproxy.cpp	
 pc_proto	180094F30	matches	src/code/platforms/windows/engineservices/input/hid/directinputdevice.cpp	
 pc_proto	180095040	matches	src/code/platforms/windows/engineservices/input/hid/directinputdevice.cpp	
 pc_proto	1800950D0	matches	src/code/platforms/windows/engineservices/input/hid/directinputdevice.cpp	
@@ -1018,6 +1027,8 @@ pc_proto	180099A30	matches	src/code/engineservices/input/hid/hidinputmappercontr
 pc_proto	180099C90	matches	src/code/engineservices/input/hid/hidxinputdriver.cpp	
 pc_proto	180099D50	matches	src/code/engineservices/input/hid/hidxinputdriver.cpp	
 pc_proto	180099D90	matches	src/code/engineservices/input/hid/hidxinputdriver.cpp	
+pc_proto	18009A960	compiles	src/code/engine/entity/component/cameracomponent.cpp	
+pc_proto	18009AA00	compiles	src/code/engine/entity/component/cameracomponent.cpp	
 pc_proto	18009AB60	matches	src/code/engineservices/gameobjectstatemachine/gostate.cpp	
 pc_proto	18009B000	matches	src/code/engineservices/nomaddb/nomaddb.cpp	
 pc_proto	18009B0A0	matches	src/code/engineservices/nomaddb/nomaddbobjectnamed.cpp	
@@ -1159,8 +1170,8 @@ pc_proto	1800BC6D0	matches	src/code/engineservices/nomadconfigobject/engineservi
 pc_proto	1800BC700	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
 pc_proto	1800BC730	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
 pc_proto	1800BC760	matches	src/code/core/basic/dynamictype.cpp	
-pc_proto	1800BC7A0	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
-pc_proto	1800BC7D0	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
+pc_proto	1800BC7A0	matches	src/code/engine/entity/baseentity.cpp	
+pc_proto	1800BC7D0	matches	src/code/engine/entity/baseentity.cpp	
 pc_proto	1800BD4D0	matches	src/code/engineservices/nomaddb/nomaddbobjectnamed.cpp	
 pc_proto	1800BDD80	compiles	src/code/engineservices/job/job.cpp	
 pc_proto	1800BDDE0	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
@@ -1184,7 +1195,7 @@ pc_proto	1800BEB10	matches	src/code/engineservices/nomadobject/member.cpp
 pc_proto	1800BEB40	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
 pc_proto	1800BEB70	matches	src/code/engineservices/nomaddb/nomaddbobjectsequentialid.cpp	
 pc_proto	1800BEBA0	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
-pc_proto	1800BEBD0	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
+pc_proto	1800BEBD0	matches	src/code/engine/entity/baseentity.cpp	
 pc_proto	1800C0450	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
 pc_proto	1800C04E0	matches	src/code/engineservices/nomadconfigobject/nomadconfigobject.cpp	
 pc_proto	1800C05F0	matches	src/code/engineservices/nomadconfigobject/nomadconfigobject.cpp	
@@ -1263,7 +1274,7 @@ pc_proto	1800CE850	matches	src/code/engineservices/nomadobject/nomadobject.cpp
 pc_proto	1800CEAB0	matches	src/code/engineservices/nomadobject/uitype.cpp	
 pc_proto	1800D03F0	matches	src/code/engineservices/nomaddb/nomaddbobjectsequentialid.cpp	
 pc_proto	1800D04F0	matches	src/code/engineservices/nomaddb/nomaddbobjectsequentialid.cpp	
-pc_proto	1800D0600	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
+pc_proto	1800D0600	matches	src/code/engine/entity/baseentity.cpp	
 pc_proto	1800D07D0	matches	src/code/core/containers/stringutils.cpp	
 pc_proto	1800D08C0	matches	src/code/engineservices/nomaddb/nomaddbobjectsequentialid.cpp	
 pc_proto	1800D0920	matches	src/code/engineservices/nomaddb/nomaddbobjectsequentialid.cpp	
@@ -1705,6 +1716,7 @@ pc_proto	18030B6A0	matches	src/code/graphicsrenderer/renderer/scenerendererfacad
 pc_proto	180351BC0	matches	src/code/graphicsrenderer/renderer/scenerendererfacade.cpp	
 pc_proto	180351C00	matches	src/code/graphicsrenderer/renderer/scenerendererfacade.cpp	
 pc_proto	180351C10	matches	src/code/graphicsrenderer/renderer/scenerendererfacade.cpp	
+pc_proto	180379300	compiles	src/code/engine/entity/entity.cpp	
 pc_proto	18037C0F0	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	18037EF50	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	180386FE0	matches	src/code/engineservices/nomadobject/membertemplates.cpp	
@@ -1750,10 +1762,28 @@ pc_proto	1805923A0	compiles	src/code/platforms/windows/graphicstoolbox/device3d/
 pc_proto	1805923D0	matches	src/code/engineservices/nomaddb/nomaddbobjectsequentialid.cpp	
 pc_proto	180592680	matches	src/code/core/file/file.cpp	
 pc_proto	18059B070	compiles	src/code/core/xml/xmlparser.cpp	
+pc_proto	1805DFB40	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1805E0840	matches	src/code/engineservices/entity/entityhandle.cpp	
+pc_proto	1805E0870	matches	src/code/engineservices/entity/entityhandle.cpp	
+pc_proto	1805E1C70	matches	src/code/crygame/entity/fcxentityupdatemanager.cpp	
+pc_proto	1805E1D50	matches	src/code/crygame/entity/fcxentityupdatemanager.cpp	
+pc_proto	1805E1DF0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1805E2150	matches	src/code/crygame/entity/entitysystemupdater.cpp	
+pc_proto	1805E5DE0	compiles	src/code/engine/entity/component/cameracomponent.cpp	
 pc_proto	1805E7700	compiles	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
+pc_proto	1805E9490	compiles	src/code/engine/entity/component/cameracomponent.cpp	
 pc_proto	1805EBE60	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
+pc_proto	1805EC400	matches	src/code/engineservices/entity/entityhandle.cpp	
+pc_proto	1805ED3E0	compiles	src/code/engine/entity/component/cameracomponent.cpp	
+pc_proto	1805F6820	compiles	src/code/engine/entity/component/cameracomponent.cpp	
 pc_proto	180636E20	matches	src/code/core/serialization/binarynode.cpp	
+pc_proto	180639B60	compiles	src/code/engine/entity/component/cameracomponent.cpp	
 pc_proto	180639E80	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
+pc_proto	18063BA00	compiles	src/code/crygame/entity/fcxentityupdatemanager.cpp	
+pc_proto	18063DC50	compiles	src/code/engine/entity/entity.cpp	
+pc_proto	180640F00	matches	src/code/engine/entity/entity.cpp	
+pc_proto	18064F9A0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180652BE0	compiles	src/code/crygame/entity/fcxentityupdatemanager.cpp	
 pc_proto	180672B60	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
 pc_proto	180672B80	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
 pc_proto	180672B90	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
@@ -1763,11 +1793,19 @@ pc_proto	180672BC0	matches	src/code/engine/entity/component/cameracomponent.cpp	
 pc_proto	180672BD0	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
 pc_proto	180672BE0	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
 pc_proto	180672BF0	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
+pc_proto	180673040	matches	src/code/engine/entity/component/entitycomponent.cpp	
+pc_proto	180673050	matches	src/code/engine/entity/component/entitycomponent.cpp	
+pc_proto	180673070	matches	src/code/engine/entity/component/entitycomponent.cpp	
+pc_proto	180673080	matches	src/code/engine/entity/component/entitycomponent.cpp	
 pc_proto	180673110	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
 pc_proto	180673140	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
 pc_proto	180673190	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
 pc_proto	1806731B0	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
 pc_proto	1806731F0	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
+pc_proto	180674370	matches	src/code/engine/entity/component/entitycomponent.cpp	
+pc_proto	1806743C0	matches	src/code/crygame/entity/entitysystemupdater.cpp	
+pc_proto	1806743D0	matches	src/code/engine/entity/component/entitycomponent.cpp	
+pc_proto	180674410	matches	src/code/engine/entity/component/entitycomponent.cpp	
 pc_proto	1806751B0	matches	src/code/engineservices/nomaddb/nomaddbobject.cpp	
 pc_proto	180675200	matches	src/code/engineservices/nomaddb/nomaddbobject.cpp	
 pc_proto	180675760	matches	src/code/engineservices/nomaddb/nomaddbobject.cpp	
@@ -1775,16 +1813,154 @@ pc_proto	180675D50	matches	src/code/engine/entity/component/cameracomponent.cpp	
 pc_proto	180675DC0	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
 pc_proto	180675E10	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
 pc_proto	18067A360	matches	src/code/engineservices/nomaddb/nomaddbobjectnamed.cpp	
+pc_proto	18067B420	compiles	src/code/engine/entity/component/cameracomponent.cpp	
 pc_proto	18067B500	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
 pc_proto	18067B670	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
+pc_proto	18067C2C0	compiles	src/code/engine/entity/component/entitycomponent.cpp	
+pc_proto	18067CB10	compiles	src/code/engine/entity/entity.cpp	
 pc_proto	180681C00	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
 pc_proto	180685B20	matches	src/code/core/serialization/binarynode.cpp	
 pc_proto	18068A5B0	matches	src/code/engine/entity/component/cameracomponent.cpp	finite inputs
+pc_proto	180690040	compiles	src/code/engine/entity/entity.cpp	
+pc_proto	18069A6F0	matches	src/code/engine/entity/component/entitycomponent.cpp	
 pc_proto	1806A0610	compiles	src/code/engineservices/nomaddb/nomaddbobjectnamed.cpp	
 pc_proto	1806A3490	matches	src/code/engineservices/nomaddb/nomaddbobjectnamed.cpp	
+pc_proto	1806A7440	compiles	src/code/engine/entity/entity.cpp	
+pc_proto	1806A74E0	compiles	src/code/engine/entity/entity.cpp	
+pc_proto	1806FB480	matches	src/code/engine/entity/baseentity.cpp	
+pc_proto	1806FB600	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FB610	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FB640	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FB690	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FB6A0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FB860	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FB880	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FB890	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FB8B0	matches	src/code/engine/entity/entity.cpp	
 pc_proto	1806FB930	matches	src/code/platforms/windows/graphicstoolbox/device3d/renderdeviced3d11.cpp	
+pc_proto	1806FC4C0	matches	src/code/engine/entity/baseentity.cpp	
+pc_proto	1806FC7B0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FC7D0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FC810	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FC860	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FC890	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FC910	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FC950	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FC9C0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FC9F0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FCA20	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FCA60	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FCAA0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FCAF0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FCB50	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FCB60	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FCB80	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FD2A0	compiles	src/code/engine/entity/entity.cpp	
 pc_proto	1806FD3C0	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
+pc_proto	1806FDCC0	compiles	src/code/engine/entity/entity.cpp	
+pc_proto	1806FDEA0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FDEF0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FDFE0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE0D0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE110	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE1D0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE1F0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE250	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE2A0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE340	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE390	compiles	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE430	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE4B0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE510	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE5D0	compiles	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE6B0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE710	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE7B0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE7E0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE880	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE930	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FE980	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FEA50	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FEA60	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1806FEAE0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180700B80	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180702410	compiles	src/code/engine/entity/component/cameracomponent.cpp	
+pc_proto	1807024B0	compiles	src/code/engine/entity/component/cameracomponent.cpp	
+pc_proto	1807024C0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180702580	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180702620	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1807026C0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1807027E0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180702830	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1807028B0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180702960	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180702A40	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180702B70	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180702C90	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180702DD0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180704660	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	1807047E0	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180706500	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180706510	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180706670	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1807073B0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1807073C0	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180707510	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180707590	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180707600	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180707780	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180707900	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180707A80	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180707C00	matches	src/code/engine/entity/entityupdatemanager.cpp	
+pc_proto	180709590	matches	src/code/crygame/entity/fcxentityupdatemanager.cpp	
+pc_proto	180709830	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180709970	matches	src/code/crygame/entity/fcxentityupdatemanager.cpp	
+pc_proto	180709980	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1807099C0	compiles	src/code/engine/entity/entity.cpp	
+pc_proto	180709AC0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180709AF0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180709BA0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180709C80	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180709D10	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180709D70	matches	src/code/engine/entity/entity.cpp	
+pc_proto	18070B2D0	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	18070B330	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	18070B6D0	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	18070B960	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	18070C4D0	compiles	src/code/engine/entity/entity.cpp	
+pc_proto	180710B40	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180710D60	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180710DD0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180710E20	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180710F80	matches	src/code/engine/entity/entity.cpp	
 pc_proto	1807110E0	matches	src/code/engineservices/nomaddb/nomaddbobjectgenid.cpp	
+pc_proto	1807120A0	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180717270	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180717340	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1807173C0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180717480	matches	src/code/engine/entity/entity.cpp	
+pc_proto	1807176A0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	18071A5A0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	18071A830	matches	src/code/engine/entity/entity.cpp	
+pc_proto	18071A9B0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	18071AA30	matches	src/code/engine/entity/entity.cpp	
+pc_proto	18071AAC0	matches	src/code/engine/entity/entity.cpp	
+pc_proto	18071BB60	compiles	src/code/engine/entity/entity.cpp	
+pc_proto	18071D250	matches	src/code/engine/entity/entity.cpp	
+pc_proto	180721740	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180721B60	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180721CA0	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180721FB0	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180722180	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	1807222C0	matches	src/code/engine/entity/baseentity.cpp	
+pc_proto	180722D70	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180722F10	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180723230	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	1807233F0	matches	src/code/engine/entity/baseentity.cpp	
+pc_proto	180723C20	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180723F20	matches	src/code/engine/entity/entitysystem.cpp	
+pc_proto	180723FA0	matches	src/code/engine/entity/baseentity.cpp	
+pc_proto	180724C00	matches	src/code/engine/entity/entity.cpp	
 pc_proto	18072F520	matches	src/code/core/strings/valuetowstring.cpp	
 pc_proto	18072F590	matches	src/code/core/strings/valuetowstring.cpp	
 pc_proto	18072F600	matches	src/code/core/strings/valuetowstring.cpp	
@@ -1801,23 +1977,49 @@ pc_proto	18077C290	matches	src/code/core/containers/stringutils.cpp
 pc_proto	180789570	matches	src/code/core/basic/dynamictypefactory.cpp	
 pc_proto	18078B210	matches	src/code/core/basic/dynamictypefactory.cpp	
 pc_proto	18079E6D0	matches	src/code/engine/input/inputcontroller.cpp	
+pc_proto	1807A1770	compiles	src/code/engine/entity/entity.cpp	
 pc_proto	1807A3EC0	matches	src/code/engineservices/nomaddb/nomaddbobjectsequentialid.cpp	
 pc_proto	1807A3ED0	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
 pc_proto	1807B6E80	matches	src/code/core/containers/string.cpp	
 pc_proto	1807B6F80	matches	src/code/core/containers/stringutils.cpp	
+pc_proto	1807C3E20	compiles	src/code/engine/entity/entity.cpp	
 pc_proto	1807C6A60	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
+pc_proto	1807FEF30	matches	src/code/engine/terminal/terminal.cpp	
+pc_proto	1807FEF40	matches	src/code/engine/terminal/terminal.cpp	
+pc_proto	1807FEF50	matches	src/code/engine/terminal/terminal.cpp	
+pc_proto	1807FEF80	matches	src/code/engine/terminal/terminal.cpp	
+pc_proto	1807FEF90	matches	src/code/engine/terminal/terminal.cpp	
+pc_proto	1807FEFA0	matches	src/code/engine/terminal/terminalcameramonitor.cpp	
+pc_proto	1807FEFB0	matches	src/code/engine/terminal/terminalcameramonitor.cpp	
+pc_proto	1807FF820	matches	src/code/engine/terminal/terminal.cpp	
 pc_proto	1807FFC50	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
 pc_proto	1807FFC80	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
+pc_proto	180801B80	matches	src/code/engine/terminal/terminal.cpp	
+pc_proto	180801BB0	matches	src/code/engine/terminal/terminalcameramonitor.cpp	
+pc_proto	180801BF0	matches	src/code/engine/terminal/terminalcameramonitor.cpp	
+pc_proto	180801C40	matches	src/code/engine/terminal/terminalmanager.cpp	
+pc_proto	180801D00	matches	src/code/engine/terminal/terminalmanager.cpp	
+pc_proto	180801D50	matches	src/code/engine/terminal/terminalmanager.cpp	
+pc_proto	180801DF0	matches	src/code/engine/terminal/terminalmanager.cpp	
+pc_proto	180806300	matches	src/code/engine/terminal/terminal.cpp	
+pc_proto	180806570	matches	src/code/engine/terminal/terminalcameramonitor.cpp	
+pc_proto	1808069B0	matches	src/code/engine/terminal/terminalmanager.cpp	
+pc_proto	1808069D0	matches	src/code/engine/terminal/terminalmanager.cpp	
 pc_proto	180806DF0	matches	src/code/engineservices/nomadobject/membertemplates.cpp	
 pc_proto	18080AED0	matches	src/code/engineservices/nomadobject/membertemplates.cpp	
 pc_proto	180821E50	matches	src/code/engineservices/input/hid/hidinputmappercontrols.cpp	
 pc_proto	180821E70	matches	src/code/engineservices/input/hid/hidinputmappercontrols.cpp	
 pc_proto	180821EF0	matches	src/code/engineservices/input/hid/hidinputmappercontrols.cpp	
+pc_proto	1808226B0	matches	src/code/engine/terminal/viewportcache.cpp	
+pc_proto	1808226C0	matches	src/code/engine/terminal/viewportcache.cpp	
 pc_proto	1808259F0	matches	src/code/engineservices/nomaddb/nomaddbobjectnamed.cpp	
 pc_proto	18083BE60	matches	src/code/engine/engine.cpp	
 pc_proto	18083BEC0	matches	src/code/engine/engine.cpp	
 pc_proto	18083BF00	matches	src/code/engine/engine.cpp	
 pc_proto	18083BF40	matches	src/code/engine/engine.cpp	
+pc_proto	18083BFB0	matches	src/code/engine/idgenerator.cpp	
+pc_proto	18083C020	matches	src/code/engine/idgenerator.cpp	
+pc_proto	18083C030	matches	src/code/engine/idgenerator.cpp	
 pc_proto	18083C500	matches	src/code/platforms/windows/fclaunch/main.cpp	
 pc_proto	18083CBF0	matches	src/code/engine/engine.cpp	
 pc_proto	18083CC40	matches	src/code/engine/engine.cpp	
@@ -1915,12 +2117,14 @@ pc_proto	180B5E520	matches	src/code/core/thread/thread.cpp
 pc_proto	180B68090	matches	src/code/engineservices/nomadobject/membertemplates.cpp	
 pc_proto	180B810F0	matches	src/code/platforms/windows/graphicstoolbox/device3d/renderdeviced3d11.cpp	
 pc_proto	180BCE1D0	matches	src/code/core/basic/dynamictypefactory.cpp	
+pc_proto	180BD4800	compiles	src/code/game/camera/camerapawncomponent.cpp	
 pc_proto	180C2D200	compiles	src/code/engineservices/nomaddb/nomaddbobjectnamed.cpp	
 pc_proto	180C2D6C0	matches	src/code/game/pawn/pawninputlistener.cpp	
 pc_proto	180C2D980	matches	src/code/game/pawn/pawninputlistener.cpp	
 pc_proto	180C30A10	matches	src/code/game/pawn/pawninputlistener.cpp	
 pc_proto	180C36C20	matches	src/code/game/pawn/pawninputlistener.cpp	
 pc_proto	180C3A230	matches	src/code/game/pawn/pawninputlistener.cpp	
+pc_proto	180C3CDF0	compiles	src/code/game/camera/camerapawncomponent.cpp	
 pc_proto	180C42EE0	matches	src/code/game/pawn/pawninputlistener.cpp	
 pc_proto	180C53690	matches	src/code/game/pawn/pawninputlistener.cpp	
 pc_proto	180C54AA0	matches	src/code/game/pawn/pawninputlistener.cpp	
@@ -1987,13 +2191,27 @@ pc_proto	180D931F0	matches	src/code/engineservices/nomadconfigobject/engineservi
 pc_proto	180DAB100	matches	src/code/core/strings/cmdlineutils.cpp	
 pc_proto	180DFF000	matches	src/code/core/serialization/binarynode.cpp	
 pc_proto	180E27130	matches	src/code/core/containers/stringutils.cpp	
-pc_proto	180E35920	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
-pc_proto	180E35950	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
+pc_proto	180E35920	matches	src/code/engine/entity/baseentity.cpp	
+pc_proto	180E35950	matches	src/code/engine/entity/baseentity.cpp	
 pc_proto	180E3B8B0	matches	src/code/engineservices/nomaddb/nomaddbobjectnamed.cpp	
-pc_proto	180E5A310	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
+pc_proto	180E5A310	matches	src/code/engine/entity/baseentity.cpp	
 pc_proto	180E781D0	matches	src/code/engineservices/nomadobject/member.cpp	
 pc_proto	180E78200	matches	src/code/engineservices/nomadobject/member.cpp	
 pc_proto	180E7C540	matches	src/code/engineservices/nomaddb/nomaddbobjectsequentialid.cpp	
+pc_proto	180EEB950	matches	src/code/crygame/entity/entitysystemupdater.cpp	
+pc_proto	180EEEFC0	matches	src/code/crygame/entity/entitysystemupdater.cpp	
+pc_proto	180EF2C30	matches	src/code/crygame/entity/entitysystemupdater.cpp	
+pc_proto	180EF2DB0	matches	src/code/crygame/entity/entitysystemupdater.cpp	
+pc_proto	180EF2F10	matches	src/code/crygame/entity/entitysystemupdater.cpp	
+pc_proto	180EF7190	matches	src/code/crygame/entity/fcxentityupdatemanager.cpp	
+pc_proto	180EF7350	matches	src/code/crygame/entity/stepentityupdater.cpp	
+pc_proto	180EF8A10	matches	src/code/crygame/entity/fcxentityupdatemanager.cpp	
+pc_proto	180EF8AC0	matches	src/code/crygame/entity/fcxentityupdatemanager.cpp	
+pc_proto	180EF8BA0	matches	src/code/crygame/entity/stepentityupdater.cpp	
+pc_proto	180EF9230	matches	src/code/crygame/entity/fcxentityupdatemanager.cpp	
+pc_proto	180EF93D0	matches	src/code/crygame/entity/fcxentityupdatemanager.cpp	
+pc_proto	180EF9510	matches	src/code/crygame/entity/fcxentityupdatemanager.cpp	
+pc_proto	180EF95F0	matches	src/code/crygame/entity/fcxentityupdatemanager.cpp	
 pc_proto	180F3A960	matches	src/external/gear/string/gearbasicstring.cpp	
 pc_proto	180F3D780	matches	src/external/gear/string/gearbasicstring.cpp	
 pc_proto	180F3F7A0	matches	src/code/core/containers/stringutils.cpp	
@@ -2008,6 +2226,7 @@ pc_proto	180FEAE20	matches	src/code/core/file/file.cpp
 pc_proto	181220480	matches	src/code/engineservices/nomadconfigobject/engineservicesconfig.cpp	
 pc_proto	1812E2C40	matches	src/external/gear/string/gearbasicstring.cpp	
 pc_proto	181301530	matches	src/code/core/containers/stringutils.cpp	
+pc_proto	18134FC70	matches	src/code/engine/entity/component/entitycomponent.cpp	
 pc_proto	181388B50	matches	src/code/core/math/inlines.cpp	finite inputs; NaN behaviour is fast-math dependent
 pc_proto	1813E5890	compiles	src/code/core/xml/xmlparser.cpp	
 pc_proto	18143B2A0	matches	src/code/core/strings/pathid.cpp	
@@ -2471,3 +2690,5 @@ pc_proto	1823CAD60	matches	src/external/zlib-1.2.3/trees.c
 pc_proto	1823CADE0	matches	src/external/zlib-1.2.3/trees.c	
 pc_proto	1823CAE80	matches	src/external/zlib-1.2.3/trees.c	
 pc_proto	1823CB0A0	matches	src/external/zlib-1.2.3/trees.c	
+pc_proto	182417440	compiles	src/code/engineservices/nomaddb/nomaddbobjectsequentialid.cpp	
+pc_proto	182417450	compiles	src/code/engineservices/nomaddb/nomaddbobjectsequentialid.cpp	
