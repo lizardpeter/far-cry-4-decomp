@@ -10,6 +10,7 @@ public:
     bool Init();
     void Update();
 
+    __forceinline void SetMaxDeltaTime(double seconds) { m_maxDeltaTime = seconds; }  // our name
     __forceinline bool IsGamePaused() const { return m_gamePaused; }
     __forceinline bool IsGamePausedByCheat() const { return m_gamePausedByCheat; }
     __forceinline float GetSlowmoFactor() const { return (float)m_slowmoFactor; }  // our name

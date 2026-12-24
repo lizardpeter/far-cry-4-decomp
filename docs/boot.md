@@ -11,9 +11,10 @@ under Wine 9 on a software renderer (llvmpipe) and 2 processors. Without the DLL
 | `InitializeUplayAndSteam` | the original **stops here**. Patched out in the enhanced build (`P0003`-`P0005`) |
 | Engine start-up, renderer, `CXGame::Run` | works |
 | Logos, title screen, main menu | works; "service is not available" after the title is the login without a server |
-| New campaign game, `START (OFFLINE)` | the world loads; the opening is a movie (`cin_100_010.bik`) that can't be skipped |
+| New campaign game, `START (OFFLINE)` | the world loads; the opening is a movie (`cin_100_010.bik`). `skip` ends it and the scene after it ([commands](enhanced-build.md#commands)) |
 | The scene after it | drawn right, at half a frame a second on 2 processors without a GPU |
-| Player control, sound, save games | not reached or not tried |
+| Player control | walking, looking, aiming, firing and reloading work |
+| Sound, save games | not tried |
 | `Editor_r64.exe` | runs, engine and renderer included, with patched copies of some files: [editor.md](editor.md) |
 
 `RunGame` (`fclaunch/main.cpp:330`) returns when the store check fails, without a message. With `bin/distribution.steam` and

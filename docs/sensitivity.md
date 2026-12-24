@@ -92,7 +92,8 @@ in P0010's `UpdateLook`).
 
 ## Tested
 
-`tests/enhanced/test_aim.py`, in the emulator only, not in play. The original's code and ours run together frame by frame, from
+In play, from the hip and in the sights of one weapon ([enhanced build](enhanced-build.md#checked)). The rest is
+`tests/enhanced/test_aim.py`, in the emulator only. The original's code and ours run together frame by frame, from
 the controls to the pawn's effective angles. HID, services, animation and physics around them are stand-ins.
 
 36,364 counts at sensitivity 1.5 are 360.0036 degrees. Fed with frame times from 0.4 to 50 ms at random:

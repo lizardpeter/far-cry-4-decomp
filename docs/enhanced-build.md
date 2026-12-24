@@ -69,6 +69,31 @@ calls of it from `src/` go there: functions that use a variable defined in `src/
 that install a vtable; and those that `enhanced/` replaces (`tools/live_src.py`). `redirects.tsv` next to the DLL lists what is
 live, 1,585 functions at the last count. The open-source libraries aren't in it.
 
+## Commands
+
+For testing. With `commands=1` under `[settings]`, the game runs the lines of `fc4_command.txt` in its `bin` folder at the start of a frame
+and deletes the file. Results and errors go to `fc4_enhanced.log`. Write the file under another name and rename it, so that the game
+doesn't read half of it.
+
+| Line | |
+|---|---|
+| `skip` | ends the film or cutscene that plays, with its events, so that the mission goes on. A film that is still loading is ended at its first frame |
+| `lua <code>` | runs it in the game's script system. What it returns, a number or a string, is logged |
+| `maxdt <seconds>` | the longest a frame may count, 0.1 in the game. With 2, a cutscene keeps to real time at half a frame a second |
+
+The scripts' functions are the game's own, about a thousand: `CAPI_Pawn`, `CAPI_Player`, `CAPI_Entity` and many without a table. Ids are strings.
+A weapon is made first, and is there some frames later:
+
+    lua W = CAPI_Pawn.SpawnWeapon(GetLocalPlayerId(), "7869998772379")
+    lua CAPI_Pawn.SetNoWeaponMode(GetLocalPlayerId(), false, false)
+    lua CAPI_Pawn.AddWeapon(GetLocalPlayerId(), W, true)
+    lua CAPI_Pawn.RefillWeaponAmmo(GetLocalPlayerId(), "7869998772379", 90, true)
+
+7602852352217 is a pistol, 7869998772379 a submachine gun, 7676407210732 a launcher, 7653034129031 a bow. `SetNoWeaponMode`
+is for missions without weapons, like the first: `AddWeapon` does nothing there otherwise. That mission turns the mode on again as it
+begins, so if no weapon comes, send the last three lines again. Starting in a world from the command line
+(`-world fcc_main`) crashes in `CFireGameMessageBox::UpdateText`; why hasn't been looked into.
+
 ## Checked
 
 In play, with the prototype under Wine 9 on 2 processors and a software renderer ([boot.md](boot.md)), from the start to the
@@ -79,8 +104,16 @@ first scene of the campaign, and the picture is right:
 | enhanced | 168 functions (72 more are for Vulkan, which is off) | up to the main menu; an earlier one with 124 loaded the campaign |
 | `--with-src` | 1,585 of `src/` and the same 168 | 733 of `src/`, from 125 files, and 97 of `enhanced/`, up to the first scene |
 
-The player hasn't been moved yet, so aiming, weapons, vehicles, sound and what else only play shows are unchecked, as are
-Vulkan, Reflex and the servers of `fc4_online.ini`. One start in about fifteen stayed black for the 90 seconds it was
+As the player, with `--with-src`, in the first mission:
+
+| What | Set or predicted | Measured in the game |
+|---|---|---|
+| A mouse count, right, left, up and down, one at a time or 300 at once | 0.0099 degrees | 0.009900 |
+| The same in the sights of the submachine gun | 0.0099 | 0.00989 on average of 12 turns; the sway moves the view by up to 0.15 degrees a frame |
+| Field of view at `fov=120`, 4:3 picture | 104.8 degrees | 104.7, from how far the picture moves in a turn |
+
+Walking, crouching, firing and reloading work. Vehicles, scopes, enemies, sound, saving, Vulkan, Reflex and the servers of
+`fc4_online.ini` are unchecked. One start in about fifteen stayed black for the 90 seconds it was
 watched, before the pacer's wait was taken out of the loading budget ([frame-rate.md](frame-rate.md)); it hasn't come back,
 but that this was the cause isn't proven. Loading is slower with `--with-src` and `count_calls=1`.
 
