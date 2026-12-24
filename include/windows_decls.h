@@ -1,18 +1,13 @@
 // The few Windows declarations the reconstruction needs, with the SDK's names: they are part of decorated names.
 #pragma once
-#include "fc4.h"
+#include "external/microsoft/win32.h"
 
-struct HWND__;
 struct HINSTANCE__;
 struct HICON__;
-typedef HWND__* HWND;
 typedef HICON__* HCURSOR;
 
 union _LARGE_INTEGER {
     long long QuadPart;
-};
-struct tagPOINT {
-    long x, y;
 };
 struct tagMSG {
     HWND hwnd;
