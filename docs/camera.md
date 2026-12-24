@@ -87,7 +87,7 @@ typical (without zoom).
 
 **Nothing clamps it.** The Xbox 360 Release build asserts 0 to pi at each step of `UpdateCurrentFOV`; the PC build has
 no check. A field of view option has to keep the final value sane itself. The override of step 3 comes after the scale,
-so scripted views ignore the option.
+so scripted views ignore the option. What the enhanced build does about all this is in [fov.md](fov.md).
 
 ## What a late latch has to update
 

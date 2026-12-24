@@ -35,4 +35,5 @@ public:
     CInventoryViewPawn* GetInventoryView();
     bool IsFirstPerson() const;
     void SetFirstPerson(bool firstPerson);
+    bool AreBinocularsEquipped() const;  // the gadget in the hands, and the game's camera is one
 };
