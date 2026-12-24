@@ -1,6 +1,6 @@
 # Input: from the device to the view angles
 
-How a mouse count turns the view in the PC prototype, what is lost on the way, and where raw input goes. Addresses are that
+How a mouse count turns the view in the PC prototype, what is lost on the way, and how raw input replaces it. Addresses are that
 build's. What happens to the angles afterwards is the camera's part: beautifier, animation, camera, renderer.
 
 ## The path
@@ -71,27 +71,62 @@ High DPI alone loses nothing: no step clamps or rounds a mouse value. It only mo
   1825DAF50. Pressed and released compare this frame with the last (`InputManager::IsButtonPressed` 18009DD60).
 - Pads that XInput or the PS4 driver doesn't take come through `DirectInputJoystick`, or `DirectInputGameController` when
   their product is in the table of `CreateJoystickDevice` 18009B890. Axes have a fixed dead zone of 1/6.
+- XInput pads are one device, the one used last (`XInputDriver::Update` 1800A5D70). Their sticks' own dead zone is the whole
+  range: only what lies past the circle of radius 32767 counts (`GetInputValue` 18009F7B0). The enhanced build has none there
+  (P0023), as the Xbox 360 build.
 - Sticks, step 9: round then square dead zone, then a curve. Then steps 11 to 13: limited acceleration, sensitivity, a mean
   with the last frame while the stick moves outwards, times the frame time.
 - Menus use the Windows cursor (`CInput::GetMenuMouseAxis` 1800984A0), not the counts.
 
-## Where raw input goes
+## Raw input in the enhanced build
 
-- **Source.** `WM_INPUT` on a thread of its own, with a message-only window, read in batches (`GetRawInputBuffer`). It adds
-  each mouse's counts to 64-bit totals and puts buttons, wheel and keys in a queue with their time. Movement with
-  `MOUSE_MOVE_ABSOLUTE` needs converting to differences.
-- **Attach** at `DirectInputDevice`, whose methods are all the engine sees. `DirectInputMouse` and `DirectInputKeyboard`
-  get their state from `UpdateDeviceState` (vtable +0x98). A raw input mouse takes "total now minus total last taken" there,
-  and `GetInputValue` returns it for inputs 8 and 9. No other step needs to know. No fallback to the cursor: when raw input
-  can't be registered, say so.
-- **Focus.** `Acquire` and `Unacquire` already follow it. Counts gathered without focus are thrown away on `Acquire`.
-- **Step 9 has to change too**, or raw input gains little: send `look` every frame whatever the last value was, leave out the
-  curve and the power, multiply by the map's sensitivity only. Do it for the mouse's bindings alone. The menu's sensitivity
-  should then be a free number, with 1 as 0.036 degrees a count. Without the curve slow movement turns up to 3.6 times
-  further than before, so the default needs choosing again.
-- **Short presses.** A key that went down and up since the last frame must read as down for one frame, so that
-  `IsButtonDown` for this frame and the last still gives a press, then a release.
+P0020 to P0022 (pads: P0023). `enhanced/input/raw_input.cpp` is a thread of its own; `DirectInputMouse` and `DirectInputKeyboard` take
+their state from it in `Acquire` and `UpdateDeviceState`, and no later step knows. It replaces steps 4 and 5 above. Step 9 is
+P0006's; the sensitivity comes after that.
+
+**The thread** (highest priority of its class, asleep between reports) owns a message-only window that `WM_INPUT` comes to.
+It takes the message, then everything else that is waiting with `GetRawInputBuffer`, so a burst is one run and the order is
+kept. It publishes three things that only grow, for any number of consumers (`enhanced/input/raw_input.h`):
+
+- `GetMotion`: counts of all mice since the start, two 64-bit sums, always from the same moment, with the time of the newest.
+  Positions (`MOUSE_MOVE_ABSOLUTE`: tablets, remote desktops, virtual machines) become differences in pixels, per device.
+- `GetChanges(code)`: how often each key or button went down or up. Odd is down. `GetWheel`: the wheel's sum.
+- `GetEvent`: the last 1,024 changes in order, with their `QueryPerformanceCounter` times.
+
+**One frame of a consumer** is the difference to what it saw last. So nothing is lost at any polling rate, DPI or frame rate,
+nothing is taken twice, and the late latch can read the same counts as the simulation. `GetGameMotion` is what the simulation
+has taken: the counts since then are `GetMotion() - GetGameMotion().taken`, to be used only while `isTaking`.
+
+- **Short presses.** `Switch` shows a press and its release for a frame each, whatever happened between two frames; several
+  presses within one frame show as one. The wheel gives whole notches, adding up the parts that fine wheels report, and rests
+  for a frame between two turns: a binding for a press gets each, and nothing of the sum is lost.
+- **Focus.** Input counts only while a window of the game's process is in front. The devices are acquired only while the
+  game's own window is, as DirectInput's `DISCL_FOREGROUND` did, and forget then what came before; a key that is held is down.
+  A release always counts, and those that Windows hid (lock screen) are caught up with `GetAsyncKeyState`.
+- **No fallback.** When Windows refuses the registration, `fc4_enhanced.log` says so and the device does nothing.
+- **DirectInput** still lists mouse and keyboard and names their buttons and keys. They are never acquired, so it neither
+  hooks nor registers anything for them. Pads stay with it.
+- **Menus** keep the Windows cursor; its clipping and `MOUSE_POSITION` are as in the original. Windows' own messages stay on
+  (no `RIDEV_NOLEGACY`), for menus and typing. `RIDEV_NOHOTKEYS` stands for DirectInput's `DISCL_NOWINKEY`.
+- **Which button is primary** follows Windows' setting, as with DirectInput. Raw input reports the physical ones.
+- **Right-hand keys.** Right Ctrl, Shift and Alt, keypad Enter and the key next to left Shift have inputs of their own (HID
+  usages E4, E5, E6, 58, 64) and, as in the original, are their twins too. Once a control reads one of them it stops being the
+  twin. The shipped action maps have none, and the game's key binding screen (`CFCXOptionUI::UpdateNotification` 1814AC980)
+  only listens to a list of 94 keys without them, so for now it takes an edited action map.
+- Tab is hidden while Shift is down only if Steam's overlay is loaded (the original always hides it). F2 is as before.
+
+A device that is lost no longer makes the driver enumerate everything (P0021): it is marked as gone, the others are read on,
+and the same object is set up again when Windows reports the device.
+
+Still open:
+
 - **Late latch.** What has arrived since step 5 is taken again just before the frame is recorded, goes through the
-  multipliers of steps 11 to 13, and turns only the matrices. The simulation takes the same counts in its next frame, once:
-  keep one total for each consumer.
-- **Frames without game time.** Take counts only in frames that apply them, or keep them until one does.
+  multipliers of steps 11 to 13, and turns only the matrices.
+- **Frames without game time.** Take counts only in frames that apply them, or keep them until one does (B0025).
+
+**Tested.** In the emulator, the thread's own code on made-up `RAWINPUT` runs, and the devices and the driver on top of it
+(`tests/enhanced/test_raw_input.py`). `tests/enhanced/native/raw_input_test.cpp` runs the thread on Windows itself: 16,500
+movements from `SendInput` at up to 8,000 a second with a second consumer reading, single counts with their latency, 320 keys,
+buttons and wheel steps in order, and input without focus. CI runs it (`raw-input` in `enhanced.yml`). Under Wine all counts
+and keys arrive; Wine needs its `null` graphics driver for that, because with X11 the moved pointer comes back as movement of
+its own. Not tested: a real mouse, several mice at once, and the game in play.

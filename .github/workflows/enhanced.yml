@@ -35,6 +35,25 @@ jobs:
           name: fc4-enhanced-pc_proto
           path: build/pc_proto/enhanced/XINPUT9_1_0.dll
           if-no-files-found: error
+      - run: python3 tests/enhanced/native/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fc4-native-tests
+          path: build/native/*.exe
+          if-no-files-found: error
+
+  raw-input:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: fc4-native-tests, path: native}
+      - name: Inject movement and keys, and count what the raw input thread sees
+        shell: pwsh
+        run: |
+          native/raw_input_test.exe
+          if ($LASTEXITCODE) { throw "$LASTEXITCODE check(s) failed" }
 
   windows:
     needs: build

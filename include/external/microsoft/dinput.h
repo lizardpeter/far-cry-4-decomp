@@ -14,6 +14,22 @@ constexpr uint32 DISCL_BACKGROUND = 0x08;
 constexpr uint32 DISCL_NOWINKEY = 0x10;
 
 constexpr uint32 DIPH_BYOFFSET = 1;
+constexpr uint32 DIEDFL_ATTACHEDONLY = 1;
+
+struct DIPROPHEADER {
+    uint32 dwSize, dwHeaderSize, dwObj, dwHow;
+};
+struct DIPROPDWORD {
+    DIPROPHEADER diph;
+    uint32 dwData;
+};
+struct DIPROPGUIDANDPATH {
+    DIPROPHEADER diph;
+    _GUID guidClass;
+    WCHAR wszPath[260];
+};
+FC4_SIZE(DIPROPGUIDANDPATH, 0x228);
+enum : uint64 { DIPROP_GUIDANDPATH = 12, DIPROP_VIDPID = 24 };  // passed where a GUID's address is expected
 
 constexpr unsigned char DI8DEVTYPE_MOUSE = 0x12;
 constexpr unsigned char DI8DEVTYPE_KEYBOARD = 0x13;
@@ -115,4 +131,6 @@ struct IDirectInput8W {
     virtual uint32 AddRef() = 0;
     virtual uint32 Release() = 0;
     virtual HRESULT CreateDevice(const _GUID& guid, IDirectInputDevice8W** device, void* outer) = 0;
+    virtual HRESULT EnumDevices(uint32 deviceClass, int (*callback)(const DIDEVICEINSTANCEW* instance, void* ref),
+                                void* ref, uint32 flags) = 0;
 };

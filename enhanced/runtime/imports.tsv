@@ -15,3 +15,9 @@ KERNEL32.dll	DisableThreadLibraryCalls
 MSVCR100.dll	exp
 KERNEL32.dll	GetPrivateProfileStringW
 KERNEL32.dll	CloseHandle
+USER32.dll	RegisterRawInputDevices
+USER32.dll	GetRawInputData
+USER32.dll	GetRawInputBuffer
+USER32.dll	GetMessageA
+USER32.dll	GetAsyncKeyState
+USER32.dll	MapVirtualKeyA

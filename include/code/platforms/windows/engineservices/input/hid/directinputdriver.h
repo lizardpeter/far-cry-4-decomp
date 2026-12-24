@@ -1,6 +1,8 @@
 #pragma once
+#include "code/core/containers/string.h"
 #include "code/core/thread/critsection.h"
 #include "code/platforms/windows/engineservices/input/hid/directinputdevice.h"
+#include "external/gear/container/rbtree.h"
 
 struct HINSTANCE__;
 
@@ -90,7 +92,7 @@ private:
     HANDLE m_scanThread;
     unsigned short m_enumeratedDeviceCount;  // while enumerating
     bool m_isScanThreadStopping;
-    alignas(8) char unk_868[0x30];  // an ndSet of the device paths seen, filled by IsXInputDevice
+    ndSet<ndWString> m_devicePaths;  // of the pads seen by IsXInputDevice
 
 public:
     int m_xInputDeviceCount;

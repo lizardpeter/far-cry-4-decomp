@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests of the enhanced build's replacements, in the emulator of tests/differential.
 
-    python3 tools/build_enhanced.py && python3 tests/enhanced/run.py [--build pc_proto] [--originals originals]
+    python3 tools/build_enhanced.py && python3 tests/enhanced/run.py [--module raw_input]
 
 Cases are the CASES lists of tests/enhanced/test_*.py: {"name", "ret", "same": [...], "check": fn(call)}.
 
@@ -28,16 +28,17 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build", default="pc_proto")
     ap.add_argument("--originals", default=str(ROOT / "originals"))
+    ap.add_argument("--module", default="", help="only tests/enhanced/test_<this>.py")
     opt = ap.parse_args()
     m = Machine(opt.build, opt.originals, enhanced=True)
     cases, failed = {}, 0
-    for path in sorted(Path(__file__).parent.glob("test_*.py")):
+    for path in sorted(Path(__file__).parent.glob(f"test_{opt.module or '*'}.py")):
         spec = importlib.util.spec_from_file_location(path.stem, path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         cases |= {c["name"]: c for c in mod.CASES}
     replaced = [r["name"] for r in read_tsv(ROOT / "build" / opt.build / "enhanced" / "redirects.tsv")]
-    for name in replaced:
+    for name in replaced if not opt.module else ():
         if name not in cases or "check" not in cases[name]:
             failed += 1
             print(f"FAIL  {name}: replaced without a test")
