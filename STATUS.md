@@ -89,3 +89,17 @@ Function inventory pending.
 ## pc_proto_rt
 
 Function inventory pending.
+
+## bink2w64
+
+| status | functions | reached |
+|---|---:|---|
+| located | 601 | ████████████████████ 100.00% |
+| named | 0 | ░░░░░░░░░░░░░░░░░░░░ 0.00% |
+| typed | 0 | ░░░░░░░░░░░░░░░░░░░░ 0.00% |
+| decompiled | 0 | ░░░░░░░░░░░░░░░░░░░░ 0.00% |
+| compiles | 0 | ░░░░░░░░░░░░░░░░░░░░ 0.00% |
+| matches | 0 | ░░░░░░░░░░░░░░░░░░░░ 0.00% |
+| integrated | 0 | ░░░░░░░░░░░░░░░░░░░░ 0.00% |
+
+601 functions known. Reconstructed (decompiled or better): 0.
