@@ -16,6 +16,8 @@ from tables import read_tsv  # noqa: E402
 GEAR = "enhanced/external/technology-group/framework/gear/private/src/thread/ms/"
 PROGRAMS = {
     "files_test": [],
+    # with the game's systemdetection64.dll in the current folder it compares with that
+    "hardware_test": ["enhanced/hardware/hardware.cpp", "enhanced/threads/topology.cpp"],
     # needs a desktop: it moves the mouse and presses keys. On Wine with its `null` graphics driver, as X11 adds movement
     "raw_input_test": ["enhanced/input/raw_input.cpp"],
     "present_test": ["enhanced/present/present.cpp", "enhanced/present/window.cpp", "enhanced/present/reflex.cpp"],
@@ -25,7 +27,7 @@ PROGRAMS = {
                "enhanced/code/core/basic/decompress.cpp", "enhanced/code/core/file/archive.cpp", "enhanced/threads/topology.cpp"],
 }
 # Which DLL a Windows function is in: the game's DLL's list, and what only the tests use.
-DLLS = {r["name"]: r["dll"].removesuffix(".dll").lower() for r in read_tsv(ROOT / "enhanced/runtime/imports.tsv")}
+DLLS = {r["name"]: r["dll"].lower().removesuffix(".dll") for r in read_tsv(ROOT / "enhanced/runtime/imports.tsv")}
 for dll, names in {
         "d3d11": """
             D3D11CreateDevice""",
