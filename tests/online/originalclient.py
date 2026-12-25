@@ -566,9 +566,10 @@ class GameClient(OriginalClient):
         self.call("??0GameSessionSearchResult@rdv@@QEAA@XZ", out)
         return self.sessions("GetSession", self.key(session), out), self.search_result(out)
 
-    def add_participants(self, session, private=(), public=()):
-        return self.sessions("AddParticipants", self.key(session), self.block(self.list_of(list(private))),
-                             self.block(self.list_of(list(public))))
+    def add_participants(self, session, public=(), private=()):
+        # the order is that of CGameMatchmakingProvider_RdV::AddPlayer (180B006A0), by GetUsePublicSlot
+        return self.sessions("AddParticipants", self.key(session), self.block(self.list_of(list(public))),
+                             self.block(self.list_of(list(private))))
 
     def remove_participants(self, session, players):
         return self.sessions("RemoveParticipants", self.key(session), self.block(self.list_of(list(players))))

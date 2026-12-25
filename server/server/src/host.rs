@@ -3,6 +3,7 @@
 
 use crate::accounts::{Account, Accounts, Error};
 use crate::services::{self, Outcome, Player, Services};
+use rdv::call::{self, Request};
 use rdv::cipher;
 use rdv::endpoint::Endpoint;
 use rdv::packet::{Kind, Packet, ACK, RENDEZVOUS};
@@ -32,6 +33,8 @@ pub struct Settings {
     pub access_key: String,
     /// An unknown name makes a new account at its first login.
     pub new_accounts: bool,
+    /// Print the calls of logged in players. A login isn't one, so no password is printed.
+    pub log_calls: bool,
 }
 
 type Peer = (SocketAddr, u8);
@@ -72,6 +75,7 @@ pub struct Host {
     checked: Receiver<Checked>,
     checker: Option<JoinHandle<()>>,
     connected: u64,
+    log_calls: bool,
 }
 
 fn check(accounts: &Accounts, job: &Check, new_accounts: bool) -> Result<Option<Account>, Error> {
@@ -116,6 +120,7 @@ impl Host {
             checked,
             checker: Some(checker),
             connected: 0,
+            log_calls: settings.log_calls,
         })
     }
 
@@ -213,9 +218,22 @@ impl Host {
 
     fn message(&mut self, message: &[u8], peer: Peer, now: Instant) {
         let Some(connection) = self.connections.get_mut(&peer) else { return };
-        match self.services.handle(message, connection.who, peer.0) {
+        let who = connection.who;
+        match self.services.handle(message, who, peer.0) {
             None => self.close(peer),
-            Some(Outcome::Answer(answer)) => self.answer(peer, &answer, now),
+            Some(Outcome::Answer(answer)) => {
+                if self.log_calls {
+                    if let Some(player) = who.and_then(|w| self.services.players.get(&w)) {
+                        let code = call::result_of(&answer).unwrap_or(0);
+                        if let Ok(r) = Request::parse(message) {
+                            let start = message.len() - r.arguments.left();
+                            let hex: String = message[start..].iter().map(|b| format!("{b:02x}")).collect();
+                            println!("{}: {:?} {code:08X} {hex}", player.account.name, r.method);
+                        }
+                    }
+                }
+                self.answer(peer, &answer, now)
+            }
             Some(Outcome::Login { id, name, password }) => {
                 let waiting = connection.checking;
                 connection.checking = true;
@@ -270,9 +288,10 @@ impl Host {
         if let Some(connection) = self.connections.get_mut(&done.peer) {
             connection.who = Some(account.id);
         }
+        let connection = (done.number as u32).max(1);
         println!("{} logged in from {}", account.name, done.peer.0);
         self.answer(done.peer, &services::logged_in(done.id, &account), now);
-        self.services.players.insert(account.id, Player { account, urls: vec![] });
+        self.services.players.insert(account.id, Player { account, connection, urls: vec![] });
     }
 
     fn answer(&mut self, peer: Peer, message: &[u8], now: Instant) {

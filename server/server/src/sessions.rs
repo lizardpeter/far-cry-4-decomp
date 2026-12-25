@@ -9,12 +9,17 @@ pub mod property {
     pub const MAX_PRIVATE: u32 = 4;
     pub const FILLED_PUBLIC: u32 = 5;
     pub const FILLED_PRIVATE: u32 = 6;
+    /// 0 in a search: any. 4 Outpost, 7 Propaganda; [`PARTY`]
+    pub const MODE: u32 = 0x78;
     pub const LOWEST_LEVEL: u32 = 0x90;
     pub const HIGHEST_LEVEL: u32 = 0x91;
     pub const LEVEL: u32 = 0x92;
     pub const GROUP_FLAGS: u32 = 0x93;
 }
 use property::*;
+
+/// The mode of a party, which isn't a match and is only found by who asks for one.
+pub const PARTY: u32 = 3;
 
 /// The game's only session type.
 pub const GAME_SESSION: u32 = 1;
@@ -85,6 +90,7 @@ impl Session {
                 MAX_PUBLIC | MAX_PRIVATE | FILLED_PUBLIC | FILLED_PRIVATE | GROUP_FLAGS => true,
                 LOWEST_LEVEL => mine(LEVEL).is_none_or(|level| level >= p.value),
                 HIGHEST_LEVEL => mine(LEVEL).is_none_or(|level| level <= p.value),
+                MODE if p.value == 0 => mine(MODE) != Some(PARTY),
                 id => mine(id) == Some(p.value),
             })
     }
@@ -137,7 +143,7 @@ impl Sessions {
     }
 
     /// The host may add anyone, others only themselves. All are added or none.
-    pub fn add(&mut self, id: u32, by: Uuid, private: &[Uuid], public: &[Uuid]) -> Result<(), Refusal> {
+    pub fn add(&mut self, id: u32, by: Uuid, public: &[Uuid], private: &[Uuid]) -> Result<(), Refusal> {
         let session = self.all.get_mut(&id).ok_or(Refusal::NoSuchSession)?;
         let new = || private.iter().chain(public);
         if session.host != by && new().any(|p| *p != by) {
@@ -230,11 +236,11 @@ mod tests {
         let id = s.create(HOST, &[p(MAX_PUBLIC, 1), p(MAX_PRIVATE, 1), p(0x7c, 99), p(FILLED_PUBLIC, 9)]).unwrap();
         assert_eq!(s.search(&[p(0x7c, 99)]), [id]);
         assert!(s.search(&[p(0x7c, 98)]).is_empty(), "another version of the game");
-        s.add(id, HOST, &[HOST], &[]).unwrap();
-        assert_eq!(s.add(id, GUEST, &[], &[OTHER]), Err(Refusal::NotHost));
-        s.add(id, GUEST, &[], &[GUEST]).unwrap();
-        assert_eq!(s.add(id, GUEST, &[], &[GUEST]), Err(Refusal::AlreadyIn));
-        assert_eq!(s.add(id, OTHER, &[], &[OTHER]), Err(Refusal::Full));
+        s.add(id, HOST, &[], &[HOST]).unwrap();
+        assert_eq!(s.add(id, GUEST, &[OTHER], &[]), Err(Refusal::NotHost));
+        s.add(id, GUEST, &[GUEST], &[]).unwrap();
+        assert_eq!(s.add(id, GUEST, &[GUEST], &[]), Err(Refusal::AlreadyIn));
+        assert_eq!(s.add(id, OTHER, &[OTHER], &[]), Err(Refusal::Full));
         assert!(s.search(&[]).is_empty(), "a full match isn't found");
         let filled: Vec<_> = s.get(id).unwrap().properties().into_iter().filter(|p| p.id == 5 || p.id == 6).collect();
         assert_eq!(filled, [p(5, 1), p(6, 1)]);
@@ -251,5 +257,15 @@ mod tests {
         let id = s.create(HOST, &[p(MAX_PUBLIC, 4), p(LEVEL, 10)]).unwrap();
         assert_eq!(s.search(&[p(LOWEST_LEVEL, 5), p(HIGHEST_LEVEL, 10)]), [id]);
         assert!(s.search(&[p(LOWEST_LEVEL, 11)]).is_empty());
+    }
+
+    #[test]
+    fn any_mode() {
+        let mut s = Sessions::default();
+        let outpost = s.create(HOST, &[p(MAX_PUBLIC, 4), p(MODE, 4)]).unwrap();
+        let party = s.create(HOST, &[p(MAX_PUBLIC, 4), p(MODE, PARTY)]).unwrap();
+        assert_eq!(s.search(&[p(MODE, 0)]), [outpost], "any match, but not somebody's party");
+        assert_eq!(s.search(&[p(MODE, PARTY)]), [party]);
+        assert!(s.search(&[p(MODE, 7)]).is_empty());
     }
 }

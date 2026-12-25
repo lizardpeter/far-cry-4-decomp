@@ -15,6 +15,7 @@ A game server for people who have Far Cry 4, with its own accounts. It is not Ub
     --data <file>           the accounts (fc4-server.db)
     --access-key <word>     must be the same in the players' settings (fc4-community)
     --new-accounts          a login with an unknown name makes an account of it
+    --log-calls             print each call of a logged in player, the result code of its answer and its arguments
 
 Passwords are stored hashed, but they reach the server with the protection the game's protocol has, which is none
 against somebody who can read the traffic. Tell players to use a password they use nowhere else.";
@@ -24,6 +25,7 @@ struct Options {
     data: PathBuf,
     access_key: String,
     new_accounts: bool,
+    log_calls: bool,
     command: Vec<String>,
 }
 
@@ -33,6 +35,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, Box<dyn Er
         data: "fc4-server.db".into(),
         access_key: "fc4-community".into(),
         new_accounts: false,
+        log_calls: false,
         command: vec![],
     };
     while let Some(arg) = args.next() {
@@ -42,6 +45,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, Box<dyn Er
             "--data" => o.data = value()?.into(),
             "--access-key" => o.access_key = value()?,
             "--new-accounts" => o.new_accounts = true,
+            "--log-calls" => o.log_calls = true,
             "--help" | "-h" => {
                 println!("{HELP}");
                 std::process::exit(0);
@@ -69,7 +73,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let socket = UdpSocket::bind(o.bind)?;
     println!("listening on {}", socket.local_addr()?);
-    let settings = Settings { access_key: o.access_key, new_accounts: o.new_accounts };
+    let settings = Settings { access_key: o.access_key, new_accounts: o.new_accounts, log_calls: o.log_calls };
     Host::new(socket, accounts, settings)?.run(&AtomicBool::new(false))?;
     Ok(())
 }

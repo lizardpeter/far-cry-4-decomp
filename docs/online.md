@@ -2,7 +2,8 @@
 
 How the PC prototype (`pc_proto`, linked 2014-09-20) goes online, and what `server/`, `enhanced/online/` and
 `tests/online/` replace. Each statement says how it is known: **code** (read in the original), **run** (seen with the
-original client's code in the emulator, against our server), **unknown**.
+original client's code in the emulator, against our server), **played** (seen in the real game, two copies under Wine
+on one machine, each with a network address of its own), **unknown**.
 
 The server is not Ubisoft's, doesn't claim to be, and knows nothing about ownership: the game is assumed to have started
 normally and passed its own checks. No Uplay ticket, password or session is sent to it. Nothing here was tried against a
@@ -14,9 +15,17 @@ real Ubisoft server.
 |---|---|
 | Login with name and password | works (run) |
 | Create, find, join, leave, update and end a match; list its players | works (run), at the level of `CRendezVousClientImpl` |
-| Two games connecting to each other and playing | **not tested**, and across NAT not possible yet: no punch server |
-| Anything in the real game on Windows | **not tested** |
-| Invitations and notifications, stats, profile storage, news and message of the day, leaderboards, map sharing | not in the server: answered with "not implemented" |
+| Login from the main menu, custom match, Quick Play, one player's search finding the other's match | works (played) |
+| A whole match of two: lobby, both load the map, spawn, see each other move, shoot, a kill on both screens, second round with the sides changed, result, back to the lobby | works (played: Demon Mask on Frost, found by Quick Play) |
+| Outpost and Propaganda, more than two players | Outpost started with one player (played); the rest **not tested** |
+| Players behind different routers | only over a VPN: there is no punch server. **Not tested** |
+| The game on Windows itself | **not tested**, only under Wine |
+| Logging in again after the server was restarted | doesn't happen: the game has to be started again (played) |
+| Invitations and notifications, and so co-op with a friend; stats, profile storage, news and message of the day, leaderboards, map sharing | not in the server: answered with "not implemented", which the match above got by with |
+
+The match was played with a build that differs from the repository's in two things: the rule that online play is off while
+P0003, P0004 or P0005 is on was lifted, and each copy had an account id of its own from the replaced Uplay loader. Neither
+is in the repository.
 
 ## Layers
 
@@ -61,7 +70,9 @@ real Ubisoft server.
 3. `CRendezVousClientImpl::UpdateRdVConnection` (1805B88E0) keeps the connection: states 0 to 7, of which 7 is connected and
    1 and 4 are waits before another try.
 4. `CGameMatchmakingProvider_RdV::Login` (180B00410) registers the addresses at which Storm can be reached.
-5. The punch client is started. Without ubiservices its addresses are empty and it is started all the same. (code)
+5. The menu then sets the language (`SetLocaleCode`) and wants the player's id and name from
+   `PostLoginInitializeOnlineSystems`; without them it says that the service is not available. (played)
+6. The punch client is started. Without ubiservices its addresses are empty and it is started all the same. (code)
 
 ## RendezVous on the wire
 
@@ -106,7 +117,8 @@ characters and the zero; a list its count in 32 bits; an id 16 bytes; a variant 
 | Notification, OfflineGameNotifications | pushed by the server: invitations, changes | no |
 | PlayerStats, SkillRating | leaderboards, statistics, levels for matchmaking | no |
 | UserStorage | index of stored files; the files go by HTTP through ubiservices | no |
-| News, Localization, Privileges, Challenge, FriendSync, IP2Location, Rpne, Health, Monitoring | | no |
+| `LocalizationProtocol` | `SetLocaleCode_V1` | yes: the main menu needs its answer |
+| News, Privileges, Challenge, FriendSync, IP2Location, Rpne, Health, Monitoring | | no |
 | the classes `FcxArena`, `FcxTip`, `FcxVip` and `FcxMigration` | the game's own (`customservices/ddl`) | no |
 
 Result codes: `0001_0001` success; `8001_xxxx` the library (2 not implemented, 6 access denied, A invalid argument);
@@ -117,9 +129,11 @@ private place, A not in it, B already in it).
 
 `CSessionRdVUtils` (18058FBE0, 18058F990) and `CGameMatchmakingProvider_RdV` put these in, as pairs of 32-bit numbers: 3 and 4
 most public and private players, 5 and 6 how many there are, 65 key of the match, 74 and 7F (80 and 81 in a search) the two
-halves of the map's id, 78 game mode (3 for a party), 7C checksum of the game's version, 82 version of the map, 8C playlist,
+halves of the map's id, 67 in progress, 78 game mode (3 party, 4 Outpost, 6 Demon Mask, 7 Propaganda; 0 in a search: any but a party), 7C checksum of the game's version, 82 version of the map, 8C playlist (-7 custom),
 8E quick match, 90 and 91 lowest and highest level, 92 level, 93 flags of the group, 94 top rated (all hexadecimal). The
-server keeps them without knowing them, except the counts and levels.
+server keeps them without knowing them, except the counts, the levels and the mode.
+
+The list of players to add has two parts, those in public places and those in private ones, in this order. (played)
 
 ## Sessions in the game
 
@@ -134,8 +148,10 @@ ones that report back through `OnOperationDone`. (code)
   migration end.
 - A session is offline, online or LAN (`CSessionInfo::SessionType`), and a group (party) or a match (`GroupType`).
 
-**Private match**: create with private places, then invitations or a search by the party's session. **Matchmaking**
-(`quickmatchstate*.cpp`): idle, find, ping the candidates, join one, or create, then merge with another; the search is by the
+**Private match**: create with private places, then invitations or a search by the party's session. **Matchmaking** goes by playlist: a mode with its maps
+and rules, as JSON from the web services. Without playlists the menu says that there are none, so P0093 adds one for each mode, with
+the ten maps of the game's files, two players to start and ten minutes a round. The players of one server need the same. (played)
+Its steps (`quickmatchstate*.cpp`): idle, find, ping the candidates, join one, or create, then merge with another; the search is by the
 properties above. (The steps are the names of the files; they were not followed.) **Co-op** (`coopmatchstatesearchprivate.cpp`, `...public.cpp`, `gamepartyprovider.cpp`): the invited player gets a
 notification, accepts, joins the party's session and follows its leader into the game. It needs `SendInvitation` and the
 notifications, so **an invitation can't reach anybody through our server yet**.
@@ -145,6 +161,15 @@ notifications, so **an invitation can't reach anybody through our server yet**.
 - **Storm** carries the game itself (replication, voice, custom map files), and no server takes part once two games are
   connected. The address of a player is a URL such as `prudp:/address=..;port=..;type=2`, with the ids `punchGUID` and
   `peerGUID`, which the server passes on.
+- **Addresses** (played). `Register_V1` gives each connection a number of its own; it becomes the player's id among the others, who
+  must all differ. The server corrects the addresses a game registers: the public one (`type=2`) gets the address
+  the server sees, and the game's own stays as the other (`type=0`). It leaves out parameters without a value, because the
+  client's parser then swallows the next one.
+- A game **signs its packets** with the address it takes for its own, and the other throws away what is signed with an address
+  it didn't ask. The original takes the first address of the machine's name, which with several networks can be the wrong
+  one; P0095 takes the one that leads to the server.
+- With a punch client, a link waits for that server's answer and sends nothing before. P0094 leaves the client out, as the
+  game's own `-host` and `-client` do, and a link starts at the address it has.
 - **NAT**: `stormpunchclient` has its own protocol to the traversal server (`TraversalEngine::ReceiveMessage`, 182250770). Big endian,
   24 bytes in front: length, command, result (16 bits each), cookie (32), id (14 bytes). Commands: 65 and 67 answers to
   login and logout (so 64 and 66 should be the requests), 68 and 69 keep-alive, 6A and 6B echo, with the address seen from
@@ -170,14 +195,15 @@ echo 'a password' | target/release/fc4-server add-account Ajay
 target/release/fc4-server --bind 0.0.0.0:21000        # without --bind only this machine can reach it
 ```
 
-`--help` has the rest. Accounts are in SQLite with Argon2id hashes; matches are only in memory. A message that isn't well formed
+`--help` has the rest; `--log-calls` shows the calls of players who are logged in with their results and arguments (never the
+login), to see what a game asks for. The players need UDP 21000 to the server and UDP 9000 to each other. Accounts are in SQLite with Argon2id hashes; matches are only in memory. A message that isn't well formed
 ends the connection or is refused, lists and strings have limits, a client that reads no answers is dropped, and after eight
 wrong passwords an address waits a minute. Tell players to **use a password they use nowhere else**, because of the
 protection described above; over the internet a VPN between the players is safer and also does away with NAT.
 
 ## The game's side
 
-`enhanced/online/`, patches P0090 to P0092. `fc4_online.ini` in the game's `bin` folder:
+`enhanced/online/`, patches P0090 to P0095. `fc4_online.ini` in the game's `bin` folder:
 
 ```
 [server]
@@ -195,7 +221,9 @@ off, and the log says so.
 Without the file, or with anything in it that can't be used, every function does what the original does. With it the login
 leaves out ubiservices, RendezVous goes to that address, and the login is the library's own `Login_V2`. Friends'
 synchronisation is left out because it needs ubiservices. Whatever else needs ubiservices (news, files, friends) finds
-no connection; **how the menus take that is unknown**, and the first thing to look at in the real game. Uplay itself is neither
+no connection, and the menus get by without. The replaced Uplay loader has to answer the friends' and party's lists with an
+empty list: on a failure the game reads the list all the same (B0247).
+Uplay itself is neither
 touched nor informed.
 
 ## Tests
@@ -203,7 +231,8 @@ touched nor informed.
 - `tests/differential/run.py --module rdv_wire`: the wire format in `src/` against the original.
 - `tests/enhanced/test_online.py`: each patched function, with and without the file.
 - `tests/online/run.py`: two original clients in the emulator, with the patches, and the real server process: refused
-  logins, a private match from start to end, another access key. P0090 itself is above what runs here.
+  logins, a private match from start to end, another access key. The menus, the playlists and the links between
+  players are above what runs here; they were played, by hand.
 - `cd server && cargo test`: rules, sockets, and nonsense for every parser.
 
 ## The later release
@@ -214,8 +243,8 @@ a search. The addresses of the patched functions are the prototype's alone.
 
 ## Next, in this order
 
-1. The real game on Windows with a server on the same machine: does the menu reach "online" without ubiservices?
-2. Two games in one network: Storm by the registered address.
-3. The punch protocol: detection and traversal.
-4. Invitations and notifications, for co-op.
+1. Two PCs with Windows, in one network and then over a VPN.
+2. Invitations and notifications, for co-op.
+3. The punch protocol: detection and traversal, to do without a VPN.
+4. Logging in again when the connection to the server is lost.
 5. Stats and stored profiles, message of the day, leaderboards.
