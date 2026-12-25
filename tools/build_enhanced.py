@@ -30,11 +30,13 @@ import sys
 import tomllib
 from bisect import bisect_right
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import capstone
 import pefile
 
+from external import FLAGS as EXTERNAL_FLAGS
 from build_recon import CFLAGS, ROOT, check_prototypes, compile_one, nm, run
 from live_src import LiveSrc
 from tables import read_tsv, write_tsv
@@ -55,6 +57,28 @@ def stolen(md, code, va):
         if n >= JUMP:
             return n
     return 0
+
+
+def external_objects(out):
+    """The libraries of others that only the enhanced build has: enhanced/external/*/build.toml, as in tools/external.py.
+    Returns their objects and the names they define."""
+    objs, names = [], set()
+    for toml in sorted((ROOT / "enhanced" / "external").glob("*/build.toml")):
+        lib = tomllib.loads(toml.read_text())
+        flags = [f.replace("$HERE", str(toml.parent)) for f in lib["flags"]]
+        cmd = ["clang", *(f for f in EXTERNAL_FLAGS if not f.startswith("-O")), *flags]
+        jobs = []
+        for source in lib["sources"]:
+            obj = out / "obj" / f"external_{toml.parent.name}_{source.replace('/', '_')}.obj"
+            objs.append(obj)
+            new = max(toml.stat().st_mtime, Path(__file__).stat().st_mtime, (toml.parent / source).stat().st_mtime)
+            if not obj.exists() or obj.stat().st_mtime <= new:
+                jobs.append([*cmd, "-c", toml.parent / source, "-o", obj])
+        with ThreadPoolExecutor() as pool:
+            list(pool.map(lambda c: run(*c), jobs))
+    for obj in objs:
+        names |= {n for n, kind in nm(obj, "--defined-only") if kind in "TDRBC" and not n.startswith((".", "__real@", "__xmm@", "@feat"))}
+    return objs, names
 
 
 def quote(name):
@@ -99,13 +123,18 @@ def main():
                 defined.setdefault(name, ("function" if kind == "T" else "data", str(src.relative_to(ROOT))))
         undefined |= {n for n, _ in nm(obj, "--undefined-only")}
     check_prototypes(defined, symbols)
+    libraries, provided = external_objects(out)
+    if clash := sorted(provided & (set(symbols) | set(defined))):
+        sys.exit(f"enhanced/external: also names of the original or of enhanced/: {clash}")
     live = LiveSrc(opt.build, out, set(defined), {n.removeprefix(VULKAN) for n in defined if n.startswith(VULKAN)},
                    symbols) if opt.with_src else None
     if live:
         objs += live.objs
         undefined |= live.undefined
         undefined -= live.defined
-    undefined -= set(defined) | {"_fltused"}
+    objs += libraries
+    undefined |= {n for o in libraries for n, _ in nm(o, "--undefined-only")}
+    undefined -= set(defined) | provided | {"_fltused"}
     undefined = {n for n in undefined if not n.startswith("fc4_")}
 
     # --- what gets replaced

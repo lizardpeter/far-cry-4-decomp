@@ -19,6 +19,7 @@ play yet.
 | Vulkan | A native Vulkan renderer behind the engine's own device interface (`Device3D`), no translation layer | `CRenderDeviceD3D11`, state cache, resources, shader files, the frame graph | P0070 to P0076, `renderer=1`: draws test scenes through the engine's functions; no frame of the game yet ([vulkan.md](vulkan.md)) |
 | Display | Native resolution and refresh rate, exclusive full screen, borderless, field of view | window and settings code | P0040 to P0047, P0080 to P0082: built ([fov.md](fov.md)) |
 | Own server | Accounts and private matches on a server of ours instead of Ubisoft's; no Uplay or Steam sign-in is imitated | RendezVous client | P0090 to P0096, `server/`: a two-player match from Quick Play to the result, between two homes without a VPN ([online.md](online.md)); invitations, co-op joining and statistics are missing |
+| Sound and voice | WASAPI for everything, voice chat in Opus at 48 kHz | the sound library's device, Storm's voice factory | P0130, P0131: built ([audio.md](audio.md)) |
 | Jobs and memory | Any processor, job queues without spinning, locks and heaps that scale | `Gear::Shears`, the allocators | P0060 to P0069: built ([threads.md](threads.md)) |
 | Fixes | Every row of `records/bugs.tsv` marked `planned` | the function it names | ongoing |
 

@@ -32,6 +32,7 @@ jobs:
       - run: python3 tools/build_enhanced.py
       - run: python3 tests/enhanced/run.py
       - run: python3 tools/build_enhanced.py --with-src
+      - run: python3 tests/audio/run.py
       - run: python3 tests/enhanced/native/model.py
       - run: python3 tests/enhanced/native/build.py
       - uses: actions/upload-artifact@v4
@@ -98,7 +99,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       fail-fast: false
-      matrix: {program: [files_test, present_test, raw_input_test, stress]}
+      matrix: {program: [files_test, present_test, raw_input_test, sound_test, stress]}
     steps:
       - uses: actions/download-artifact@v4
         with: {name: native-tests, path: .}

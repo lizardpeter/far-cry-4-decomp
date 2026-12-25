@@ -177,7 +177,8 @@ notifications, so **an invitation can't reach anybody through our server yet**.
 - **By address**: `CMatchService::SearchMatches` with an address uses `CSessionSearchIPOperation`: it pings the host and takes the
   session from the answer, without a server. It still wants a logged in local client. Who sets that address in
   this build was not followed. (code)
-- Voice (`code/onlinesession/voice`, Storm's `voice/`) goes from player to player in a session and needs no server. (code)
+- Voice (`code/onlinesession/voice`, Storm's `voice/`) goes from player to player in a session and needs no server. (played) The
+  enhanced build sends it as Opus: [audio.md](audio.md).
 
 ### From player to player
 

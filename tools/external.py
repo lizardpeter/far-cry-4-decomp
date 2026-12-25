@@ -2,6 +2,7 @@
 """The open-source libraries that the original links in, built from their own published source.
 
     python3 tools/external.py verify [<directory>]     download each archive and compare src/external/ with it
+                                                       (and enhanced/external/, which only the enhanced build has)
 
 src/external/<directory>/ holds the library's files exactly as published, its licence among them, and a build.toml:
 
@@ -183,7 +184,8 @@ def build(out, original):
 def verify(only):
     """Every published file is the archive's, byte for byte."""
     bad = 0
-    for folder, lib in libraries():
+    enhanced = [(p.parent, tomllib.loads(p.read_text())) for p in sorted((ROOT / "enhanced/external").glob("*/build.toml"))]
+    for folder, lib in [*libraries(), *enhanced]:
         if only and folder.name != only:
             continue
         data = urllib.request.urlopen(lib["archive"]).read()
