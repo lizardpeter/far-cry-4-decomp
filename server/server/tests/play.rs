@@ -157,12 +157,12 @@ fn a_login_and_a_private_match() {
     let id = u32::from_le_bytes(made[4..].try_into().unwrap());
     let join = |who: Uuid| Writer::new().u32(1).u32(id).u32(1).uuid(&who).u32(0).clone();
     host.call(SESSIONS, "AddParticipants_V1", &join(ajay)).unwrap();
-    guest.call(SESSIONS, "AddParticipants_V1", &join(amita)).unwrap();
     let found = guest.call(SESSIONS, "SearchSessions_V1", Writer::new().u32(1).u32(0).u32(1).u32(0x78).u32(3)).unwrap();
     let mut r = Reader::new(&found);
     assert_eq!([r.u32().unwrap(), r.u32().unwrap(), r.u32().unwrap()], [1, 1, id]);
     assert_eq!(r.uuid().unwrap(), ajay);
     assert_eq!(r.list(8, 2, |r| r.string()).unwrap(), ["prudp:/address=127.0.0.1;port=9200;type=2"]);
+    guest.call(SESSIONS, "AddParticipants_V1", &join(amita)).unwrap();
     assert_eq!(guest.call("NewsProtocol", "GetChannels_V1", &Writer::new()), Err(result::NOT_IMPLEMENTED));
 
     // the same account from elsewhere: the first connection is closed, so its session goes to the player who is left

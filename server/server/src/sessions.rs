@@ -9,6 +9,9 @@ pub mod property {
     pub const MAX_PRIVATE: u32 = 4;
     pub const FILLED_PUBLIC: u32 = 5;
     pub const FILLED_PRIVATE: u32 = 6;
+    pub const IN_PROGRESS: u32 = 0x67;
+    /// [`COOP`], or one of the menu's
+    pub const PLAYLIST: u32 = 0x8c;
     /// 0 in a search: any. 4 Outpost, 7 Propaganda; [`PARTY`]
     pub const MODE: u32 = 0x78;
     pub const LOWEST_LEVEL: u32 = 0x90;
@@ -20,6 +23,9 @@ use property::*;
 
 /// The mode of a party, which isn't a match and is only found by who asks for one.
 pub const PARTY: u32 = 3;
+
+/// The playlist of a campaign that is open to a second player.
+pub const COOP: u32 = -8i32 as u32;
 
 /// The game's only session type.
 pub const GAME_SESSION: u32 = 1;
@@ -90,6 +96,7 @@ impl Session {
                 MAX_PUBLIC | MAX_PRIVATE | FILLED_PUBLIC | FILLED_PRIVATE | GROUP_FLAGS => true,
                 LOWEST_LEVEL => mine(LEVEL).is_none_or(|level| level >= p.value),
                 HIGHEST_LEVEL => mine(LEVEL).is_none_or(|level| level <= p.value),
+                IN_PROGRESS if mine(PLAYLIST) == Some(COOP) => true, // a campaign always is, and the main menu asks for 0
                 MODE if p.value == 0 => mine(MODE) != Some(PARTY),
                 id => mine(id) == Some(p.value),
             })
@@ -135,8 +142,11 @@ impl Sessions {
         Ok(())
     }
 
-    pub fn search(&self, wanted: &[Property]) -> Vec<u32> {
-        let mut found: Vec<u32> = self.all.iter().filter(|(_, s)| s.matches(wanted)).map(|(id, _)| *id).collect();
+    /// What `by` is in already isn't found: a player in the campaign has a session of their own while looking for
+    /// another's, and the game would wait ten seconds for an answer to its ping from itself.
+    pub fn search(&self, by: Uuid, wanted: &[Property]) -> Vec<u32> {
+        let others = self.all.iter().filter(|(_, s)| s.host != by && !s.has(by));
+        let mut found: Vec<u32> = others.filter(|(_, s)| s.matches(wanted)).map(|(id, _)| *id).collect();
         found.sort_unstable();
         found.truncate(MOST_FOUND);
         found
@@ -234,14 +244,14 @@ mod tests {
     fn a_match_from_start_to_end() {
         let mut s = Sessions::default();
         let id = s.create(HOST, &[p(MAX_PUBLIC, 1), p(MAX_PRIVATE, 1), p(0x7c, 99), p(FILLED_PUBLIC, 9)]).unwrap();
-        assert_eq!(s.search(&[p(0x7c, 99)]), [id]);
-        assert!(s.search(&[p(0x7c, 98)]).is_empty(), "another version of the game");
+        assert_eq!(s.search(OTHER, &[p(0x7c, 99)]), [id]);
+        assert!(s.search(OTHER, &[p(0x7c, 98)]).is_empty(), "another version of the game");
         s.add(id, HOST, &[], &[HOST]).unwrap();
         assert_eq!(s.add(id, GUEST, &[OTHER], &[]), Err(Refusal::NotHost));
         s.add(id, GUEST, &[GUEST], &[]).unwrap();
         assert_eq!(s.add(id, GUEST, &[GUEST], &[]), Err(Refusal::AlreadyIn));
         assert_eq!(s.add(id, OTHER, &[OTHER], &[]), Err(Refusal::Full));
-        assert!(s.search(&[]).is_empty(), "a full match isn't found");
+        assert!(s.search(OTHER, &[]).is_empty(), "a full match isn't found");
         let filled: Vec<_> = s.get(id).unwrap().properties().into_iter().filter(|p| p.id == 5 || p.id == 6).collect();
         assert_eq!(filled, [p(5, 1), p(6, 1)]);
         assert_eq!(s.update(id, GUEST, &[]), Err(Refusal::NotHost));
@@ -255,8 +265,28 @@ mod tests {
     fn levels_are_a_range() {
         let mut s = Sessions::default();
         let id = s.create(HOST, &[p(MAX_PUBLIC, 4), p(LEVEL, 10)]).unwrap();
-        assert_eq!(s.search(&[p(LOWEST_LEVEL, 5), p(HIGHEST_LEVEL, 10)]), [id]);
-        assert!(s.search(&[p(LOWEST_LEVEL, 11)]).is_empty());
+        assert_eq!(s.search(OTHER, &[p(LOWEST_LEVEL, 5), p(HIGHEST_LEVEL, 10)]), [id]);
+        assert!(s.search(OTHER, &[p(LOWEST_LEVEL, 11)]).is_empty());
+    }
+
+    #[test]
+    fn own_sessions_are_not_found() {
+        let mut s = Sessions::default();
+        let mine = s.create(HOST, &[p(MAX_PUBLIC, 2)]).unwrap();
+        let theirs = s.create(GUEST, &[p(MAX_PUBLIC, 3)]).unwrap();
+        assert_eq!(s.search(HOST, &[]), [theirs]);
+        assert_eq!(s.search(OTHER, &[]), [mine, theirs]);
+        s.add(theirs, HOST, &[HOST], &[]).unwrap();
+        assert!(s.search(HOST, &[]).is_empty(), "already in it");
+    }
+
+    #[test]
+    fn a_campaign_is_found_from_the_main_menu() {
+        let mut s = Sessions::default();
+        let coop = s.create(HOST, &[p(MAX_PUBLIC, 2), p(PLAYLIST, COOP), p(IN_PROGRESS, 1)]).unwrap();
+        s.create(HOST, &[p(MAX_PUBLIC, 2), p(PLAYLIST, 5), p(IN_PROGRESS, 1)]).unwrap();
+        assert_eq!(s.search(GUEST, &[p(PLAYLIST, COOP), p(IN_PROGRESS, 0)]), [coop]);
+        assert!(s.search(GUEST, &[p(PLAYLIST, 5), p(IN_PROGRESS, 0)]).is_empty());
     }
 
     #[test]
@@ -264,8 +294,8 @@ mod tests {
         let mut s = Sessions::default();
         let outpost = s.create(HOST, &[p(MAX_PUBLIC, 4), p(MODE, 4)]).unwrap();
         let party = s.create(HOST, &[p(MAX_PUBLIC, 4), p(MODE, PARTY)]).unwrap();
-        assert_eq!(s.search(&[p(MODE, 0)]), [outpost], "any match, but not somebody's party");
-        assert_eq!(s.search(&[p(MODE, PARTY)]), [party]);
-        assert!(s.search(&[p(MODE, 7)]).is_empty());
+        assert_eq!(s.search(OTHER, &[p(MODE, 0)]), [outpost], "any match, but not somebody's party");
+        assert_eq!(s.search(OTHER, &[p(MODE, PARTY)]), [party]);
+        assert!(s.search(OTHER, &[p(MODE, 7)]).is_empty());
     }
 }
