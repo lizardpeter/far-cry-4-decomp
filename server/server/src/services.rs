@@ -2,11 +2,12 @@
 //! the login with "access denied".
 
 use crate::accounts::Account;
+use crate::tunnel;
 use crate::sessions::{Refusal, Session, Sessions, GAME_SESSION, MOST_PROPERTIES};
 use rdv::call::{self, result, Request};
 use rdv::wire::{Malformed, Property, Reader, Uuid, Writer};
 use std::collections::HashMap;
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 const AUTHENTICATION: &str = "SimpleAuthenticationProtocol";
 const LOCALIZATION: &str = "LocalizationProtocol";
@@ -32,6 +33,8 @@ pub struct Player {
     pub connection: u32,
     /// where to reach the player's game, see [`reachable`]
     pub urls: Vec<String>,
+    /// the one in `urls`
+    pub game_address: Option<Ipv4Addr>,
 }
 
 #[derive(Default)]
@@ -116,33 +119,20 @@ fn key(r: &mut Reader) -> Result<u32, Failure> {
     }
 }
 
-/// The addresses of a player's game for the others. The game names one of its machine's, as public (bit 2 of `type`), but
-/// can't know which one others reach: it may be the loopback, or that of a network nobody else is in. What the login
-/// came from is right for all who reach the server the same way, so that becomes the public one, and the game's own
-/// the local one (`CSessionInfo_RdV::SetStationURLs`, 1805A4A40, tells them apart by that bit). The port stays the game's.
+/// The addresses of a player's game for the others: its game address (see `tunnel`), which stays the same wherever the
+/// player is. Without one, as from a game that connects by itself, what the login came from.
 fn reachable(urls: Vec<String>, seen: IpAddr) -> Vec<String> {
     let mut all = vec![];
     for url in urls {
         let Some((scheme, parameters)) = url.split_once(":/") else { continue };
-        // The client reads an empty value as if the next parameter were part of it. Without a punch client `punchGUID` is
-        // empty, and `type` follows it.
-        let parameters = parameters.split(';').filter(|p| !p.ends_with('=')).collect::<Vec<_>>().join(";");
-        let set = |name: &str, value: &str| {
-            let changed = parameters.split(';').map(|p| match p.split_once('=') {
-                Some((n, _)) if n == name => format!("{n}={value}"),
-                _ => p.to_string(),
-            });
-            changed.collect::<Vec<_>>().join(";")
-        };
-        let own = parameters.split(';').find_map(|p| p.strip_prefix("address=")).and_then(|a| a.parse::<IpAddr>().ok());
-        if seen.is_loopback() || own == Some(seen) {
-            all.push(format!("{scheme}:/{parameters}"));
-            continue;
-        }
-        if own.is_some_and(|a| !a.is_loopback() && !a.is_unspecified()) {
-            all.push(format!("{scheme}:/{}", set("type", "0")));
-        }
-        all.push(format!("{scheme}:/{}", set("address", &seen.to_string())));
+        let game_address = tunnel::game_address(&url).is_some();
+        let parameters = parameters.split(';').filter(|p| !p.ends_with('=')).map(|p| match p.split_once('=') {
+            Some(("address", _)) if !game_address && !seen.is_loopback() => format!("address={seen}"),
+            _ => p.to_string(),
+        });
+        // Without the empty values: the client reads one as if the next parameter were part of it, and `punchGUID` is
+        // empty without a punch client, and `type` follows it.
+        all.push(format!("{scheme}:/{}", parameters.collect::<Vec<_>>().join(";")));
     }
     all
 }
@@ -178,6 +168,11 @@ impl Services {
             Err(Failure::Code(code)) => fail(code),
             Err(Failure::Malformed) => fail(result::INVALID_ARGUMENT),
         }
+    }
+
+    /// Whether it is the game address of somebody who is logged in.
+    pub fn is_player(&self, address: Ipv4Addr) -> bool {
+        self.players.values().any(|p| p.game_address == Some(address))
     }
 
     pub fn left(&mut self, player: Uuid) {
@@ -263,8 +258,13 @@ impl Services {
             }
             "RegisterURLs_V1" => {
                 let urls = urls(r)?;
+                let game_address = urls.iter().find_map(|u| tunnel::game_address(u));
+                if self.players.iter().any(|(id, p)| *id != who && game_address.is_some() && p.game_address == game_address) {
+                    return Err(Failure::Code(result::INVALID_ARGUMENT));
+                }
                 if let Some(player) = self.players.get_mut(&who) {
                     player.urls = reachable(urls, from);
+                    player.game_address = game_address;
                 }
             }
             "AbandonSession_V1" => {
@@ -286,11 +286,9 @@ mod tests {
         let own = |a: &str| vec![format!("prudp:/address={a};port=9000;peerGUID=7;type=2")];
         let sent = |a: &str| vec![format!("prudp:/address={a};port=9000;peerGUID=7;punchGUID=;type=2")];
         let seen = |a: &str, from: &str| reachable(sent(a), from.parse().unwrap());
-        assert_eq!(seen("127.0.0.1", "10.0.0.5"), own("10.0.0.5"), "a loopback address is of use to nobody");
-        assert_eq!(seen("10.0.0.5", "10.0.0.5"), own("10.0.0.5"));
+        assert_eq!(seen("192.168.1.5", "203.0.113.9"), own("203.0.113.9"));
         assert_eq!(seen("10.0.0.5", "127.0.0.1"), own("10.0.0.5"), "the server on the player's own machine");
-        let both = seen("192.168.1.5", "203.0.113.9");
-        assert_eq!(both, ["prudp:/address=192.168.1.5;port=9000;peerGUID=7;type=0", &own("203.0.113.9")[0]]);
+        assert_eq!(seen("240.0.0.5", "203.0.113.9"), own("240.0.0.5"), "a game address");
         assert!(reachable(vec!["nonsense".into()], "10.0.0.5".parse().unwrap()).is_empty());
     }
 }

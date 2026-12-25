@@ -65,15 +65,19 @@ fn ask(socket: &UdpSocket, server: SocketAddr, seed: u32, p: &Packet) -> Option<
     Packet::decode(&buffer[..n], seed).map(|(p, _)| p)
 }
 
+/// The same, sent again until there is one, as the game does: the machine may be busy with the other tests.
+fn repeat(socket: &UdpSocket, server: SocketAddr, seed: u32, p: &Packet) -> Packet {
+    (0..20).find_map(|_| ask(socket, server, seed, p)).unwrap_or_else(|| panic!("no answer to {:?}", p.kind))
+}
+
 impl Client {
     fn connect(server: SocketAddr) -> Client {
         let (socket, seed) = (UdpSocket::bind("127.0.0.1:0").unwrap(), cipher::seed("key"));
         socket.set_read_timeout(Some(Duration::from_millis(500))).unwrap();
-        let syn = ask(&socket, server, seed, &packet(Kind::Syn, 0, 0, 0)).expect("an answer to Syn");
+        let syn = repeat(&socket, server, seed, &packet(Kind::Syn, 0, 0, 0));
         assert!(syn.has(ACK));
         assert!(ask(&socket, server, seed, &packet(Kind::Connect, !syn.connection_signature, 42, 3)).is_none());
-        let connected = ask(&socket, server, seed, &packet(Kind::Connect, syn.connection_signature, 42, 3));
-        let connected = connected.expect("an answer to Connect");
+        let connected = repeat(&socket, server, seed, &packet(Kind::Connect, syn.connection_signature, 42, 3));
         assert_eq!((connected.kind, connected.signature), (Kind::Connect, 42));
         // the same code from the other side
         let other_side = Packet {
@@ -227,7 +231,7 @@ fn calls_with_nonsense_in_them() {
     let account = accounts.create("Ajay", "correct horse").unwrap();
     let (who, peer) = (account.id, "127.0.0.1:9".parse().unwrap());
     let mut s = Services::default();
-    s.players.insert(who, Player { account, connection: 1, urls: vec![] });
+    s.players.insert(who, Player { account, connection: 1, urls: vec![], game_address: None });
     let mut r = Random(6);
     let methods = ["CreateSession", "UpdateSession", "GetSession", "SearchSessions", "SearchSessionsWithParticipants",
         "AddParticipants", "RemoveParticipants", "GetParticipants", "RegisterURLs", "AbandonSession", "SplitSession"];

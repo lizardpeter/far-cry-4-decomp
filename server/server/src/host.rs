@@ -3,6 +3,7 @@
 
 use crate::accounts::{Account, Accounts, Error};
 use crate::services::{self, Outcome, Player, Services};
+use crate::tunnel::{self, Tunnel};
 use rdv::call::{self, Request};
 use rdv::cipher;
 use rdv::endpoint::Endpoint;
@@ -70,6 +71,7 @@ pub struct Host {
     secret: RandomState,
     connections: HashMap<Peer, Connection>,
     services: Services,
+    tunnel: Tunnel,
     failures: HashMap<IpAddr, (u32, Instant)>,
     checks: Option<SyncSender<Check>>,
     checked: Receiver<Checked>,
@@ -115,6 +117,7 @@ impl Host {
             secret: RandomState::new(),
             connections: HashMap::new(),
             services: Services::default(),
+            tunnel: Tunnel::default(),
             failures: HashMap::new(),
             checks: Some(checks),
             checked,
@@ -131,6 +134,13 @@ impl Host {
             match self.socket.recv_from(&mut buffer) {
                 Ok((n, from)) => {
                     let now = Instant::now();
+                    if buffer[..n].starts_with(tunnel::MAGIC) {
+                        let player = |a| self.services.is_player(a);
+                        for (to, message) in self.tunnel.receive(&buffer[..n], from, player, now) {
+                            let _ = self.socket.send_to(&message, to);
+                        }
+                        continue;
+                    }
                     for packet in Packet::decode_all(&buffer[..n], self.seed) {
                         self.receive(packet, from, now);
                     }
@@ -291,7 +301,7 @@ impl Host {
         let connection = (done.number as u32).max(1);
         println!("{} logged in from {}", account.name, done.peer.0);
         self.answer(done.peer, &services::logged_in(done.id, &account), now);
-        self.services.players.insert(account.id, Player { account, connection, urls: vec![] });
+        self.services.players.insert(account.id, Player { account, connection, urls: vec![], game_address: None });
     }
 
     fn answer(&mut self, peer: Peer, message: &[u8], now: Instant) {
@@ -317,6 +327,7 @@ impl Host {
             }
             self.drop_if_closed(peer);
         }
+        self.tunnel.tick(now);
         self.failures.retain(|_, (_, last)| now.duration_since(*last) < PENALTY);
     }
 

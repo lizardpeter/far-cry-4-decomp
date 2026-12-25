@@ -18,7 +18,7 @@ real Ubisoft server.
 | Login from the main menu, custom match, Quick Play, one player's search finding the other's match | works (played) |
 | A whole match of two: lobby, both load the map, spawn, see each other move, shoot, a kill on both screens, second round with the sides changed, result, back to the lobby | works (played: Demon Mask on Frost, found by Quick Play) |
 | Outpost and Propaganda, more than two players | Outpost started with one player (played); the rest **not tested** |
-| Players behind different routers | only over a VPN: there is no punch server. **Not tested** |
+| Players in different homes, behind routers, without a VPN or any setting | works (played: Outpost on Cash Crop, each game behind a router of its own, both with the same private address). Directly; through the server where the routers don't allow it, and when the direct way breaks during a round |
 | The game on Windows itself | **not tested**, only under Wine |
 | Logging in again after the server was restarted | doesn't happen: the game has to be started again (played) |
 | Invitations and notifications, and so co-op with a friend; stats, profile storage, news and message of the day, leaderboards, map sharing | not in the server: answered with "not implemented", which the match above got by with |
@@ -161,15 +161,11 @@ notifications, so **an invitation can't reach anybody through our server yet**.
 - **Storm** carries the game itself (replication, voice, custom map files), and no server takes part once two games are
   connected. The address of a player is a URL such as `prudp:/address=..;port=..;type=2`, with the ids `punchGUID` and
   `peerGUID`, which the server passes on.
-- **Addresses** (played). `Register_V1` gives each connection a number of its own; it becomes the player's id among the others, who
-  must all differ. The server corrects the addresses a game registers: the public one (`type=2`) gets the address
-  the server sees, and the game's own stays as the other (`type=0`). It leaves out parameters without a value, because the
-  client's parser then swallows the next one.
-- A game **signs its packets** with the address it takes for its own, and the other throws away what is signed with an address
-  it didn't ask. The original takes the first address of the machine's name, which with several networks can be the wrong
-  one; P0095 takes the one that leads to the server.
-- With a punch client, a link waits for that server's answer and sends nothing before. P0094 leaves the client out, as the
-  game's own `-host` and `-client` do, and a link starts at the address it has.
+- `Register_V1` gives each connection a number of its own; it becomes the player's id among the others, who must all differ.
+  The server leaves out a URL's parameters without a value, because the client's parser then swallows the next one. (played)
+- The original's way through routers is the punch client. With it a link waits for Ubisoft's punch server and sends nothing
+  before. P0094 leaves it out, as the game's own `-host` and `-client` do, and a link starts at the address it has. Ours is
+  the next section.
 - **NAT**: `stormpunchclient` has its own protocol to the traversal server (`TraversalEngine::ReceiveMessage`, 182250770). Big endian,
   24 bytes in front: length, command, result (16 bits each), cookie (32), id (14 bytes). Commands: 65 and 67 answers to
   login and logout (so 64 and 66 should be the requests), 68 and 69 keep-alive, 6A and 6B echo, with the address seen from
@@ -182,6 +178,44 @@ notifications, so **an invitation can't reach anybody through our server yet**.
   session from the answer, without a server. It still wants a logged in local client. Who sets that address in
   this build was not followed. (code)
 - Voice (`code/onlinesession/voice`, Storm's `voice/`) goes from player to player in a session and needs no server. (code)
+
+### From player to player
+
+Below Storm, in `enhanced/online/paths.cpp` (P0095, P0096). Storm sees one address for each player that never changes: the
+game draws it at its start from 240.0.0.0/4, which no network uses, signs its packets with it and registers it at the server.
+What goes to such an address, or comes to Storm's main socket, passes through this layer, on the same UDP port 9000.
+
+1. The game says hello to our server every 10 seconds, which keeps its router open for the answers and shows the server where
+   it is seen.
+2. The first packet to a player goes through the server at once, so nothing waits. The game also asks to be introduced: the
+   server tells **both** where the other is, as seen from outside and in its own network, with a key for the two.
+3. Both probe all of these addresses, 5 times a second at first. What goes out opens the own router for the other's probes.
+   The first address that answers with the key is the way from then on.
+4. A probe a second keeps it open. After 4 seconds without an answer packets go through the server again, and the search goes on.
+
+| Home | Result (`tests/online/nat.py`, Linux' own address translation) |
+|---|---|
+| Two ordinary routers; one open address; two players in one home; five players in three homes | direct |
+| A router that uses another port for each destination ("strict", "symmetric", many mobile networks) and an open address | direct |
+| The same and an ordinary router, or two of them | through the server |
+| The server stops during the game | the direct ways stay |
+
+Messages start with `FC4T` and a kind, in little endian. `own` and `peer` are game addresses, an endpoint is an address (4) and a port (2).
+
+| Kind | From, to | Then |
+|---|---|---|
+| 1 hello | game, server | own, secret (8), endpoint in its own network |
+| 2 call | game, server | own, secret, peer |
+| 3 relay | game, server | own, peer, sender's port, Storm's packet |
+| 4 welcome | server, game | own |
+| 5 peer | server, game | peer, key (8), endpoint seen, endpoint in its own network |
+| 6 relayed | server, game | peer, sender's port, Storm's packet |
+| 7, 8 probe and its answer | game, game | own, key, time (4) |
+| 9 data | game, game | sender's port, Storm's packet |
+
+The server (`server/server/src/tunnel.rs`) does this only for addresses that logged in players registered, at most 512 KB a second for each.
+An address belongs to who said hello first, by its secret. A game takes packets only from the server and from addresses that have shown the key. None of
+this is encrypted, and neither is Storm. IPv4 only.
 
 **Other subjects.** Leaderboards and stats go to RendezVous. Friends and messages come from Uplay and ubiservices. News is
 ubiservices'. Shared maps are found and rated in UserStorage and fetched by HTTP; `DownloadCustomMapFromHostEnabled` says a host can
@@ -196,14 +230,17 @@ target/release/fc4-server --bind 0.0.0.0:21000        # without --bind only this
 ```
 
 `--help` has the rest; `--log-calls` shows the calls of players who are logged in with their results and arguments (never the
-login), to see what a game asks for. The players need UDP 21000 to the server and UDP 9000 to each other. Accounts are in SQLite with Argon2id hashes; matches are only in memory. A message that isn't well formed
+login), to see what a game asks for. Only the server's
+UDP port 21000 must be reachable from outside: on a home computer the router has to forward it. The players set nothing.
+
+Accounts are in SQLite with Argon2id hashes; matches are only in memory. A message that isn't well formed
 ends the connection or is refused, lists and strings have limits, a client that reads no answers is dropped, and after eight
 wrong passwords an address waits a minute. Tell players to **use a password they use nowhere else**, because of the
-protection described above; over the internet a VPN between the players is safer and also does away with NAT.
+protection described above.
 
 ## The game's side
 
-`enhanced/online/`, patches P0090 to P0095. `fc4_online.ini` in the game's `bin` folder:
+`enhanced/online/`, patches P0090 to P0096. `fc4_online.ini` in the game's `bin` folder:
 
 ```
 [server]
@@ -233,6 +270,7 @@ touched nor informed.
 - `tests/online/run.py`: two original clients in the emulator, with the patches, and the real server process: refused
   logins, a private match from start to end, another access key. The menus, the playlists and the links between
   players are above what runs here; they were played, by hand.
+- `tests/online/nat.py`: the way from player to player, behind real address translation (needs root on Linux).
 - `cd server && cargo test`: rules, sockets, and nonsense for every parser.
 
 ## The later release
@@ -243,8 +281,8 @@ a search. The addresses of the patched functions are the prototype's alone.
 
 ## Next, in this order
 
-1. Two PCs with Windows, in one network and then over a VPN.
+1. Two PCs with Windows in two homes.
 2. Invitations and notifications, for co-op.
-3. The punch protocol: detection and traversal, to do without a VPN.
+3. A login that shows nothing to who reads along (a proof instead of the password).
 4. Logging in again when the connection to the server is lost.
 5. Stats and stored profiles, message of the day, leaderboards.
