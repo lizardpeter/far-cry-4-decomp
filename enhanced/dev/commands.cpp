@@ -120,6 +120,87 @@ static void Skip() {
     EnhancedLog("skip: cutscenes skipped", SkipSequences());
 }
 
+// --- co-op
+class CSessionManager {
+public:
+    static CSessionManager* GetInstance() { return ms_instance; }
+    bool IsHostingCurrentSession() const;
+
+protected:
+    FC4_EXTERN_MEMBER CSessionManager* ms_instance;
+};
+class CMissionManager {
+public:
+    static CMissionManager* GetInstance();
+    bool IsPlayerInSinglePlayerMission() const;
+};
+class CFCXCoopService {
+public:
+    static CFCXCoopService* GetInstance() { return ms_currentGameModeInstance; }
+    bool OpenSession(bool isQuiet, bool isForFriends);
+    void StartJoinSession(bool isForFriends, bool isQuiet);
+    void CancelJoinSession(bool isQuiet);
+    void CloseSession(bool isQuiet, bool isForced);
+    void AllowCoopPlay(bool isAllowed);
+    bool IsOpen() const { return m_isOpen; }
+    bool IsAllowed() const { return m_isAllowed; }
+    bool IsJoining() const { return m_isJoining; }
+
+private:
+    FC4_EXTERN_MEMBER CFCXCoopService* ms_currentGameModeInstance;
+
+    char unk_0[0x130];
+    bool m_isOpen;
+    bool m_isAllowed;
+    bool m_isJoining;
+};
+
+class CMatchService {
+public:
+    static CMatchService* GetInstance() { return ms_currentGameModeInstance; }
+    bool FindCoop(unsigned char controller, bool isForFriends) { return CallFindCoop(this, controller, isForFriends); }
+
+private:
+    FC4_EXTERN_MEMBER CMatchService* ms_currentGameModeInstance;
+    static bool CallFindCoop(CMatchService* self, unsigned char controller, bool isForFriends)
+        __asm__("?FindCoopMatch@CMatchService@@UEAA_NE_N@Z");
+};
+
+// What the co-op page of the pause menu does (CFCXCoopMenuUI, 1812A7460 and 1812A75B0), without the menu.
+static bool Same(const char* text, unsigned int size, const char* word) {
+    unsigned int n = 0;
+    for (; word[n]; ++n)
+        if (n >= size || text[n] != word[n])
+            return false;
+    return n == size;
+}
+
+static void Coop(const char* what, unsigned int size) {
+    CMatchService* matches = CMatchService::GetInstance();
+    if (matches && Same(what, size, "find"))  // in the main menu
+        return EnhancedLog(matches->FindCoop(0, false) ? "coop: searching for a session" : "coop: can't search now");
+    CFCXCoopService* coop = CFCXCoopService::GetInstance();
+    CSessionManager* sessions = CSessionManager::GetInstance();
+    if (!coop || !sessions)
+        return EnhancedLog("coop: not in a game");
+    if (Same(what, size, "allow"))
+        coop->AllowCoopPlay(true);
+    else if (Same(what, size, "open"))
+        EnhancedLog(coop->OpenSession(false, false) ? "coop: opened" : "coop: the game refuses to open now");
+    else if (Same(what, size, "close"))
+        coop->CloseSession(false, false);
+    else if (Same(what, size, "join"))
+        coop->StartJoinSession(false, false);
+    else if (Same(what, size, "cancel"))
+        coop->CancelJoinSession(false);
+    EnhancedLog("coop: allowed", coop->IsAllowed());
+    EnhancedLog("coop: open", coop->IsOpen());
+    EnhancedLog("coop: searching", coop->IsJoining());
+    EnhancedLog("coop: hosting", sessions->IsHostingCurrentSession());
+    CMissionManager* missions = CMissionManager::GetInstance();
+    EnhancedLog("coop: in a mission for one", missions && missions->IsPlayerInSinglePlayerMission());
+}
+
 // --- the file
 static bool Is(const char* line, unsigned int size, const char* word, unsigned int& at) {
     unsigned int n = 0;
@@ -153,6 +234,8 @@ static void Run(const char* line, unsigned int size) {
         Skip();
     } else if (Is(line, size, "lua", at)) {
         RunLua(line + at, size - at);
+    } else if (Is(line, size, "coop", at)) {
+        Coop(line + at, size - at);
     } else if (Is(line, size, "maxdt", at)) {
         double seconds = Number(line + at, size - at);
         if (seconds >= 0.001 && seconds <= 10.0)

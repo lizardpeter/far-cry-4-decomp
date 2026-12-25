@@ -21,7 +21,8 @@ real Ubisoft server.
 | Players in different homes, behind routers, without a VPN or any setting | works (played: Outpost on Cash Crop, each game behind a router of its own, both with the same private address). Directly; through the server where the routers don't allow it, and when the direct way breaks during a round |
 | The game on Windows itself | **not tested**, only under Wine |
 | Logging in again after the server was restarted | doesn't happen: the game has to be started again (played) |
-| Invitations and notifications, and so co-op with a friend; stats, profile storage, news and message of the day, leaderboards, map sharing | not in the server: answered with "not implemented", which the match above got by with |
+| Co-op in the campaign | works (played): one opens the campaign, the other joins from the main menu, both are in the same house and see each other move. No mission was played together |
+| Invitations and notifications; stats, profile storage, news and message of the day, leaderboards, map sharing | not in the server: answered with "not implemented", which the match above got by with |
 
 The match was played with a build that differs from the repository's in two things: the rule that online play is off while
 P0003, P0004 or P0005 is on was lifted, and each copy had an account id of its own from the replaced Uplay loader. Neither
@@ -156,6 +157,18 @@ properties above. (The steps are the names of the files; they were not followed.
 notification, accepts, joins the party's session and follows its leader into the game. It needs `SendInvitation` and the
 notifications, so **an invitation can't reach anybody through our server yet**.
 
+**Co-op without an invitation** (played). The co-op page of the pause menu can also open the campaign to the public and look for an open
+one (`ExecuteOpenSession` 1812A7460, `ExecuteSearchSession` 1812A75B0), and on a server of one's own the public is one's friends. The game
+allows it from a certain mission on (`CFCXCoopService::AllowCoopPlay`, called by the scripts), and not during missions for one
+player. The commands `coop ...` ([enhanced-build.md](enhanced-build.md#commands)) do the same without the menu. In the test, the opening missions were marked as
+completed by script and `coop allow` was used; that the menu's own entries work in the normal course of the story is **not tested**.
+
+- The search asks for the playlist -8 and the same version. From the main menu it asks for a session that is not in progress, which a campaign never is:
+  our server leaves that property out for co-op. It also leaves out sessions the searcher is in, whose ping nobody answers (10 s lost).
+- A guest joining from a campaign of their own got "Cannot connect to the game session", twice, after the host had let them in; from the
+  main menu it works. The cause is **unknown**.
+- Then the host restarts its world and both load it, in the steps of `CNetGameCtrlStateMachine`. The original can hang there (B0251, P0132).
+
 ## Between the players
 
 - **Storm** carries the game itself (replication, voice, custom map files), and no server takes part once two games are
@@ -283,7 +296,7 @@ a search. The addresses of the patched functions are the prototype's alone.
 ## Next, in this order
 
 1. Two PCs with Windows in two homes.
-2. Invitations and notifications, for co-op.
+2. Joining from inside a campaign of one's own; then invitations and notifications.
 3. A login that shows nothing to who reads along (a proof instead of the password).
 4. Logging in again when the connection to the server is lost.
 5. Stats and stored profiles, message of the day, leaderboards.

@@ -62,19 +62,18 @@ UPLAY = [
     ("UPLAY_PARTY_IsPartyLeader", "bool", True, (0,)),
     ("UPLAY_GetOverlappedOperationResult", "u32", 0, (0, 0)),
     ("UPLAY_HasOverlappedOperationCompleted", "bool", False, (0,)),
-    ("UPLAY_SAVE_Remove", "u32", 0, (0,)),
-    ("UPLAY_SAVE_GetSavegames", "u32", 0, (0, 0)),
     ("UPLAY_Release", "void", None, ()),
-    ("UPLAY_SAVE_SetName", "u32", 0, (0, b"slot0")),
-    ("UPLAY_SAVE_Close", "u32", 0, (0,)),
-    ("UPLAY_SAVE_Write", "u32", 0, (0, b"data", 4)),
-    ("UPLAY_SAVE_Open", "u32", 0, (1, 1, 0)),
-    ("UPLAY_SAVE_Read", "u32", 0, (0, b"data", 4)),
     ("UPLAY_ACH_GetAchievements", "u32", 0, (0,)),
     ("UPLAY_ACH_EarnAchievement", "u32", 0, (1,)),
 ]
 for name, ret, expected, args in UPLAY:
     case(name, ret, expected, args)
+
+# Saves (enhanced/files/saves.cpp): what needs no files. The rest is tests/enhanced/native/saves_test.cpp.
+for name, args in [("UPLAY_SAVE_Remove", (1, 0)), ("UPLAY_SAVE_GetSavegames", (0, 0)), ("UPLAY_SAVE_SetName", (1, b"slot0")),
+                   ("UPLAY_SAVE_Close", (1,)), ("UPLAY_SAVE_Write", (1, 4, 0, 0)), ("UPLAY_SAVE_Open", (0, 1, 0, 0)),
+                   ("UPLAY_SAVE_Read", (1, 4, 0, 0, 0, 0))]:
+    case(name, "u32", 0, args)
 
 # The original thunk was the loader's UPLAY_Startup, which reports failure with no client; ours succeeds.
 def startup(call):

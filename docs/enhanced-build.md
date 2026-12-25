@@ -84,6 +84,7 @@ doesn't read half of it.
 |---|---|
 | `skip` | ends the film or cutscene that plays, with its events, so that the mission goes on. A film that is still loading is ended at its first frame |
 | `lua <code>` | runs it in the game's script system. What it returns, a number or a string, is logged |
+| `coop` | in a campaign started online: `coop allow`, then `coop open`, lets a second player in; `coop join` looks for an open campaign, and `coop find` does so from the main menu; `coop close`, `coop cancel`. Alone it shows the state |
 | `maxdt <seconds>` | the longest a frame may count, 0.1 in the game. With 2, a cutscene keeps to real time at half a frame a second |
 
 The scripts' functions are the game's own, about a thousand: `CAPI_Pawn`, `CAPI_Player`, `CAPI_Entity` and many without a table. Ids are strings.
@@ -119,7 +120,8 @@ As the player, with `--with-src`, in the first mission:
 
 Walking, crouching, firing and reloading work. So does a match of two copies
 through the project's own server ([online.md](online.md)). Sound plays, and players hear each other
-([audio.md](audio.md)). Vehicles, scopes, enemies, saving, Vulkan and Reflex are
+([audio.md](audio.md)). The campaign saves and is continued from its save, as files in `Documents\My Games\Far Cry 4\<player>\Saves`
+(P0005: the game leaves saves to Uplay alone, and without it the first one crashed, B0250). Vehicles, scopes, enemies, Vulkan and Reflex are
 unchecked. One start in about fifteen stayed black for the 90 seconds it was
 watched, before the pacer's wait was taken out of the loading budget ([frame-rate.md](frame-rate.md)); it hasn't come back,
 but that this was the cause isn't proven. Loading is slower with `--with-src` and `count_calls=1`.

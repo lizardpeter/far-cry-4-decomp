@@ -4,7 +4,7 @@
 // (18240EE06..18240EED2). Replacing the thunks keeps the shipped loader DLL from ever being called. UPLAY_Startup
 // succeeds, which is what RunGame -> InitializeUplayAndSteam -> COnlineServicesManagerImp_UplayPC::InitializeUplay
 // waits for; a fixed user is reported as connected and owning everything; every other call reports nothing or does
-// nothing, so the overlay, friends, party, cloud saves and achievements stay unavailable.
+// nothing, so the overlay, friends, party and achievements stay unavailable. Saves are files: files/saves.cpp.
 
 extern "C" {
 
@@ -97,53 +97,7 @@ bool UPLAY_PARTY_IsPartyLeader(unsigned long long memberId) {
     return true;
 }
 
-// ---- overlapped operations (none is ever started, so none completes)
-int UPLAY_GetOverlappedOperationResult(void* operation, void* result) {
-    (void)operation;
-    (void)result;
-    return 0;
-}
-bool UPLAY_HasOverlappedOperationCompleted(void* operation) {
-    (void)operation;
-    return false;
-}
-
-// ---- cloud saves and achievements (reported unavailable, so saves stay local)
-int UPLAY_SAVE_Remove(const char* name) {
-    (void)name;
-    return 0;
-}
-int UPLAY_SAVE_GetSavegames(void* games) {
-    (void)games;
-    return 0;
-}
-int UPLAY_SAVE_SetName(void* save, const char* name) {
-    (void)save;
-    (void)name;
-    return 0;
-}
-int UPLAY_SAVE_Close(void* save) {
-    (void)save;
-    return 0;
-}
-int UPLAY_SAVE_Write(void* save, const void* data, unsigned long size) {
-    (void)save;
-    (void)data;
-    (void)size;
-    return 0;
-}
-int UPLAY_SAVE_Open(unsigned long slot, unsigned long mode, void* out) {
-    (void)slot;
-    (void)mode;
-    (void)out;
-    return 0;
-}
-int UPLAY_SAVE_Read(void* save, void* data, unsigned long size) {
-    (void)save;
-    (void)data;
-    (void)size;
-    return 0;
-}
+// ---- achievements. Saves, and the two functions that say when something is over: files/saves.cpp
 int UPLAY_ACH_GetAchievements(void* out) {
     (void)out;
     return 0;

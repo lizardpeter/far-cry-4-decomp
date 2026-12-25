@@ -19,6 +19,7 @@ PROGRAMS = {
     # needs a desktop: it moves the mouse and presses keys. On Wine with its `null` graphics driver, as X11 adds movement
     "raw_input_test": ["enhanced/input/raw_input.cpp"],
     "present_test": ["enhanced/present/present.cpp", "enhanced/present/window.cpp", "enhanced/present/reflex.cpp"],
+    "saves_test": ["enhanced/files/saves.cpp"],
     "sound_test": ["enhanced/audio/stream.cpp"],
     # threads that share the locks, pools, heap and reads; writes a file of 16 MB in the current folder
     "stress": [GEAR + "spinlock.cpp", GEAR + "adaptivelock.cpp", "enhanced/code/platforms/win32/core/mem/memmngprivateplatform.cpp",
@@ -34,10 +35,12 @@ for dll, names in {
         "ole32": """
             CoInitializeEx CoUninitialize CoCreateInstance CoTaskMemFree""",
         "kernel32": """
-            CreateDirectoryW GetCommandLineA WriteFile CreateThread DeleteCriticalSection DeleteFileW EnterCriticalSection ExitProcess
+            CreateDirectoryW GetCommandLineA WriteFile CreateThread DeleteCriticalSection DeleteFileW FindNextFileW SetFilePointerEx FlushFileBuffers GetFileAttributesW EnterCriticalSection ExitProcess
             FindClose FindFirstFileW GetCurrentProcessId GetStdHandle GetTickCount InitializeCriticalSection
             LeaveCriticalSection MultiByteToWideChar QueryPerformanceCounter QueryPerformanceFrequency
             RemoveDirectoryW SetThreadPriority WaitForMultipleObjects WideCharToMultiByte""",
+        "shell32": """
+            SHGetFolderPathW""",
         "user32": """
             CreateWindowExA DefWindowProcA DestroyWindow DispatchMessageA GetClientRect GetForegroundWindow
             GetMonitorInfoA GetSystemMetrics GetWindowLongPtrA GetWindowThreadProcessId MonitorFromWindow

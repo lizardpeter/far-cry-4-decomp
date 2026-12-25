@@ -222,7 +222,7 @@ impl Services {
             "SearchSessions_V1" => {
                 let (kind, _query) = (r.u32()?, r.u32()?);
                 let wanted = properties(r)?;
-                let found = if kind == GAME_SESSION { self.sessions.search(&wanted) } else { vec![] };
+                let found = if kind == GAME_SESSION { self.sessions.search(who, &wanted) } else { vec![] };
                 w.list(&found, |w, id| self.found(w, *id, self.sessions.get(*id).expect("just found")));
             }
             "SearchSessionsWithParticipants_V1" => {
