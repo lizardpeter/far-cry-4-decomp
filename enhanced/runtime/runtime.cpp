@@ -6,6 +6,7 @@
 // made for is left alone, and then only the forwarding remains.
 #include "enhanced.h"
 #include "settings.h"
+#include "video/bink_api.h"
 
 using HANDLE = void*;
 #define WINAPI_IMPORT extern "C" __declspec(dllimport)
@@ -200,6 +201,8 @@ static void Install(unsigned char* image) {
         ++g_patched;
         EnhancedLog(r.name);
     }
+    if (EnhancedPatchOn(L"P0150"))
+        InstallVideo(image);
     EnhancedLog("FC64.dll at", (uint64)image);
     EnhancedLog("functions replaced:", g_patched);
 }

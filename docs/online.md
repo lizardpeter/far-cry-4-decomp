@@ -167,7 +167,7 @@ completed by script and `coop allow` was used; that the menu's own entries work 
   our server leaves that property out for co-op. It also leaves out sessions the searcher is in, whose ping nobody answers (10 s lost).
 - A guest joining from a campaign of their own got "Cannot connect to the game session", twice, after the host had let them in; from the
   main menu it works. The cause is **unknown**.
-- Then the host restarts its world and both load it, in the steps of `CNetGameCtrlStateMachine`. The original can hang there (B0251, P0132).
+- Then the host restarts its world and both load it, in the steps of `CNetGameCtrlStateMachine`. The original can hang there (B0255, P0132).
 
 ## Between the players
 

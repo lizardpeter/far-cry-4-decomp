@@ -10,7 +10,7 @@
 | Voice playback | XAudio2 2.7, 8 kHz (code) | WASAPI, 48 kHz |
 | The game's sound | XAudio2 2.7, 48 kHz, 5.1 (code) | WASAPI, the same samples |
 | Another default device, or one unplugged | silent until the next start (code: nothing opens it again) | goes on with the new one |
-| Needs the DirectX package of 2010 | yes | no, except for some videos' sound, which Bink plays by itself |
+| Needs the DirectX package of 2010 | yes | no, except for the sound of Bink 2 videos, which the original library plays by itself ([video.md](video.md)) |
 
 Neither changes a volume or a setting of Windows (code: `waveOut`, the mixer and `IAudioEndpointVolume` aren't used). The
 game's microphone and voice volume are factors on the samples. Nothing is opened in Windows' "communications" role, which

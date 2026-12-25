@@ -16,6 +16,8 @@ from tables import read_tsv  # noqa: E402
 GEAR = "enhanced/external/technology-group/framework/gear/private/src/thread/ms/"
 PROGRAMS = {
     "files_test": [],
+    # with the game's systemdetection64.dll in the current folder it compares with that
+    "hardware_test": ["enhanced/hardware/hardware.cpp", "enhanced/threads/topology.cpp"],
     # needs a desktop: it moves the mouse and presses keys. On Wine with its `null` graphics driver, as X11 adds movement
     "raw_input_test": ["enhanced/input/raw_input.cpp"],
     "present_test": ["enhanced/present/present.cpp", "enhanced/present/window.cpp", "enhanced/present/reflex.cpp"],
@@ -24,18 +26,20 @@ PROGRAMS = {
     # threads that share the locks, pools, heap and reads; writes a file of 16 MB in the current folder
     "stress": [GEAR + "spinlock.cpp", GEAR + "adaptivelock.cpp", "enhanced/code/platforms/win32/core/mem/memmngprivateplatform.cpp",
                "enhanced/code/core/basic/decompress.cpp", "enhanced/code/core/file/archive.cpp", "enhanced/threads/topology.cpp"],
+    # with a video and the game's bink2w64.dll in the current folder it compares with that
+    "video_test": [f"enhanced/video/{f}.cpp" for f in ("bink1_video", "bink_audio", "bink_file")],
 }
 # Which DLL a Windows function is in: the game's DLL's list, and what only the tests use.
-DLLS = {r["name"]: r["dll"].removesuffix(".dll").lower() for r in read_tsv(ROOT / "enhanced/runtime/imports.tsv")}
+DLLS = {r["name"]: r["dll"].lower().removesuffix(".dll") for r in read_tsv(ROOT / "enhanced/runtime/imports.tsv")}
 for dll, names in {
         "d3d11": """
             D3D11CreateDevice""",
         "msvcrt": """
-            sin sqrt""",
+            cos sin sqrt""",
         "ole32": """
             CoInitializeEx CoUninitialize CoCreateInstance CoTaskMemFree""",
         "kernel32": """
-            CreateDirectoryW GetCommandLineA WriteFile CreateThread DeleteCriticalSection DeleteFileW FindNextFileW SetFilePointerEx FlushFileBuffers GetFileAttributesW EnterCriticalSection ExitProcess
+            CreateDirectoryW CreateFileA GetCommandLineA WriteFile CreateThread DeleteCriticalSection DeleteFileW FindNextFileW SetFilePointerEx FlushFileBuffers GetFileAttributesW EnterCriticalSection ExitProcess
             FindClose FindFirstFileW GetCurrentProcessId GetStdHandle GetTickCount InitializeCriticalSection
             LeaveCriticalSection MultiByteToWideChar QueryPerformanceCounter QueryPerformanceFrequency
             RemoveDirectoryW SetThreadPriority WaitForMultipleObjects WideCharToMultiByte""",

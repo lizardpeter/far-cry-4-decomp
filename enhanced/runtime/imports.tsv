@@ -90,3 +90,11 @@ AVRT.dll	AvSetMmThreadCharacteristicsW
 AVRT.dll	AvRevertMmThreadCharacteristics
 ole32.dll	PropVariantClear
 MSVCR100.dll	log10
+KERNEL32.dll	GetVersionExW
+KERNEL32.dll	GlobalMemoryStatusEx
+KERNEL32.dll	GetUserGeoID
+KERNEL32.dll	GetGeoInfoA
+USER32.dll	GetSystemMetrics
+USER32.dll	EnumDisplaySettingsA
+ADVAPI32.dll	RegGetValueA
+IPHLPAPI.DLL	GetAdaptersAddresses

@@ -59,9 +59,11 @@ struct DEVMODEA {
     unsigned short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
     unsigned char unk_28[0x6c - 0x28];
     uint32 dmPelsWidth, dmPelsHeight;
-    unsigned char unk_74[0x9c - 0x74];
+    uint32 dmDisplayFlags, dmDisplayFrequency;
+    unsigned char unk_7c[0x9c - 0x7c];
 };
 FC4_OFFSET(DEVMODEA, dmPelsWidth, 0x6c);
+FC4_OFFSET(DEVMODEA, dmDisplayFrequency, 0x78);
 FC4_SIZE(DEVMODEA, 0x9c);
 
 FC4_CRT int ShowWindow(HWND window, int command);

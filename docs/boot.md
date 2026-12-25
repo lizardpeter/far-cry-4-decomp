@@ -27,7 +27,8 @@ All in R2 under the prototype's folder, next to the keys in `target.toml`, with 
 
 | Files | Without them |
 |---|---|
-| `bin/`: `FarCry464.exe`, `FC64.dll`, `bink2w64`, `uplay_r1_loader64`, `systemdetection64`, `GFSDK_ShadowLib.win64`, `GFSDK_TXAA.win64`, `GFSDK_GodraysLib.x64`, `GFSDK_SSAO.win64`, `GFSDK_HairWorks.win64`, `version.xml` | doesn't start, or faults in `InitializeCore` |
+| `bin/`: `FarCry464.exe`, `FC64.dll`, `bink2w64`, `uplay_r1_loader64`, `GFSDK_ShadowLib.win64`, `GFSDK_TXAA.win64`, `GFSDK_GodraysLib.x64`, `GFSDK_SSAO.win64`, `GFSDK_HairWorks.win64`, `version.xml` | doesn't start |
+| `bin/systemdetection64` | without the enhanced DLL it faults in `InitializeCore`; with it the file isn't used ([hardware.md](hardware.md)) |
 | `data_win32/`: `common`, `patch`, `installpkg`, `shadersobj`, `sound`, `sound_english`, `ige` (each `.fat` and `.dat`) | |
 | `data_win32/worlds/multicommon/`: `multicommon`, `_english`, `_vistas`, `_hd` | "Operation Error" at start-up; without `_hd`, "File system failure" |
 | `data_win32/worlds/fcc_main/`: `fcc_main`, `_english`, `_vistas`, `_hd` | no campaign |

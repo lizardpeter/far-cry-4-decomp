@@ -2,7 +2,7 @@
 //
 // The PC game keeps its saves with Uplay alone (CFCXStorageDevice_Uplay, 1814980A0 and around): it asks for the list,
 // opens a save by its number, reads or writes it whole, names it and closes it, and looks every frame whether the last
-// step is over. Without a list the first save crashed it (B0250). Here every step is over when it returns, and a save is
+// step is over. Without a list the first save crashed it (B0254). Here every step is over when it returns, and a save is
 // the file <Documents>\My Games\Far Cry 4\<player>\Saves\<name>, next to the player's GamerProfile.xml. It is written
 // beside the old one and takes its place in one step, so that a crash in between leaves the old one.
 #include "files/widepath.h"

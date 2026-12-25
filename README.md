@@ -17,6 +17,7 @@ Xbox 360 builds of October 2014 (full PDBs) and the PC prototype of September 20
 - [docs/enhanced-build.md](docs/enhanced-build.md), [docs/roadmap.md](docs/roadmap.md): the enhanced build and what goes in it
 - What the enhanced build changes: [sensitivity](docs/sensitivity.md), [field of view](docs/fov.md),
   [frame rate](docs/frame-rate.md), [weapons](docs/weapons.md), [presentation](docs/presentation.md), [late latch](docs/late-latch.md), [Vulkan](docs/vulkan.md),
+  [hardware detection](docs/hardware.md), [videos](docs/video.md),
   [online play on an own server](docs/online.md)
 - How the engine works: [frame loop](docs/frame-loop.md), [input](docs/input.md), [camera](docs/camera.md),
   [threads](docs/threads.md), [D3D11 device](docs/device3d.md), [shaders](docs/shaders.md),

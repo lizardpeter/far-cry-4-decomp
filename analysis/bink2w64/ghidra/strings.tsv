@@ -1,0 +1,452 @@
+va	type	value
+180069518	string	CorExitProcess
+180069528	unicode	mscoree.dll
+180069660	string	runtime error 
+180069678	string	TLOSS error  
+180069688	string	SING error  
+180069698	string	DOMAIN error  
+1800696B0	string	R6034  An application has made an attempt to load the C runtime library incorrectly. Please contact the application's support team for more information.  
+180069750	string	R6033  - Attempt to use MSIL code from this assembly during native code initialization This indicates a bug in your application. It is most likely the result of calling an MSIL-compiled (/clr) function from a native constructor or from DllMain.  
+180069848	string	R6032  - not enough space for locale information  
+180069880	string	R6031  - Attempt to initialize the CRT more than once. This indicates a bug in your application.  
+1800698E8	string	R6030  - CRT not initialized  
+180069908	string	R6028  - unable to initialize heap  
+180069930	string	R6027  - not enough space for lowio initialization  
+180069968	string	R6026  - not enough space for stdio initialization  
+1800699A0	string	R6025  - pure virtual function call  
+1800699C8	string	R6024  - not enough space for _onexit/atexit table  
+180069A00	string	R6019  - unable to open console device  
+180069A30	string	R6018  - unexpected heap error  
+180069A58	string	R6017  - unexpected multithread lock error  
+180069A88	string	R6016  - not enough space for thread data  
+180069AC0	string	  This application has requested the Runtime to terminate it in an unusual way. Please contact the application's support team for more information.  
+180069B58	string	R6009  - not enough space for environment  
+180069B88	string	R6008  - not enough space for arguments  
+180069BB8	string	R6002  - floating point support not loaded  
+180069BE8	string	Microsoft Visual C++ Runtime Library
+180069C18	string	<program name unknown>
+180069C30	string	Runtime Error!  Program: 
+18006A460	string	HH:mm:ss
+18006A470	string	dddd, MMMM dd, yyyy
+18006A488	string	MM/dd/yy
+18006A4A0	string	December
+18006A4B0	string	November
+18006A4C0	string	October
+18006A4C8	string	September
+18006A4D4	string	August
+18006A4EC	string	April
+18006A4F4	string	March
+18006A500	string	February
+18006A510	string	January
+18006A548	string	Saturday
+18006A554	string	Friday
+18006A560	string	Thursday
+18006A570	string	Wednesday
+18006A580	string	Tuesday
+18006A588	string	Monday
+18006A590	string	Sunday
+18006A5B8	string	GetProcessWindowStation
+18006A5D0	string	GetUserObjectInformationA
+18006A5F0	string	GetLastActivePopup
+18006A608	string	GetActiveWindow
+18006A618	string	MessageBoxA
+18006A628	string	USER32.DLL
+18006A638	string	SunMonTueWedThuFriSat
+18006A650	string	JanFebMarAprMayJunJulAugSepOctNovDec
+18006A680	TerminatedCString	mss64.dll
+18006A700	string	hqhqhqhqhqhqhqhqMismatched Bink/Telemetry versions.
+18006A738	string	KERNEL32
+18006A748	string	GetLogicalProcessorInformation
+18006AE38	string	log10f
+18006AE40	string	e+000
+18006AE78	string	_nextafter
+18006AED0	string	floor
+18006AF38	string	1#QNAN
+18006AF40	string	1#INF
+18006AF48	string	1#IND
+18006AF50	string	1#SNAN
+18006EBEA	TerminatedCString	RegisterClassA
+18006EBFC	TerminatedCString	ChangeDisplaySettingsA
+18006EC16	TerminatedCString	IsWindowVisible
+18006EC28	TerminatedCString	GetSystemMetrics
+18006EC3C	TerminatedCString	GetCursorPos
+18006EC4C	TerminatedCString	DefWindowProcA
+18006EC5E	TerminatedCString	ReleaseDC
+18006EC6A	TerminatedCString	PeekMessageA
+18006EC7A	TerminatedCString	CreateWindowExA
+18006EC8C	TerminatedCString	UnregisterClassA
+18006ECA0	TerminatedCString	ShowCursor
+18006ECAE	TerminatedCString	GetDC
+18006ECB6	TerminatedCString	BeginPaint
+18006ECC4	TerminatedCString	GetClassLongPtrA
+18006ECD8	TerminatedCString	GetClientRect
+18006ECE8	TerminatedCString	IsIconic
+18006ECF4	TerminatedCString	GetWindowRect
+18006ED04	TerminatedCString	ScreenToClient
+18006ED16	TerminatedCString	SetCursor
+18006ED22	TerminatedCString	DestroyWindow
+18006ED32	TerminatedCString	ClientToScreen
+18006ED44	TerminatedCString	EndPaint
+18006ED50	TerminatedCString	GetWindow
+18006ED5C	TerminatedCString	GetWindowThreadProcessId
+18006ED78	TerminatedCString	GetActiveWindow
+18006ED8A	TerminatedCString	GetWindowLongA
+18006ED9C	TerminatedCString	GetTopWindow
+18006EDAC	TerminatedCString	GetWindowLongPtrA
+18006EDBE	TerminatedCString	USER32.dll
+18006EDCC	TerminatedCString	GetPixel
+18006EDD8	TerminatedCString	SetStretchBltMode
+18006EDEC	TerminatedCString	CreateCompatibleBitmap
+18006EE06	TerminatedCString	CreateCompatibleDC
+18006EE1C	TerminatedCString	SelectObject
+18006EE2C	TerminatedCString	DeleteObject
+18006EE3C	TerminatedCString	SetPixel
+18006EE48	TerminatedCString	GetDIBits
+18006EE54	TerminatedCString	StretchBlt
+18006EE62	TerminatedCString	GetDeviceCaps
+18006EE72	TerminatedCString	CreateDIBSection
+18006EE86	TerminatedCString	DeleteDC
+18006EE90	TerminatedCString	GDI32.dll
+18006EE9C	TerminatedCString	SetErrorMode
+18006EEAC	TerminatedCString	FreeLibrary
+18006EEBA	TerminatedCString	GetProcAddress
+18006EECC	TerminatedCString	LoadLibraryA
+18006EEDC	TerminatedCString	GetModuleHandleA
+18006EEF0	TerminatedCString	Sleep
+18006EEF8	TerminatedCString	GetSystemInfo
+18006EF08	TerminatedCString	GetCurrentProcessId
+18006EF1E	TerminatedCString	OutputDebugStringA
+18006EF34	TerminatedCString	QueryPerformanceCounter
+18006EF4E	TerminatedCString	GetTickCount
+18006EF5E	TerminatedCString	GetEnvironmentVariableA
+18006EF78	TerminatedCString	QueryPerformanceFrequency
+18006EF94	TerminatedCString	CreateFileA
+18006EFA2	TerminatedCString	SetFilePointer
+18006EFB4	TerminatedCString	ReadFile
+18006EFC0	TerminatedCString	GetLastError
+18006EFD0	TerminatedCString	CloseHandle
+18006EFDE	TerminatedCString	HeapAlloc
+18006EFEA	TerminatedCString	HeapFree
+18006EFF6	TerminatedCString	HeapCreate
+18006F004	TerminatedCString	SetUnhandledExceptionFilter
+18006F022	TerminatedCString	WaitForSingleObject
+18006F038	TerminatedCString	GetCurrentThread
+18006F04C	TerminatedCString	InitializeCriticalSection
+18006F068	TerminatedCString	LeaveCriticalSection
+18006F080	TerminatedCString	CreateSemaphoreA
+18006F094	TerminatedCString	SetThreadPriority
+18006F0A8	TerminatedCString	ReleaseSemaphore
+18006F0BC	TerminatedCString	RaiseException
+18006F0CE	TerminatedCString	EnterCriticalSection
+18006F0E6	TerminatedCString	OpenThread
+18006F0F4	TerminatedCString	GetThreadPriority
+18006F108	TerminatedCString	CreateMutexA
+18006F118	TerminatedCString	DeleteCriticalSection
+18006F130	TerminatedCString	GetCurrentThreadId
+18006F146	TerminatedCString	SetThreadAffinityMask
+18006F15E	TerminatedCString	ReleaseMutex
+18006F16E	TerminatedCString	ResumeThread
+18006F17E	TerminatedCString	CreateThread
+18006F18C	TerminatedCString	KERNEL32.dll
+18006F19C	TerminatedCString	waveOutPrepareHeader
+18006F1B4	TerminatedCString	waveOutOpen
+18006F1C2	TerminatedCString	waveOutUnprepareHeader
+18006F1DC	TerminatedCString	waveOutSetVolume
+18006F1F0	TerminatedCString	waveOutReset
+18006F200	TerminatedCString	waveOutRestart
+18006F212	TerminatedCString	waveOutPause
+18006F222	TerminatedCString	waveOutWrite
+18006F232	TerminatedCString	waveOutClose
+18006F242	TerminatedCString	timeGetTime
+18006F250	TerminatedCString	timeEndPeriod
+18006F260	TerminatedCString	timeBeginPeriod
+18006F270	TerminatedCString	WINMM.dll
+18006F27C	TerminatedCString	CoCreateInstance
+18006F290	TerminatedCString	CoInitializeEx
+18006F2A0	TerminatedCString	ole32.dll
+18006F2AC	TerminatedCString	FlsSetValue
+18006F2BA	TerminatedCString	GetCommandLineA
+18006F2CC	TerminatedCString	TerminateProcess
+18006F2E0	TerminatedCString	GetCurrentProcess
+18006F2F4	TerminatedCString	UnhandledExceptionFilter
+18006F310	TerminatedCString	IsDebuggerPresent
+18006F324	TerminatedCString	RtlVirtualUnwind
+18006F338	TerminatedCString	RtlLookupFunctionEntry
+18006F352	TerminatedCString	RtlCaptureContext
+18006F366	TerminatedCString	EncodePointer
+18006F376	TerminatedCString	DecodePointer
+18006F386	TerminatedCString	FlsGetValue
+18006F394	TerminatedCString	FlsFree
+18006F39E	TerminatedCString	SetLastError
+18006F3AE	TerminatedCString	FlsAlloc
+18006F3BA	TerminatedCString	GetModuleHandleW
+18006F3CE	TerminatedCString	ExitProcess
+18006F3DC	TerminatedCString	SetHandleCount
+18006F3EE	TerminatedCString	GetStdHandle
+18006F3FE	TerminatedCString	GetFileType
+18006F40C	TerminatedCString	GetStartupInfoA
+18006F41E	TerminatedCString	GetModuleFileNameA
+18006F434	TerminatedCString	FreeEnvironmentStringsA
+18006F44E	TerminatedCString	GetEnvironmentStrings
+18006F466	TerminatedCString	FreeEnvironmentStringsW
+18006F480	TerminatedCString	WideCharToMultiByte
+18006F496	TerminatedCString	GetEnvironmentStringsW
+18006F4B0	TerminatedCString	HeapSetInformation
+18006F4C6	TerminatedCString	HeapDestroy
+18006F4D4	TerminatedCString	RtlUnwindEx
+18006F4E2	TerminatedCString	GetSystemTimeAsFileTime
+18006F4FC	TerminatedCString	GetCPInfo
+18006F508	TerminatedCString	GetACP
+18006F512	TerminatedCString	GetOEMCP
+18006F51E	TerminatedCString	IsValidCodePage
+18006F530	TerminatedCString	HeapReAlloc
+18006F53E	TerminatedCString	WriteFile
+18006F54A	TerminatedCString	InitializeCriticalSectionAndSpinCount
+18006F572	TerminatedCString	GetLocaleInfoA
+18006F584	TerminatedCString	GetStringTypeA
+18006F596	TerminatedCString	MultiByteToWideChar
+18006F5AC	TerminatedCString	GetStringTypeW
+18006F5BE	TerminatedCString	LCMapStringA
+18006F5CE	TerminatedCString	LCMapStringW
+18006F5DE	TerminatedCString	HeapSize
+18006F5EA	TerminatedCString	LocalAlloc
+18006F966	TerminatedCString	bink2w64.dll
+18006F973	TerminatedCString	BinkBufferBlit
+18006F982	TerminatedCString	BinkBufferCheckWinPos
+18006F998	TerminatedCString	BinkBufferClear
+18006F9A8	TerminatedCString	BinkBufferClose
+18006F9B8	TerminatedCString	BinkBufferGetDescription
+18006F9D1	TerminatedCString	BinkBufferGetError
+18006F9E4	TerminatedCString	BinkBufferLock
+18006F9F3	TerminatedCString	BinkBufferOpen
+18006FA02	TerminatedCString	BinkBufferSetDirectDraw
+18006FA1A	TerminatedCString	BinkBufferSetHWND
+18006FA2C	TerminatedCString	BinkBufferSetOffset
+18006FA40	TerminatedCString	BinkBufferSetResolution
+18006FA58	TerminatedCString	BinkBufferSetScale
+18006FA6B	TerminatedCString	BinkBufferUnlock
+18006FA7C	TerminatedCString	BinkCheckCursor
+18006FA8C	TerminatedCString	BinkClose
+18006FA96	TerminatedCString	BinkCloseTrack
+18006FAA5	TerminatedCString	BinkControlBackgroundIO
+18006FABD	TerminatedCString	BinkControlPlatformFeatures
+18006FAD9	TerminatedCString	BinkCopyToBuffer
+18006FAEA	TerminatedCString	BinkCopyToBufferRect
+18006FAFF	TerminatedCString	BinkDDSurfaceType
+18006FB11	TerminatedCString	BinkDX8SurfaceType
+18006FB24	TerminatedCString	BinkDX9SurfaceType
+18006FB37	TerminatedCString	BinkDoFrame
+18006FB43	TerminatedCString	BinkDoFrameAsync
+18006FB54	TerminatedCString	BinkDoFrameAsyncMulti
+18006FB6A	TerminatedCString	BinkDoFrameAsyncWait
+18006FB7F	TerminatedCString	BinkDoFramePlane
+18006FB90	TerminatedCString	BinkFreeGlobals
+18006FBA0	TerminatedCString	BinkGetError
+18006FBAD	TerminatedCString	BinkGetFrameBuffersInfo
+18006FBC5	TerminatedCString	BinkGetGPUDataBuffersInfo
+18006FBDF	TerminatedCString	BinkGetKeyFrame
+18006FBEF	TerminatedCString	BinkGetPalette
+18006FBFE	TerminatedCString	BinkGetPlatformInfo
+18006FC12	TerminatedCString	BinkGetRealtime
+18006FC22	TerminatedCString	BinkGetRects
+18006FC2F	TerminatedCString	BinkGetSummary
+18006FC3E	TerminatedCString	BinkGetTrackData
+18006FC4F	TerminatedCString	BinkGetTrackID
+18006FC5E	TerminatedCString	BinkGetTrackMaxSize
+18006FC72	TerminatedCString	BinkGetTrackType
+18006FC83	TerminatedCString	BinkGoto
+18006FC8C	TerminatedCString	BinkIsSoftwareCursor
+18006FCA1	TerminatedCString	BinkLogoAddress
+18006FCB1	TerminatedCString	BinkNextFrame
+18006FCBF	TerminatedCString	BinkOpen
+18006FCC8	TerminatedCString	BinkOpenDirectSound
+18006FCDC	TerminatedCString	BinkOpenMiles
+18006FCEA	TerminatedCString	BinkOpenTrack
+18006FCF8	TerminatedCString	BinkOpenWaveOut
+18006FD08	TerminatedCString	BinkOpenWithOptions
+18006FD1C	TerminatedCString	BinkOpenXAudio2
+18006FD2C	TerminatedCString	BinkPause
+18006FD36	TerminatedCString	BinkRegisterFrameBuffers
+18006FD4F	TerminatedCString	BinkRegisterGPUDataBuffers
+18006FD6A	TerminatedCString	BinkRequestStopAsyncThread
+18006FD85	TerminatedCString	BinkRestoreCursor
+18006FD97	TerminatedCString	BinkService
+18006FDA3	TerminatedCString	BinkSetError
+18006FDB0	TerminatedCString	BinkSetFileOffset
+18006FDC2	TerminatedCString	BinkSetFrameRate
+18006FDD3	TerminatedCString	BinkSetIO
+18006FDDD	TerminatedCString	BinkSetIOSize
+18006FDEB	TerminatedCString	BinkSetMemory
+18006FDF9	TerminatedCString	BinkSetPan
+18006FE04	TerminatedCString	BinkSetSimulate
+18006FE14	TerminatedCString	BinkSetSoundOnOff
+18006FE26	TerminatedCString	BinkSetSoundSystem
+18006FE39	TerminatedCString	BinkSetSoundSystem2
+18006FE4D	TerminatedCString	BinkSetSoundTrack
+18006FE5F	TerminatedCString	BinkSetSpeakerVolumes
+18006FE75	TerminatedCString	BinkSetVideoOnOff
+18006FE87	TerminatedCString	BinkSetVolume
+18006FE95	TerminatedCString	BinkSetWillLoop
+18006FEA5	TerminatedCString	BinkShouldSkip
+18006FEB4	TerminatedCString	BinkStartAsyncThread
+18006FEC9	TerminatedCString	BinkUseTelemetry
+18006FEDA	TerminatedCString	BinkUseTmLite
+18006FEE8	TerminatedCString	BinkWait
+18006FEF1	TerminatedCString	BinkWaitStopAsyncThread
+18006FF09	TerminatedCString	RADTimerRead
+1800705CE	string	abcdefghijklmnopqrstuvwxyz
+1800705EE	string	ABCDEFGHIJKLMNOPQRSTUVWXYZ
+1800707E1	string	abcdefghijklmnopqrstuvwxyz
+180070801	string	ABCDEFGHIJKLMNOPQRSTUVWXYZ
+18007D000	string	DDRAW.DLL
+18007D010	string	DirectDrawCreate
+18007D028	string	MouseTypeWind
+18007D038	string	256 color mode not supported.
+18007D058	string	Unable to create DIBSection.
+18007D078	string	Video mode not supported.
+18007D098	string	No capable blitting style available.
+18007D0C0	string	DirectDraw is not available
+18007D0E0	string	Out of memory.
+18007D0F0	string	Blit 
+18007D0F8	string	C:\\devel\\projects\\bink\\src\\sdk\\decode\\win32\\binkbuf.c
+18007D130	string	DirectDraw YV12 overlay
+18007D148	string	DirectDraw YUY2 overlay
+18007D160	string	DirectDraw UYVY overlay
+18007D178	string	DirectDraw YV12 off-screen surface
+18007D1A0	string	DirectDraw YUY2 off-screen surface
+18007D1C8	string	DirectDraw UYVY off-screen surface
+18007D1F0	string	DirectDraw RGB off-screen video surface
+18007D218	string	DirectDraw RGB off-screen system surface
+18007D248	string	DirectDraw primary surface
+18007D268	string	DIB Section
+18007D278	string	Waiting on %s
+18007D288	string	Locked %s
+18007D298	string	Trying to lock %s
+18007D2B0	string	Unlocking %s
+18007D2C0	string	Bink list mutex
+18007D2D0	string	Bink global sound mutex
+18007D2E8	string	Bink global io mutex
+18007D300	string	Bink global blit mutex
+18007D318	string	C:\\devel\\projects\\bink\\src\\sdk\\decode\\binkread.c
+18007D350	string	Bink instance sound mutex
+18007D370	string	Sound mix
+18007D380	string	Global sound mix
+18007D398	string	Bink Snd
+18007D3A8	string	Sound mix delay
+18007D3B8	string	Wait for frame IO to complete
+18007D3D8	string	Bink instance priority io mutex
+18007D3F8	string	ratemem
+18007D408	string	IO buffer
+18007D418	string	Bink %d/%s/%s (%s)
+18007D42C	string	In Use
+18007D438	string	Percent Full
+18007D448	string	Bink %d/%s/%s
+18007D458	string	Data rate
+18007D468	string	Bink %d/%s (%s)
+18007D478	string	Bink IO
+18007D480	string	No IO to do
+18007D490	string	Waiting for both io mutexes
+18007D4B0	string	Bink instance io mutex
+18007D4C8	string	Bink global IO mutex
+18007D4E0	string	No file IO provider installed.
+18007D500	string	Error opening file.
+18007D518	string	Not a Bink file.
+18007D530	string	The file doesn't contain any compressed frames yet.
+18007D568	string	The file has a corrupt header.
+18007D588	string	BinkGPU is only supported for Bink 2.2 and later files.
+18007D5C0	string	Error reading Bink header.
+18007D5E0	string	This file has bad frame size data.
+18007D608	string	YUV to RGB 
+18007D618	string	Waiting for priority IO to decompress
+18007D640	string	c:\\devel\\projects\\bink\\src\\sdk\\decode\\binkdoframe.inl
+18007D678	string	Decompress
+18007D688	string	Decompress audio
+18007D6A0	string	Decompress video
+18007D6B8	string	End video
+18007D890	string	7777777777777777;;;;;;;;;;;;;;;;>>>>>>>>>>>>>>>>
+1800842C0	string	DSOUND.DLL
+1800842D0	string	DirectSoundCreate
+1800842E8	string	C:\\devel\\projects\\bink\\src\\sdk\\decode\\binkmss.c
+180084318	string	MSS64.DLL
+180084328	string	Bink now requires Miles version 7. 
+180084350	string	RAD_USE_TGT
+180084360	string	read header
+18008436C	string	%s %s
+180084378	string	C:\\devel\\projects\\bink\\src\\sdk\\decode\\binkfile.c
+1800843B0	string	Start of file IO
+1800843C8	string	Bink IO active
+1800843D8	string	read frame
+1800843E8	string	seek to new position
+180084400	string	wait on background
+180084418	string	blocking read
+180084428	string	Bink IO closed
+180084438	string	Bink seek back to start window
+180084458	string	seek to file start
+180084470	string	doing background read
+180084488	string	Bink IO suspended
+1800844A0	string	Bink IO resumed
+1800844B0	string	Waiting for async work
+1800844C8	string	C:\\devel\\projects\\bink\\src\\sdk\\decode\\binkasyncthread.c
+180084500	string	There is already an async decompression in progress on this HBINK.
+180084548	string	CreateSemaphore failed.
+180084560	string	CreateMutex failed.
+180084588	string	CreateThread failed.
+1800845A0	string	Async queue full.
+1800845B8	string	Broken async queue.
+1800845D0	string	Out of range thread number.
+1800845F0	string	Already loaded on this thread number.
+180084618	string	Invalid thread number.
+180084630	string	Wait not queued for this thread.
+180084658	string	Both Halves
+180084668	string	Bottom Half
+180084678	string	Top Half
+180084688	string	C:\\devel\\projects\\bink\\src\\sdk\\decode\\expand2.c
+1800846C0	string	Mo, No Resid
+1800846D8	string	Deblock
+1800846E0	string	Prefetch
+1800846F0	string	Bink 2 Expand %d-%d
+180086000	string	KERNEL32
+180086010	string	IsDebuggerPresent
+180086028	string	SetThreadIdealProcessor
+180086040	string	RAD_NO_SET_THREAD_NAMES
+180086058	string	TryEnterCriticalSection
+180086070	string	InitializeCriticalSectionAndSpinCount
+18008B852	TerminatedUnicode	StringFileInfo
+18008B876	TerminatedUnicode	040904E4
+18008B88E	TerminatedUnicode	CompanyName
+18008B8A8	TerminatedUnicode	RAD Game Tools, Inc.
+18008B8DA	TerminatedUnicode	FileDescription
+18008B8FC	TerminatedUnicode	RAD Video Tools
+18008B922	TerminatedUnicode	FileVersion
+18008B93C	TerminatedUnicode	1.994e
+18008B952	TerminatedUnicode	LegalCopyright
+18008B970	TerminatedUnicode	Copyright (C) 1994-2014, RAD Game Tools, Inc.
+18008B9D2	TerminatedUnicode	LegalTrademarks
+18008B9F4	TerminatedUnicode	Bink and Smacker are trademarks of RAD Game Tools, Inc.
+18008BA6A	TerminatedUnicode	ProductName
+18008BA84	TerminatedUnicode	Bink and Smacker
+18008BAAE	TerminatedUnicode	ProductVersion
+18008BACC	TerminatedUnicode	1.994e
+18008BAE2	TerminatedUnicode	Comments
+18008BAF4	TerminatedUnicode	Thank you for using RAD Game Tools!
+18008BB42	TerminatedUnicode	VarFileInfo
+18008BB62	TerminatedUnicode	Translation
+18008BB80	PascalUnicode	
+18008BB82	PascalUnicode	
+18008BB84	PascalUnicode	
+18008BB86	PascalUnicode	
+18008BB88	PascalUnicode	
+18008BB8A	PascalUnicode	
+18008BB8C	PascalUnicode	
+18008BB8E	PascalUnicode	
+18008BB90	PascalUnicode	
+18008BB92	PascalUnicode	
+18008BB94	PascalUnicode	1.994e
+18008BBA2	PascalUnicode	Copyright (C) 1994-2014, RAD Game Tools, Inc.
+18008BBFE	PascalUnicode	
+18008BC00	PascalUnicode	
+18008BC02	PascalUnicode	
+18008BC04	PascalUnicode	
+FF000002D0	uchar[24]	
+FF000002EE	uchar[2]	
+FF00001268	wchar16[261]	

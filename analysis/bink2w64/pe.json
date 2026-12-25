@@ -1,0 +1,41 @@
+{
+  "build": "bink2w64",
+  "sha256": "a2e4795e96b3071ffae4c3c90b123cf1f80ebbb1c85c8f49d3d909fcce706656",
+  "size": 435712,
+  "image_base": "180000000",
+  "entry_point": "180003A78",
+  "linker_version": "9.00",
+  "pdb": {
+    "guid": "E6AE86CC-A095-431D-BE26-1A80F1EE587A",
+    "age": 1,
+    "path": "C:\\devel\\projects\\bink\\build\\bink2w64.pdb"
+  },
+  "sections": [
+    ".text",
+    "BINK16",
+    "BINK32",
+    "BINKP8",
+    "BINK",
+    "RADCODE",
+    "BINKBSS",
+    ".rdata",
+    ".data",
+    ".pdata",
+    "BINKDATA",
+    "BINKCONS",
+    "RADDATA",
+    "RADCONST",
+    ".rsrc",
+    ".reloc"
+  ],
+  "imports": [
+    "USER32.dll",
+    "GDI32.dll",
+    "KERNEL32.dll",
+    "WINMM.dll",
+    "ole32.dll"
+  ],
+  "delay_imports": [
+    "mss64.dll"
+  ]
+}
