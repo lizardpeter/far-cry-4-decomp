@@ -86,3 +86,7 @@ ADVAPI32.dll	SystemFunction036
 KERNEL32.dll	AcquireSRWLockExclusive
 KERNEL32.dll	ReleaseSRWLockExclusive
 KERNEL32.dll	GetTickCount64
+AVRT.dll	AvSetMmThreadCharacteristicsW
+AVRT.dll	AvRevertMmThreadCharacteristics
+ole32.dll	PropVariantClear
+MSVCR100.dll	log10

@@ -4,6 +4,7 @@
 #include "online/online.h"
 #include "online/paths.h"
 #include "runtime/enhanced.h"
+#include "runtime/lock.h"
 
 using namespace fc4online;
 
@@ -32,9 +33,6 @@ struct addrinfo {
     in_sockaddr* addr;
     addrinfo* next;
 };
-struct SRWLOCK {
-    void* p;
-};
 extern "C" {
 __declspec(dllimport) uint64 socket(int family, int type, int protocol);
 __declspec(dllimport) int connect(uint64 s, const in_sockaddr* name, int size);
@@ -47,8 +45,6 @@ __declspec(dllimport) int getaddrinfo(const char* node, const char* service, con
 __declspec(dllimport) void freeaddrinfo(addrinfo* list);
 __declspec(dllimport) unsigned char SystemFunction036(void* out, unsigned long size);  // RtlGenRandom
 __declspec(dllimport) uint64 GetTickCount64();
-__declspec(dllimport) void AcquireSRWLockExclusive(SRWLOCK*);
-__declspec(dllimport) void ReleaseSRWLockExclusive(SRWLOCK*);
 __declspec(dllimport) void* CreateThread(void*, uint64, unsigned long (*)(void*), void*, unsigned long, unsigned long*);
 __declspec(dllimport) int CloseHandle(void*);
 __declspec(dllimport) void Sleep(unsigned long);
@@ -67,11 +63,6 @@ static uint64 g_socket;
 static u16 g_port;
 static bool g_started, g_running, g_resolving;
 static u32 g_resolved;  // when
-
-struct Lock {
-    Lock() { AcquireSRWLockExclusive(&g_lock); }
-    ~Lock() { ReleaseSRWLockExclusive(&g_lock); }
-};
 
 static u32 Now() { return (u32)GetTickCount64(); }
 
@@ -119,7 +110,7 @@ static unsigned long Resolve(void*) {
         freeaddrinfo(found);
     }
     u32 own = server.address ? AddressTowards(server) : 0;
-    Lock lock;
+    Lock lock(g_lock);
     if (server.address) {
         g_paths.SetLocal({own, g_port});
         g_paths.SetServer(server);
@@ -142,7 +133,7 @@ static void KeepServer(u32 now) {
 }
 
 static void Tick() {
-    Lock lock;
+    Lock lock(g_lock);
     u32 now = Now(), peer;
     bool direct;
     KeepServer(now);
@@ -170,7 +161,7 @@ void* MainSocketInit(void* self, void* result, void* core, void* init, void* sta
     OriginalMainSocketInit(self, result, core, init, startup, stats);
     if (!Online() || *(int*)result != 1)
         return result;
-    Lock lock;
+    Lock lock(g_lock);
     Start();
     g_mainSocket = *(void**)self;
     g_socket = (uint64)*(int*)((char*)g_mainSocket + 8);
@@ -197,7 +188,7 @@ int SocketSendTo(void* self, const char* to, char* data, unsigned long size) {
     const in_sockaddr* address = (const in_sockaddr*)(to + 0xC);
     if (!g_mainSocket || self != g_mainSocket || address->family != kInet || !IsGameAddress(Swap(address->address)))
         return OriginalSendTo(self, to, data, size);
-    Lock lock;
+    Lock lock(g_lock);
     g_paths.Send(Swap(address->address), data, (int)size, Now());
     return (int)size;
 }
@@ -213,7 +204,7 @@ int SocketReceiveFrom(void* self, void* from, char* data, unsigned long size)
 int SocketReceiveFrom(void* self, void* from, char* data, unsigned long size) {
     if (!g_mainSocket || self != g_mainSocket)
         return OriginalReceiveFrom(self, from, data, size);
-    Lock lock;
+    Lock lock(g_lock);
     u32 now = Now();
     static u8 packet[2048];
     for (int i = 0; i < 256; ++i) {  // whatever is sent at us, the game's frame goes on
@@ -251,7 +242,7 @@ void* GetFirstValidLocalAddress(void* result) __asm__("?GetFirstValidLocalAddres
 void* GetFirstValidLocalAddress(void* result) {
     OriginalGetFirstValidLocalAddress(result);
     if (Online()) {
-        Lock lock;
+        Lock lock(g_lock);
         Start();
         SetAddrIn(result, Swap(g_paths.Own()));
     }

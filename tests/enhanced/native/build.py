@@ -19,6 +19,7 @@ PROGRAMS = {
     # needs a desktop: it moves the mouse and presses keys. On Wine with its `null` graphics driver, as X11 adds movement
     "raw_input_test": ["enhanced/input/raw_input.cpp"],
     "present_test": ["enhanced/present/present.cpp", "enhanced/present/window.cpp", "enhanced/present/reflex.cpp"],
+    "sound_test": ["enhanced/audio/stream.cpp"],
     # threads that share the locks, pools, heap and reads; writes a file of 16 MB in the current folder
     "stress": [GEAR + "spinlock.cpp", GEAR + "adaptivelock.cpp", "enhanced/code/platforms/win32/core/mem/memmngprivateplatform.cpp",
                "enhanced/code/core/basic/decompress.cpp", "enhanced/code/core/file/archive.cpp", "enhanced/threads/topology.cpp"],
@@ -28,8 +29,12 @@ DLLS = {r["name"]: r["dll"].removesuffix(".dll").lower() for r in read_tsv(ROOT 
 for dll, names in {
         "d3d11": """
             D3D11CreateDevice""",
+        "msvcrt": """
+            sin sqrt""",
+        "ole32": """
+            CoInitializeEx CoUninitialize CoCreateInstance CoTaskMemFree""",
         "kernel32": """
-            CreateDirectoryW CreateThread DeleteCriticalSection DeleteFileW EnterCriticalSection ExitProcess
+            CreateDirectoryW GetCommandLineA WriteFile CreateThread DeleteCriticalSection DeleteFileW EnterCriticalSection ExitProcess
             FindClose FindFirstFileW GetCurrentProcessId GetStdHandle GetTickCount InitializeCriticalSection
             LeaveCriticalSection MultiByteToWideChar QueryPerformanceCounter QueryPerformanceFrequency
             RemoveDirectoryW SetThreadPriority WaitForMultipleObjects WideCharToMultiByte""",
