@@ -8,7 +8,8 @@
 - `matches` and above need a differential test: until tests/differential exists for that build's architecture,
   no row may claim them (docs/verification.md);
 - records/names.tsv rows carry a method, evidence and confidence (AGENTS.md, Identifications);
-- records/bugs.tsv ids are unique and use the ledger's kinds and priorities.
+- records/bugs.tsv ids are unique and use the ledger's kinds and priorities;
+- records/patches.tsv ids are unique: fc4_enhanced.ini switches patches by them.
 """
 import sys
 
@@ -51,6 +52,11 @@ def main():
         seen.add(r["id"])
         if r["kind"] not in KINDS or r["priority"] not in ("high", "medium", "low"):
             errors.append(f"records/bugs.tsv:{i}: bad kind or priority")
+    seen = set()
+    for i, r in enumerate(read_tsv(ROOT / "records" / "patches.tsv"), 2):
+        if r["id"] in seen:
+            errors.append(f"records/patches.tsv:{i}: duplicate id {r['id']}")
+        seen.add(r["id"])
     for e in errors:
         print(e)
     print(f"records: {len(errors)} problem(s)")

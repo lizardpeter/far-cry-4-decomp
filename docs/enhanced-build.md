@@ -36,7 +36,7 @@ cursor ([input.md](input.md)). The log says `raw input: mouse` once it is regist
 
 ## Blur
 
-Motion blur (P0100) and depth of field (P0101) are off. `motion_blur=1` leaves the first to the game's own option, `depth_of_field=1`
+Motion blur (P0097) and depth of field (P0098) are off. `motion_blur=1` leaves the first to the game's own option, `depth_of_field=1`
 turns the second on again.
 
 ## Paths

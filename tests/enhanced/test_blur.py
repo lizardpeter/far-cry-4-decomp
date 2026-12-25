@@ -1,4 +1,4 @@
-"""P0100, P0101: no motion blur and no depth of field, and with their settings on the game's own choice."""
+"""P0097, P0098: no motion blur and no depth of field, and with their settings on the game's own choice."""
 from settings_of import configure
 
 SET, GET = "?GFX_SetForceDisableMotionBlur@@YAXH@Z", "?GFX_GetForceDisableMotionBlur@@YAHXZ"
