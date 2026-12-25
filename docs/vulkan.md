@@ -19,7 +19,7 @@ imitates Direct3D's interfaces. **It is off, and has never drawn a frame of the 
 | Pipelines made ahead by worker threads | done, tested |
 | In the game | **untested**: needs a Windows machine with a GPU |
 | NVIDIA's HBAO+, TXAA, god rays, PCSS, HairWorks | the game's own effect runs instead: the libraries take only Direct3D objects |
-| Bink videos | drawn through `CTexture` (staging textures, `CopyResource`), which is replaced; untested |
+| Bink videos ([video.md](video.md)) | drawn through `CTexture` (staging textures, `CopyResource`), which is replaced; untested |
 
 Not done. Each writes one line to `fc4_enhanced.log` when the game first needs it:
 
