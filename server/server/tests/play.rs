@@ -227,7 +227,7 @@ fn calls_with_nonsense_in_them() {
     let account = accounts.create("Ajay", "correct horse").unwrap();
     let (who, peer) = (account.id, "127.0.0.1:9".parse().unwrap());
     let mut s = Services::default();
-    s.players.insert(who, Player { account, connection: 1, urls: vec![] });
+    s.players.insert(who, Player { account, connection: 1, urls: vec![], game_address: None });
     let mut r = Random(6);
     let methods = ["CreateSession", "UpdateSession", "GetSession", "SearchSessions", "SearchSessionsWithParticipants",
         "AddParticipants", "RemoveParticipants", "GetParticipants", "RegisterURLs", "AbandonSession", "SplitSession"];

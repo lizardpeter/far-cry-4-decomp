@@ -79,3 +79,10 @@ WS2_32.dll	getsockname
 WS2_32.dll	closesocket
 WS2_32.dll	getaddrinfo
 WS2_32.dll	freeaddrinfo
+WS2_32.dll	sendto
+WS2_32.dll	recvfrom
+WS2_32.dll	WSAGetLastError
+ADVAPI32.dll	SystemFunction036
+KERNEL32.dll	AcquireSRWLockExclusive
+KERNEL32.dll	ReleaseSRWLockExclusive
+KERNEL32.dll	GetTickCount64

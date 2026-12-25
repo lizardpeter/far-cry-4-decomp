@@ -339,60 +339,177 @@ def punch_changed(call):
     assert call.observed == [("client", 0x5555)] and call.heap[at:at + 8] == struct.pack("<Q", 0x99)
 
 
-# --- P0095
-OWN, OTHER = 0x0100A8C0, 0x05004D0A  # 192.168.0.1 and 10.77.0.5, as they are in memory
-network = {}
+# --- P0095, P0096: the packets themselves are the business of enhanced/online/paths.cpp and tests/online/nat.py. Here: what
+# goes there, and that everything else is the original's.
+MAIN_INIT = ("?Init@CMainSocket@echo@storm@@QEAA?AVEResult@3@PEAVCoreImpl@3@PEAVEchoImplInitParams@23@"
+             "PEAVEchoImplStartupParams@23@PEAVSocketStats@3@@Z")
+SEND, RECEIVE = "?SendTo@Socket@storm@@UEAAHAEBVSendParam@12@PEADK@Z", "?ReceiveFrom@Socket@storm@@UEAAHAEAVReceiveParam@12@PEADK@Z"
+SERVER_ADDRESS, NEIGHBOUR = "192.0.2.7", "10.0.0.5"
+net = {"in": [], "threads": [], "clock": 1000}
 
 
-def address(w):
-    return [w.alloc(bytes(0x50))]
+def pack_address(address, port):
+    return struct.pack("<H", 2) + struct.pack(">H", port) + bytes(int(b) for b in address.split(".")) + bytes(8)
+
+
+def unpack_address(raw):
+    return ".".join(str(b) for b in raw[4:8]), struct.unpack(">H", raw[2:4])[0]
 
 
 def lookup(r):
-    """The machine's own name has the first address; the server's, whatever it is, another."""
-    name = r.m.cstr(r.arg(0)).decode()
-    if name == SERVER["server", "address"] and not network.get("server", True):
-        return 11001
-    sockaddr = r.alloc(0x10)
-    r.write(sockaddr, struct.pack("<HHI", 2, 0, 0x070200C0 if name == SERVER["server", "address"] else OWN) + bytes(8))
-    info = r.alloc(0x30)
-    r.write(info, struct.pack("<4iQQQQ", 0, 2, 2, 17, 16, 0, sockaddr, 0))
-    r.write(r.arg(3), struct.pack("<Q", info))
+    def new(data):
+        va = r.alloc(len(data))
+        r.write(va, data)
+        return va
+    r.write(r.arg(3), struct.pack("<Q", new(struct.pack("<4iQQQQ", 0, 2, 2, 17, 16, 0, new(pack_address(SERVER_ADDRESS, 0)), 0))))
     return 0
 
 
-def connected(r):
-    family, port, to = struct.unpack("<HHI", r.read(r.arg(1), 8))
-    r.m.calls.append(("connect", family, to))
-    assert port, "port 0 can't be connected to"
-    return 0 if network.get("route", True) else 0xFFFFFFFF
+class Asleep(Exception):
+    pass
 
 
-def own_name(r):
-    r.write(r.arg(1), struct.pack("<HHI", 2, 0x1234, OTHER))
-    return 0
+def sleep(r):
+    raise Asleep
+
+
+def thread(r):
+    net["threads"].append(r.arg(2))
+    return 0x88
+
+
+def sent(r):
+    data = r.read(r.arg(1), r.arg(2) & 0xFFFFFFFF)
+    r.m.calls.append(("sent", *unpack_address(r.read(r.arg(4), 16)), bytes(data)))
+    return len(data)
+
+
+def received(r):
+    if not net["in"]:
+        return 0xFFFFFFFF
+    data, address = net["in"].pop(0)
+    r.write(r.arg(1), data)
+    r.write(r.arg(4), pack_address(*address))
+    return len(data)
+
+
+SOCKETS = {"getaddrinfo": lookup, "freeaddrinfo": lambda r: 0, "socket": lambda r: 0x44, "connect": lambda r: 0,
+           "getsockname": lambda r: r.write(r.arg(1), pack_address("192.168.1.10", 9000)) or 0, "closesocket": lambda r: 0,
+           "sendto": sent, "#20": sent, "recvfrom": received, "#17": received, "WSAGetLastError": lambda r: 10035,
+           "#111": lambda r: 10035, "gethostname": lambda r: r.write(r.arg(0), b"pc\0") or 0,
+           "#57": lambda r: r.write(r.arg(0), b"pc\0") or 0,
+           "SystemFunction036": lambda r: r.write(r.arg(0), bytes(range(1, (r.arg(1) & 0xFF) + 1))) or 1,
+           "GetTickCount64": lambda r: net["clock"], "CreateThread": thread, "CloseHandle": lambda r: 1, "Sleep": sleep,
+           "AcquireSRWLockExclusive": lambda r: 0, "ReleaseSRWLockExclusive": lambda r: 0}
+
+
+def own_address(w):
+    return [w.alloc(bytes(0x50))]
 
 
 def address_changed(call):
     from harness import HEAP
-    read = lambda: struct.unpack_from("<I", call.heap, call.result - HEAP + 0x10)[0]
-    for changes, expected in (({}, OTHER), ({"server": False}, OWN), ({"route": False}, OWN)):
-        network.clear()
-        network.update(changes)
-        call.result = call(address)
-        assert read() == expected, f"with {changes}: {read():08X}"
-        assert call.observed == ([] if "server" in changes else [("connect", 2, 0x070200C0), ("close", 0x44)])
-    network.clear()
+    result = call(own_address)
+    first = call.heap[result - HEAP + 0x10:result - HEAP + 0x14]
+    assert first[0] >= 240, f"{list(first)}: not a game address"
 
 
-SOCKETS = {"gethostname": lambda r: r.write(r.arg(0), b"pc\0") or 0, "#57": lambda r: r.write(r.arg(0), b"pc\0") or 0,
-           "getaddrinfo": lookup, "freeaddrinfo": lambda r: 0, "socket": lambda r: 0x44, "connect": connected,
-           "getsockname": own_name, "closesocket": log("close", lambda r: (r.arg(0),), 0)}
+OWN_ADDRESS = {"name": "?GetFirstValidLocalAddress@IPAddress@storm@@SA?BV12@XZ", "ret": "u64", "more": SOCKETS,
+               "check": off([own_address], address_changed)}
+
+
+def ip_address(w, address, port):
+    return w.alloc(struct.pack("<QI", 0, 0x97) + pack_address(address, port) + bytes(0x60))
+
+
+def plain_send(to):
+    def setup(w):
+        w.m.calls.clear()
+        return [w.alloc(bytes(8) + struct.pack("<I", 0x44) + bytes(0x80)), ip_address(w, to, 9000), w.alloc(b"hello"), 5]
+    return setup
+
+
+def plain_receive(packets):
+    def setup(w):
+        net["in"] = list(packets)
+        return [w.alloc(bytes(8) + struct.pack("<I", 0x44) + bytes(0x80)), ip_address(w, "0.0.0.0", 0), w.alloc(bytes(64)), 64]
+    return setup
+
+
+def same_as_original(items):
+    def changed(call):
+        for item in items:  # another socket than the main one
+            expected = call(item, original=True), call.observed
+            assert (call(item), call.observed) == expected
+    return changed
+
+
+SENDS = [plain_send(NEIGHBOUR), plain_send("240.1.2.3")]
+RECEIVES = [plain_receive([]), plain_receive([(b"hello", (NEIGHBOUR, 9000))])]
+SEND_TO = {"name": SEND, "ret": "u32", "more": SOCKETS, "check": off(SENDS, same_as_original(SENDS))}
+RECEIVE_FROM = {"name": RECEIVE, "ret": "u32", "more": SOCKETS, "check": off(RECEIVES, same_as_original(RECEIVES))}
+
 
 INIT_PUNCH = {"name": "?InitPunchClient@CStormCore@@QEAAXXZ", "ret": "void",
               "fakes": {PUNCH: log("client", lambda r: (r.arg(0),), 0x99)}, "check": off([core], punch_changed)}
-OWN_ADDRESS = {"name": "?GetFirstValidLocalAddress@IPAddress@storm@@SA?BV12@XZ", "ret": "u64", "more": SOCKETS,
-               "check": off([address], address_changed)}
+
+
+# The main socket: made by the original, then every packet to and from a game address goes our way.
+MAKE, WORKS = "?CreateSocket@Socket@storm@@SAPEAV12@PEAVCoreImpl@2@W4SocketProtocol@12@IPEAVISocketInterceptorHandler@2@@Z", \
+    "?GetError@Socket@storm@@UEBAHXZ"
+
+
+def main_socket(w):
+    net.update({"in": [], "threads": []})
+    place["socket"] = w.alloc(struct.pack("<QI", w.alloc(struct.pack("<Q", w.va(WORKS)) * 32), 0x44) + bytes(0x80))
+    return [w.alloc(bytes(0x20)), w.alloc(bytes(8))] + [w.alloc(bytes(0x400)) for _ in range(4)]
+
+
+def main_socket_changed(call):
+    from session import Session
+    peer, port = "240.1.2.3", 9000
+    with Session(call) as s:
+        s.run(MAIN_INIT, main_socket(s.w), "u64")
+
+        def keep():
+            """One round of the thread that keeps the ways open."""
+            s.m.calls = []
+            try:
+                s.m.call(net["threads"][0], [0], "u32")
+            except Asleep:
+                return [c[1:] for c in s.m.calls if c[0] == "sent"]
+
+        assert keep() == [] and len(net["threads"]) == 2, "the server's address is looked up on a thread of its own"
+        s.m.call(net["threads"][1], [0], "u32")
+
+        def send(to):
+            args = [place["socket"], ip_address(s.w, to, port), s.w.alloc(b"hello"), 5]
+            assert s.run(SEND, args, "u32") == 5
+            return [c[1:] for c in s.m.calls if c[0] == "sent"]
+
+        def receive(*packets):
+            net["in"] = list(packets)
+            sender, data = ip_address(s.w, "0.0.0.0", 0), s.w.alloc(bytes(64))
+            n = s.run(RECEIVE, [place["socket"], sender, data, 64], "u32")
+            return n and (bytes(s.m.read(data, n)), unpack_address(s.m.read(sender + 0xC, 16)))
+
+        server = (SERVER_ADDRESS, int(SERVER["server", "port"]))
+        [(to, to_port, packet)] = keep()
+        assert (to, to_port, packet[:5]) == (*server, b"FC4T\1"), "the hello, which makes this game known"
+        assert packet[-6:] == bytes([10, 1, 168, 192]) + struct.pack("<H", port), "with the address in its own network"
+        [(to, to_port, packet)] = send(peer)
+        assert (to, to_port) == server, f"sent to {to}:{to_port}"
+        assert packet[:5] == b"FC4T\3" and packet[9:13] == bytes([3, 2, 1, 240]) and packet[-5:] == b"hello"
+        [(to, to_port, packet)] = send(NEIGHBOUR)
+        assert (to, to_port, packet) == (NEIGHBOUR, port, b"hello"), "a real address is the original's"
+        passed_on = b"FC4T\6" + bytes([3, 2, 1, 240]) + struct.pack("<H", port) + b"hi"
+        assert receive() == 0
+        assert receive((b"hello", (NEIGHBOUR, port)), (passed_on, (NEIGHBOUR, server[1])), (passed_on, server)) == (b"hi", (peer, port)), \
+            "strangers' packets are left out, the server's is unwrapped"
+
+
+MAIN_SOCKET = {"name": MAIN_INIT, "ret": "u64", "more": SOCKETS, "check": off([main_socket], main_socket_changed),
+               "fakes": {MAKE: lambda r: place["socket"], WORKS: lambda r: 1}}
 
 CASES = [{k: v for k, v in c.items() if k != "more"} | {"imports": IMPORTS | c.get("more", {})}
-         for c in (ONLINE, POST_LOGIN, PREPARE, CLIENTS, LOGIN, JOB, CREATE_MODE, INIT_PUNCH, OWN_ADDRESS)]
+         for c in (ONLINE, POST_LOGIN, PREPARE, CLIENTS, LOGIN, JOB, CREATE_MODE, INIT_PUNCH, OWN_ADDRESS, MAIN_SOCKET, SEND_TO, RECEIVE_FROM)]

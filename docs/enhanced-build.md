@@ -34,6 +34,11 @@ mouse moves: [sensitivity.md](sensitivity.md).
 P0020 reads mouse and keyboard with raw input on a thread of its own, at any polling rate and without a fallback to the
 cursor ([input.md](input.md)). The log says `raw input: mouse` once it is registered.
 
+## Blur
+
+Motion blur (P0100) and depth of field (P0101) are off. `motion_blur=1` leaves the first to the game's own option, `depth_of_field=1`
+turns the second on again.
+
 ## Paths
 
 The engine's paths are UTF-8. `CNativeFileSystem` handed them to Windows' ANSI functions; P0112 converts them
