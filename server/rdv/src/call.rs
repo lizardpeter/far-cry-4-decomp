@@ -66,6 +66,15 @@ pub fn failure(protocol: &str, id: u32, code: u32) -> Vec<u8> {
     })
 }
 
+/// The result code of an answer made by [`success`] or [`failure`].
+pub fn result_of(answer: &[u8]) -> Result<u32> {
+    let mut r = Reader::new(answer);
+    r.u32()?;
+    r.string()?;
+    r.u8()?;
+    if r.u8()? == 0 { r.u32() } else { Ok(result::SUCCESS) }
+}
+
 /// A call as the client makes it, for tests.
 pub fn request(protocol: &str, method: &str, id: u32, classes: &[&str], arguments: &[u8]) -> Vec<u8> {
     message(|w| {

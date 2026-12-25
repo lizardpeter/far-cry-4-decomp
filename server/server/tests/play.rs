@@ -29,7 +29,7 @@ fn server(new_accounts: bool) -> Server {
     let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
     let address = socket.local_addr().unwrap();
     let stop = Arc::new(AtomicBool::new(false));
-    let (settings, stopped) = (Settings { access_key: "key".into(), new_accounts }, stop.clone());
+    let (settings, stopped) = (Settings { access_key: "key".into(), new_accounts, log_calls: false }, stop.clone());
     let mut host = Host::new(socket, accounts, settings).unwrap();
     let thread = Some(std::thread::spawn(move || host.run(&stopped).unwrap()));
     Server { address, stop, thread }
@@ -151,7 +151,7 @@ fn a_login_and_a_private_match() {
     }
     let made = host.call(SESSIONS, "CreateSession_V1", &arguments).unwrap();
     let id = u32::from_le_bytes(made[4..].try_into().unwrap());
-    let join = |who: Uuid| Writer::new().u32(1).u32(id).u32(0).u32(1).uuid(&who).clone();
+    let join = |who: Uuid| Writer::new().u32(1).u32(id).u32(1).uuid(&who).u32(0).clone();
     host.call(SESSIONS, "AddParticipants_V1", &join(ajay)).unwrap();
     guest.call(SESSIONS, "AddParticipants_V1", &join(amita)).unwrap();
     let found = guest.call(SESSIONS, "SearchSessions_V1", Writer::new().u32(1).u32(0).u32(1).u32(0x78).u32(3)).unwrap();
@@ -227,7 +227,7 @@ fn calls_with_nonsense_in_them() {
     let account = accounts.create("Ajay", "correct horse").unwrap();
     let (who, peer) = (account.id, "127.0.0.1:9".parse().unwrap());
     let mut s = Services::default();
-    s.players.insert(who, Player { account, urls: vec![] });
+    s.players.insert(who, Player { account, connection: 1, urls: vec![] });
     let mut r = Random(6);
     let methods = ["CreateSession", "UpdateSession", "GetSession", "SearchSessions", "SearchSessionsWithParticipants",
         "AddParticipants", "RemoveParticipants", "GetParticipants", "RegisterURLs", "AbandonSession", "SplitSession"];

@@ -1,4 +1,4 @@
-"""P0090, P0091, P0092: the login, with and without a server in fc4_online.ini.
+"""P0090 to P0095: the login, the playlists and the way to the other players, with and without a server in fc4_online.ini.
 
 Without one (no file, or no address, or something in it that can't be used) every function behaves as the original.
 tests/online plays the whole of it, with the original client and the server's process."""
@@ -244,4 +244,155 @@ JOB = {"name": "?DoLogin@JobBackEndServicesLogin@rdv@@MEAA_NXZ", "ret": "bool", 
         r.arg(1), r.arg(2), rdv_string(r, r.arg(3)), rdv_string(r, r.arg(4)), r.arg(5), r.arg(6)))},
     "check": off([job], job_changed)}
 
-CASES = [c | {"imports": IMPORTS} for c in (ONLINE, PREPARE, CLIENTS, LOGIN, JOB)]
+# --- P0090, the end of the login: the web services' provider, and RendezVous' only if that one has no error
+WEB_END = "?PostLoginInitializeOnlineSystems@COnlineServicesLoginOperationProvider_US@@UEBA?AW4SessionResult@@XZ"
+RDV_END = "?PostLoginInitializeOnlineSystems@COnlineServicesLoginOperationProvider_RdV@@UEBA?AW4SessionResult@@XZ"
+NO_CLIENT, FAILED = 0x1D, 0x43
+
+
+def post_login(web_result, rdv_result):
+    def setup(w):
+        place.update(web_end=web_result, rdv_end=rdv_result)
+        web, rdv = (w.alloc(struct.pack("<Q", w.alloc(bytes(0x30) + struct.pack("<Q", w.va(n))))) for n in (WEB_END, RDV_END))
+        return [w.alloc(bytes(0x38) + struct.pack("<QQ", web, rdv))]
+    return setup
+
+
+def post_login_changed(call):
+    assert call(post_login(NO_CLIENT, 0), original=True) == NO_CLIENT and call.observed == [("web",)]
+    for result in (0, FAILED):
+        assert call(post_login(NO_CLIENT, result)) == result and call.observed == [("rdv",)], f"asked {call.observed}"
+
+
+def ended(name, key):
+    def fake(r):
+        r.m.calls.append((name,))
+        return place[key]
+    return fake
+
+
+POST_LOGIN = {"name": "?PostLoginInitializeOnlineSystems@COnlineServicesLoginOperationProvider_Online@@UEBA?AW4SessionResult@@XZ",
+              "ret": "u32", "fakes": {WEB_END: ended("web", "web_end"), RDV_END: ended("rdv", "rdv_end")},
+              "check": off([post_login(a, b) for a in (0, NO_CLIENT) for b in (0, FAILED)], post_login_changed)}
+
+# --- P0093: the JSON is read by the original's reader in the game only; here it is read by Python's
+SERVICE = 0x7777
+MODES = {"FCXManVsNature", "FCXRelicHunt", "FCXPropaganda"}
+
+
+def create_mode(service):
+    def setup(w):
+        w.u64(w.va("?ms_currentGameModeInstance@CFCXPlaylistService@@0PEAV1@EA"), service)
+        w.u64(0x182D18F78, 0)
+        return [w.alloc(bytes(0x100)), w.alloc(struct.pack("<I", 0x1234))]
+    return setup
+
+
+def web_string(r):
+    r.write(r.arg(0), struct.pack("<Q", r.arg(1)))
+    return r.arg(0)
+
+
+def deserialize(r):
+    r.m.calls.append(("playlist", r.m.cstr(r.m.u64(r.arg(0) + 0x128)).decode()))
+    return place["readable"]
+
+
+def create_mode_changed(call):
+    import json
+    place["readable"] = 1
+    call(create_mode(SERVICE))
+    lists = [json.loads(c[1]) for c in call.observed if c[0] == "playlist"]
+    assert {p["gameMode"] for p in lists} == MODES and len({p["id"] for p in lists}) == 3
+    assert all(p["minPlayersInRound"] == 2 and len(p["maps"]) == 10 for p in lists)
+    assert [c for c in call.observed if c[0] != "playlist"] == [("add", SERVICE)] * 3 + [("all added", SERVICE)]
+    call(create_mode(0))
+    assert call.observed == [], "a mode without the service"
+    place["readable"] = 0
+    call(create_mode(SERVICE))
+    assert {c[0] for c in call.observed} == {"playlist"}, "what can't be read isn't added"
+
+
+CREATE_MODE = {"name": "?OnCreateGameMode@CGameModeManager@@AEAAXVCStringID@@@Z", "ret": "void", "fakes": {
+    "??0String@ubiservices@@QEAA@PEBD@Z": web_string, "??1String@ubiservices@@QEAA@XZ": lambda r: 0,
+    "??0CPlaylist@@QEAA@XZ": lambda r: r.arg(0), "??1CPlaylist@@UEAA@XZ": lambda r: 0,
+    "?DeserializeJsonToPlaylist@CPlaylistCloudDataSerializer@@QEAA_NAEAVCPlaylist@@@Z": deserialize,
+    "?AddPlaylists@CPlaylistService@@AEAAXAEBVCPlaylist@@@Z": log("add", lambda r: (r.arg(0),)),
+    "?NotifyAllPlaylistsAdded@CPlaylistService@@IEAAXXZ": log("all added", lambda r: (r.arg(0),))},
+    "check": off([create_mode(0), create_mode(SERVICE)], create_mode_changed)}
+
+# --- P0094
+PUNCH = "?CreateAndAcquireInstance@Client@punch@storm@@SAPEAV123@PEAVCore@3@AEBUPunchClientLibCompilParams@3@@Z"
+
+
+def core(w):
+    place["core"] = w.alloc(bytes(8) + struct.pack("<Q", 0x5555) + bytes(0x10) + b"\xEE" * 8)
+    return [place["core"]]
+
+
+def punch_changed(call):
+    from harness import HEAP
+    at = place["core"] - HEAP + 0x20
+    call(core)
+    assert call.observed == [] and call.heap[at:at + 8] == bytes(8), "no punch client may be made or left"
+    call(core, original=True)
+    assert call.observed == [("client", 0x5555)] and call.heap[at:at + 8] == struct.pack("<Q", 0x99)
+
+
+# --- P0095
+OWN, OTHER = 0x0100A8C0, 0x05004D0A  # 192.168.0.1 and 10.77.0.5, as they are in memory
+network = {}
+
+
+def address(w):
+    return [w.alloc(bytes(0x50))]
+
+
+def lookup(r):
+    """The machine's own name has the first address; the server's, whatever it is, another."""
+    name = r.m.cstr(r.arg(0)).decode()
+    if name == SERVER["server", "address"] and not network.get("server", True):
+        return 11001
+    sockaddr = r.alloc(0x10)
+    r.write(sockaddr, struct.pack("<HHI", 2, 0, 0x070200C0 if name == SERVER["server", "address"] else OWN) + bytes(8))
+    info = r.alloc(0x30)
+    r.write(info, struct.pack("<4iQQQQ", 0, 2, 2, 17, 16, 0, sockaddr, 0))
+    r.write(r.arg(3), struct.pack("<Q", info))
+    return 0
+
+
+def connected(r):
+    family, port, to = struct.unpack("<HHI", r.read(r.arg(1), 8))
+    r.m.calls.append(("connect", family, to))
+    assert port, "port 0 can't be connected to"
+    return 0 if network.get("route", True) else 0xFFFFFFFF
+
+
+def own_name(r):
+    r.write(r.arg(1), struct.pack("<HHI", 2, 0x1234, OTHER))
+    return 0
+
+
+def address_changed(call):
+    from harness import HEAP
+    read = lambda: struct.unpack_from("<I", call.heap, call.result - HEAP + 0x10)[0]
+    for changes, expected in (({}, OTHER), ({"server": False}, OWN), ({"route": False}, OWN)):
+        network.clear()
+        network.update(changes)
+        call.result = call(address)
+        assert read() == expected, f"with {changes}: {read():08X}"
+        assert call.observed == ([] if "server" in changes else [("connect", 2, 0x070200C0), ("close", 0x44)])
+    network.clear()
+
+
+SOCKETS = {"gethostname": lambda r: r.write(r.arg(0), b"pc\0") or 0, "#57": lambda r: r.write(r.arg(0), b"pc\0") or 0,
+           "getaddrinfo": lookup, "freeaddrinfo": lambda r: 0, "socket": lambda r: 0x44, "connect": connected,
+           "getsockname": own_name, "closesocket": log("close", lambda r: (r.arg(0),), 0)}
+
+INIT_PUNCH = {"name": "?InitPunchClient@CStormCore@@QEAAXXZ", "ret": "void",
+              "fakes": {PUNCH: log("client", lambda r: (r.arg(0),), 0x99)}, "check": off([core], punch_changed)}
+OWN_ADDRESS = {"name": "?GetFirstValidLocalAddress@IPAddress@storm@@SA?BV12@XZ", "ret": "u64", "more": SOCKETS,
+               "check": off([address], address_changed)}
+
+CASES = [{k: v for k, v in c.items() if k != "more"} | {"imports": IMPORTS | c.get("more", {})}
+         for c in (ONLINE, POST_LOGIN, PREPARE, CLIENTS, LOGIN, JOB, CREATE_MODE, INIT_PUNCH, OWN_ADDRESS)]

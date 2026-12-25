@@ -112,8 +112,9 @@ As the player, with `--with-src`, in the first mission:
 | The same in the sights of the submachine gun | 0.0099 | 0.00989 on average of 12 turns; the sway moves the view by up to 0.15 degrees a frame |
 | Field of view at `fov=120`, 4:3 picture | 104.8 degrees | 104.7, from how far the picture moves in a turn |
 
-Walking, crouching, firing and reloading work. Vehicles, scopes, enemies, sound, saving, Vulkan, Reflex and the servers of
-`fc4_online.ini` are unchecked. One start in about fifteen stayed black for the 90 seconds it was
+Walking, crouching, firing and reloading work. So does a match of two copies
+through the project's own server ([online.md](online.md)). Vehicles, scopes, enemies, sound, saving, Vulkan and Reflex are
+unchecked. One start in about fifteen stayed black for the 90 seconds it was
 watched, before the pacer's wait was taken out of the loading budget ([frame-rate.md](frame-rate.md)); it hasn't come back,
 but that this was the cause isn't proven. Loading is slower with `--with-src` and `count_calls=1`.
 

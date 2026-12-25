@@ -54,6 +54,21 @@ bool OnlineDoLogin(void* self, Counted<Client>* client, unsigned long flags, uns
     return finished;
 }
 
+// After the login the original has the web services' provider (+38) finish, and RendezVous' (+40) only if that one did.
+// The first has no client, because it never logged in, and says so with an error. The second gives the player the id and
+// name of the account; without it every player has the id 0 to the others.
+FC4_ORIGINAL(int, OriginalOnlinePostLogin,
+             "?PostLoginInitializeOnlineSystems@COnlineServicesLoginOperationProvider_Online@@UEBA?AW4SessionResult@@XZ",
+             const void* self);
+int OnlinePostLogin(const void* self)
+    __asm__("?PostLoginInitializeOnlineSystems@COnlineServicesLoginOperationProvider_Online@@UEBA?AW4SessionResult@@XZ");
+int OnlinePostLogin(const void* self) {
+    if (!Online())
+        return OriginalOnlinePostLogin(self);
+    void* rendezVous = At<void*>((void*)self, 0x40);
+    return (*(int (***)(void*))rendezVous)[6](rendezVous);
+}
+
 // --- P0091: the library's facade is made without Ubisoft's web services, which it otherwise asks for the server's
 // address and a ticket.
 FC4_ORIGINAL(void, OriginalPrepareData,

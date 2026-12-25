@@ -6,9 +6,10 @@ use crate::sessions::{Refusal, Session, Sessions, GAME_SESSION, MOST_PROPERTIES}
 use rdv::call::{self, result, Request};
 use rdv::wire::{Malformed, Property, Reader, Uuid, Writer};
 use std::collections::HashMap;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 
 const AUTHENTICATION: &str = "SimpleAuthenticationProtocol";
+const LOCALIZATION: &str = "LocalizationProtocol";
 const GAME_SESSIONS: &str = "GameSessionProtocol";
 const MOST_URLS: usize = 8;
 const LONGEST_URL: usize = 512;
@@ -26,7 +27,10 @@ mod session_error {
 /// Somebody who is logged in.
 pub struct Player {
     pub account: Account,
-    /// where to reach the player's game, as it told us
+    /// number of the connection. The client makes it the id of its game towards the other games (`peerGUID`), so no two
+    /// players may have the same, nor 0.
+    pub connection: u32,
+    /// where to reach the player's game, see [`reachable`]
     pub urls: Vec<String>,
 }
 
@@ -112,6 +116,37 @@ fn key(r: &mut Reader) -> Result<u32, Failure> {
     }
 }
 
+/// The addresses of a player's game for the others. The game names one of its machine's, as public (bit 2 of `type`), but
+/// can't know which one others reach: it may be the loopback, or that of a network nobody else is in. What the login
+/// came from is right for all who reach the server the same way, so that becomes the public one, and the game's own
+/// the local one (`CSessionInfo_RdV::SetStationURLs`, 1805A4A40, tells them apart by that bit). The port stays the game's.
+fn reachable(urls: Vec<String>, seen: IpAddr) -> Vec<String> {
+    let mut all = vec![];
+    for url in urls {
+        let Some((scheme, parameters)) = url.split_once(":/") else { continue };
+        // The client reads an empty value as if the next parameter were part of it. Without a punch client `punchGUID` is
+        // empty, and `type` follows it.
+        let parameters = parameters.split(';').filter(|p| !p.ends_with('=')).collect::<Vec<_>>().join(";");
+        let set = |name: &str, value: &str| {
+            let changed = parameters.split(';').map(|p| match p.split_once('=') {
+                Some((n, _)) if n == name => format!("{n}={value}"),
+                _ => p.to_string(),
+            });
+            changed.collect::<Vec<_>>().join(";")
+        };
+        let own = parameters.split(';').find_map(|p| p.strip_prefix("address=")).and_then(|a| a.parse::<IpAddr>().ok());
+        if seen.is_loopback() || own == Some(seen) {
+            all.push(format!("{scheme}:/{parameters}"));
+            continue;
+        }
+        if own.is_some_and(|a| !a.is_loopback() && !a.is_unspecified()) {
+            all.push(format!("{scheme}:/{}", set("type", "0")));
+        }
+        all.push(format!("{scheme}:/{}", set("address", &seen.to_string())));
+    }
+    all
+}
+
 impl Services {
     /// One message of the connection from `peer`, on which `who` is logged in. `None` for what isn't a call: the
     /// connection isn't worth keeping.
@@ -130,10 +165,12 @@ impl Services {
         };
         let results = match request.protocol.as_str() {
             AUTHENTICATION => match method {
-                "Register_V1" => self.register(r, peer),
+                "Register_V1" => self.register(r, who, peer),
                 _ => Err(Failure::Code(result::NOT_IMPLEMENTED)),
             },
-            GAME_SESSIONS => self.game_sessions(method, r, who),
+            // The game says its language after the login, and goes offline if that fails. Nothing here has a language.
+            LOCALIZATION if method == "SetLocaleCode_V1" => r.string().map(|_| Writer::new()).map_err(Failure::from),
+            GAME_SESSIONS => self.game_sessions(method, r, who, peer.ip()),
             _ => Err(Failure::Code(result::NOT_IMPLEMENTED)),
         };
         match results {
@@ -149,10 +186,10 @@ impl Services {
     }
 
     /// The addresses of the RendezVous connection itself. The answer is how the server sees it from outside.
-    fn register(&mut self, r: &mut Reader, peer: SocketAddr) -> Results {
+    fn register(&mut self, r: &mut Reader, who: Uuid, peer: SocketAddr) -> Results {
         urls(r)?;
         let mut w = Writer::new();
-        w.u32(result::SUCCESS).u32(1);
+        w.u32(result::SUCCESS).u32(self.players.get(&who).map_or(0, |p| p.connection));
         w.string(&format!("prudp:/address={};port={};sid=15;type=3", peer.ip(), peer.port()));
         Ok(w)
     }
@@ -168,7 +205,7 @@ impl Services {
         });
     }
 
-    fn game_sessions(&mut self, method: &str, r: &mut Reader, who: Uuid) -> Results {
+    fn game_sessions(&mut self, method: &str, r: &mut Reader, who: Uuid, from: IpAddr) -> Results {
         let mut w = Writer::new();
         match method {
             "CreateSession_V1" => {
@@ -207,8 +244,8 @@ impl Services {
                 });
             }
             "AddParticipants_V1" => {
-                let (id, first, second) = (key(r)?, players(r)?, players(r)?);
-                self.sessions.add(id, who, &first, &second)?;
+                let (id, public, private) = (key(r)?, players(r)?, players(r)?);
+                self.sessions.add(id, who, &public, &private)?;
             }
             "RemoveParticipants_V1" => {
                 let (id, gone) = (key(r)?, players(r)?);
@@ -227,7 +264,7 @@ impl Services {
             "RegisterURLs_V1" => {
                 let urls = urls(r)?;
                 if let Some(player) = self.players.get_mut(&who) {
-                    player.urls = urls;
+                    player.urls = reachable(urls, from);
                 }
             }
             "AbandonSession_V1" => {
@@ -237,5 +274,23 @@ impl Services {
             _ => return Err(Failure::Code(result::NOT_IMPLEMENTED)),
         }
         Ok(w)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn addresses_for_the_others() {
+        let own = |a: &str| vec![format!("prudp:/address={a};port=9000;peerGUID=7;type=2")];
+        let sent = |a: &str| vec![format!("prudp:/address={a};port=9000;peerGUID=7;punchGUID=;type=2")];
+        let seen = |a: &str, from: &str| reachable(sent(a), from.parse().unwrap());
+        assert_eq!(seen("127.0.0.1", "10.0.0.5"), own("10.0.0.5"), "a loopback address is of use to nobody");
+        assert_eq!(seen("10.0.0.5", "10.0.0.5"), own("10.0.0.5"));
+        assert_eq!(seen("10.0.0.5", "127.0.0.1"), own("10.0.0.5"), "the server on the player's own machine");
+        let both = seen("192.168.1.5", "203.0.113.9");
+        assert_eq!(both, ["prudp:/address=192.168.1.5;port=9000;peerGUID=7;type=0", &own("203.0.113.9")[0]]);
+        assert!(reachable(vec!["nonsense".into()], "10.0.0.5".parse().unwrap()).is_empty());
     }
 }
