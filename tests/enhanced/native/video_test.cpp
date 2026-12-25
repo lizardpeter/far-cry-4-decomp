@@ -7,6 +7,7 @@
 // Without a file it has nothing to do: videos are the game's and aren't in the repository (tests/video has made-up ones).
 #include "fc4_win32.h"
 #include "video/bink1_video.h"
+#include "video/bink2_video.h"
 #include "video/bink_audio.h"
 #include "video/bink_file.h"
 
@@ -87,6 +88,7 @@ static void Out(void* user, const float* samples, int frames) { Samples(user, sa
 
 static BinkAudio g_audio[BinkFile::kMostTracks];
 static Bink1Video g_video;
+static Bink2Video g_video2;
 
 static double Now() {
     long long count, frequency;
@@ -320,8 +322,8 @@ extern "C" void Main() {
         }
     BinkRegisterFrameBuffers(theirs, &buffers);
 
-    const bool pictures = bink.version == BinkFile::kBink1;
-    if (pictures && !g_video.Start(bink.width, bink.height, (bink.flags & BinkFile::kAlpha) != 0))
+    const bool second = bink.version != BinkFile::kBink1;
+    if (second ? !g_video2.Start(bink.width, bink.height) : !g_video.Start(bink.width, bink.height, (bink.flags & BinkFile::kAlpha) != 0))
         ExitProcess(1);
     Track* tracks[BinkFile::kMostTracks];
     static Compare sound[BinkFile::kMostTracks];
@@ -346,13 +348,13 @@ extern "C" void Main() {
         if (!bink.Split(data + bink.FrameStart(f), bink.FrameSize(f), reinterpret_cast<const unsigned char*(&)[32]>(packets),
                         reinterpret_cast<unsigned int(&)[32]>(sizes), packet, reinterpret_cast<unsigned int&>(packetSize)))
             Print("frame %u: the packet doesn't add up\r\n", f), bad++;
-        if (pictures) {
+        {
             QueryPerformanceCounter(&start);
-            bool good = g_video.Decode(packet, packetSize);
+            bool good = second ? g_video2.Decode(packet, packetSize, bink.IsKey(f)) : g_video.Decode(packet, packetSize);
             QueryPerformanceCounter(&end);
             spent[1] += end - start;
             for (int i = 0; i < (bink.flags & BinkFile::kAlpha ? 4 : 3); i++) {
-                const VideoPlane& ours = g_video.Plane(i);
+                const VideoPlane& ours = second ? g_video2.Plane(i) : g_video.Plane(i);
                 auto& plane = buffers.planes[buffers.shown][i];
                 uint32 off = 0, x0 = 0, y0 = 0;
                 for (int y = 0; y < ours.height; y++)
