@@ -13,10 +13,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FILES = {  # width, height, frames, seed: checksum
-    (48, 32, 24, 1): "fd98081c",
-    (16, 16, 60, 2): "d2944a24",
-    (72, 40, 12, 3): "5821b597",
-    (33, 17, 24, 4): "9916518d",
+    (48, 32, 24, 1): "53c807fe",
+    (16, 16, 60, 2): "df7be31b",
+    (72, 40, 12, 3): "76274797",
+    (33, 17, 24, 4): "1b0a4fc1",
 }
 
 
@@ -25,7 +25,7 @@ def main():
     out = Path(sys.argv[2]) if make_only else ROOT / "build" / "video"
     out.mkdir(parents=True, exist_ok=True)
     cxx = shutil.which("g++") or shutil.which("clang++")
-    flags = ["-std=c++17", "-O2", "-g", "-Wall", "-Wextra", "-Werror"]
+    flags = ["-std=c++17", "-O2", "-fwrapv", "-g", "-Wall", "-Wextra", "-Werror"]
     include = f"-I{ROOT / 'enhanced'}"
     build = ROOT / "build" / "video"
     build.mkdir(parents=True, exist_ok=True)
@@ -37,7 +37,7 @@ def main():
         arguments += [file, checksum]
     if make_only:
         return 0
-    sources = [ROOT / "enhanced/video" / f"{n}.cpp" for n in ("bink1_video", "bink_audio", "bink_file")]
+    sources = [ROOT / "enhanced/video" / f"{n}.cpp" for n in ("bink1_video", "bink2_video", "bink_audio", "bink_file")]
     subprocess.run([cxx, *flags, "-fsanitize=address,undefined", "-fno-sanitize-recover", include, ROOT / "tests/video/video_test.cpp",
                     *sources, "-lm", "-o", build / "video_test"], check=True)
     return subprocess.run([build / "video_test", *arguments]).returncode

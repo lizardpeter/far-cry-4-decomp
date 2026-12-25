@@ -272,10 +272,10 @@ static void GetFrameBuffersInfo(BINK* b, BinkBuffers* out) {
         return g_original.getFrameBuffersInfo(b, out);
     *out = {};
     out->count = b->frames == 1 ? 1 : 2;
-    out->width = (b->width + 7) & ~7;
-    out->height = (b->height + 7) & ~7;
-    out->colorWidth = ((b->width + 1) / 2 + 7) & ~7;
-    out->colorHeight = ((b->height + 1) / 2 + 7) & ~7;
+    out->width = b->player.Plane(kPlaneY).width;
+    out->height = b->player.Plane(kPlaneY).height;
+    out->colorWidth = b->player.Plane(kPlaneU).width;
+    out->colorHeight = b->player.Plane(kPlaneU).height;
     for (unsigned int k = 0; k < out->count; ++k)
         for (int i = 0; i < 4; ++i)
             out->planes[k][i].wanted = i < 3 || b->openFlags & kOpenAlpha;

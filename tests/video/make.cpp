@@ -30,11 +30,25 @@ int main(int, char** a) {
             const VideoPlane before = to[i];
             Bytes kept(before.pixels, before.pixels + before.stride * before.height);
             for (;; ++tries) {  // random kinds of block are often no kinds at all, and lists run dry: again, until it is good
-                Bits bits(++seed);
-                Bink1Video::PlaneDecoder d(bits, 0, to[i], from[i], video.m_work);
-                g_damaged = false;
-                if (d.Decode() && !g_damaged && d.colors.at <= d.colors.end && d.runs.at <= d.runs.end && d.kinds.at <= d.kinds.end)
-                    return bits.Bytes();
+                ++seed;
+                Bytes made[2], packet;
+                // Nothing comes before the first picture, and only one before the second, but blocks can be left as they
+                // were in either buffer: what those hold mustn't show, or it would be another picture after a jump.
+                for (int fill = 0; fill < (f < 2 ? 2 : 1); ++fill) {
+                    if (f < 2)
+                        memset(before.pixels, fill ? 0xA5 : 0x3C, kept.size());
+                    if (!f)
+                        memset(from[i].pixels, fill ? 0x5A : 0xC3, kept.size());
+                    Bits bits(seed);
+                    Bink1Video::PlaneDecoder d(bits, 0, to[i], from[i], video.m_work);
+                    g_damaged = false;
+                    if (!d.Decode() || g_damaged || d.colors.at > d.colors.end || d.runs.at > d.runs.end || d.kinds.at > d.kinds.end)
+                        break;
+                    made[fill].assign(before.pixels, before.pixels + kept.size());
+                    packet = bits.Bytes();
+                }
+                if (!made[0].empty() && (f >= 2 || made[0] == made[1]))
+                    return packet;
                 memcpy(before.pixels, kept.data(), kept.size());
             }
         };

@@ -85,6 +85,17 @@ def quote(name):
     return '"' + name + '"'
 
 
+def stand_in(pe, name, out):
+    """A DLL in the place of one that enhanced/ does without: Windows wants all of the game's imports to be there before it
+    lets any code run. Every function does nothing and returns 0."""
+    names = next([i.name.decode() for i in d.imports] for d in pe.DIRECTORY_ENTRY_IMPORT if d.dll.decode().lower() == name)
+    asm, obj = out / f"{name}.s", out / f"{name}.obj"
+    asm.write_text("".join(f"\t.globl {n}\n{n}:\n\txorl %eax, %eax\n\tret\n" for n in names))
+    run("clang", "--target=x86_64-pc-windows-msvc", "-c", asm, "-o", obj)
+    run("lld-link", "/dll", "/noentry", "/nodefaultlib", "/dynamicbase", "/highentropyva", "/Brepro", f"/out:{out / name}",
+        *(f"/export:{n}" for n in names), obj)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build", default="pc_proto")
@@ -243,6 +254,7 @@ def main():
     got = {e.name.decode() for e in pefile.PE(str(dll)).DIRECTORY_ENTRY_EXPORT.symbols}
     if got != RUNTIME - {"DllMain"}:
         sys.exit(f"{dll} exports {sorted(got)}")
+    stand_in(pe, "bink2w64.dll", out)
     rows = re.findall(r"^\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{16})\s", (out / "link.map").read_text(), re.M)
     write_tsv(out / "symbols.tsv", ["name", "va"], [(n, f"{int(v, 16):09X}") for n, v in rows])
     for file, vulkan in ("redirects.tsv", False), ("vulkan_redirects.tsv", True):

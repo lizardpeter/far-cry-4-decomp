@@ -9,7 +9,41 @@
 
 typedef unsigned char byte;
 typedef unsigned int uint;
+// Vectors of 16 bytes, for any address. The compiler makes SSE2 of them.
 typedef short Eight __attribute__((vector_size(16)));
+typedef byte Sixteen __attribute__((vector_size(16)));
+struct __attribute__((packed)) AnySixteen {
+    Sixteen v;
+};
+static Sixteen Load(const byte* p) { return ((const AnySixteen*)p)->v; }
+static void Store(byte* p, Sixteen v) { ((AnySixteen*)p)->v = v; }
+static Eight Low(Sixteen v) {
+    const Sixteen no = {};
+    return (Eight)__builtin_shufflevector(v, no, 0, 16, 1, 17, 2, 18, 3, 19, 4, 20, 5, 21, 6, 22, 7, 23);
+}
+static Eight High(Sixteen v) {
+    const Sixteen no = {};
+    return (Eight)__builtin_shufflevector(v, no, 8, 24, 9, 25, 10, 26, 11, 27, 12, 28, 13, 29, 14, 30, 15, 31);
+}
+static Eight Limit(Eight v) {  // to a pixel's range
+    v &= ~(v >> 15);
+    Eight over = (Eight)(v > 255);
+    return (v & ~over) | (over & 255);
+}
+static void StoreHalf(byte* p, Eight v) {
+    struct __attribute__((packed)) Any {
+        long long v;
+    };
+    v = Limit(v);
+    ((Any*)p)->v = ((__attribute__((vector_size(16))) long long)__builtin_shufflevector((Sixteen)v, (Sixteen)v, 0, 2, 4, 6, 8, 10, 12, 14, 0, 2,
+                                                                                       4, 6, 8, 10, 12, 14))[0];
+}
+static Eight LoadHalf(const byte* p) {
+    return Eight{p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]};
+}
+static Sixteen Pack(Eight a, Eight b) {
+    return __builtin_shufflevector((Sixteen)Limit(a), (Sixteen)Limit(b), 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30);
+}
 
 static uint Word(const byte* p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint)p[3] << 24; }
 static int Min(int a, int b) { return a < b ? a : b; }
@@ -165,13 +199,15 @@ struct Bink2Video::Decoder {
             values[0] = (short)(means[k] * 8 + 32);
             info[(k >> 1) * infoStride + (k & 1)] =
                 (unsigned short)((means[k] & kMean) | mark | ((count == 0) + (count < 4) + (count < 8)) * kSmoothStep);
-            Pass(c);  // the coefficients lie on their side
-            Turn(c);
-            Pass(c);
-            short* block = out + (k >> 1) * 8 * stride + (k & 1) * 8;
+            if (count) {
+                Pass(c);  // the coefficients lie on their side
+                Turn(c);
+                Pass(c);
+            } else
+                for (int y = 7; y >= 0; --y)
+                    c[y] = Eight{} + values[0];
             for (int y = 0; y < 8; ++y)
-                for (int x = 0; x < 8; ++x)
-                    block[y * stride + x] = (short)(c[y][x] >> 6);
+                *(Eight*)(out + ((k >> 1) * 8 + y) * stride + (k & 1) * 8) = c[y] >> 6;
         }
     }
 
@@ -226,7 +262,7 @@ struct Bink2Video::Decoder {
     void Anew(int plane, int column, int row, int edges, int strength, uint pattern) {  // 2C870, 2CAF0
         const int size = plane ? 2 : 4, x0 = column * size, y0 = row * size;
         int above[4], left[4], corner = 0, means[16];
-        short pixels[32 * 32];
+        alignas(16) short pixels[32 * 32];
         for (int i = 0; i < size; ++i) {
             above[i] = edges & kTop ? 0 : MeanAt(plane, x0 + i, y0 - 1);
             left[i] = edges & kLeft ? 0 : MeanAt(plane, x0 - 1, y0 + i);
@@ -238,8 +274,8 @@ struct Bink2Video::Decoder {
         const VideoPlane& p = to[plane];
         byte* out = p.pixels + y0 * 8 * p.stride + x0 * 8;
         for (int y = 0; y < size * 8; ++y, out += p.stride)
-            for (int x = 0; x < size * 8; ++x)
-                out[x] = Pixel(pixels[y * 32 + x]);
+            for (int x = 0; x < size * 8; x += 16)
+                Store(out + x, Pack(*(const Eight*)(pixels + y * 32 + x), *(const Eight*)(pixels + y * 32 + x + 8)));
     }
     void Squares(int plane, int column, int row, int strength, uint pattern, const unsigned short* quants, const int* means, uint mark,
                  short* pixels) {
@@ -303,28 +339,30 @@ struct Bink2Video::Decoder {
         }
         return at;
     }
-    static int Six(const int* p, int step) {  // 28B50, 28CE0
-        return (((p[-2 * step] + p[3 * step]) >> 1) + ((19 * (p[0] + p[step])) >> 1) - 2 * (p[-step] + p[2 * step]) + 8) >> 4;
+    static Eight Six(Eight a, Eight b, Eight c, Eight d, Eight e, Eight f) {  // 28B50, 28CE0
+        return (((a + f) >> 1) + (((c + d) * 19) >> 1) - ((b + e) << 1) + 8) >> 4;
     }
     static void MoveLuma(const VideoPlane& p, uint x, uint y, byte* out) {  // 16x16 to a stride of 32
-        int in[21][21], half[21][16];
         const byte* at = p.pixels + (y >> 1) * p.stride + (x >> 1);
         if (!((x | y) & 1)) {
             for (int j = 0; j < 16; ++j)
-                for (int i = 0; i < 16; ++i)
-                    out[j * 32 + i] = at[j * p.stride + i];
+                Store(out + j * 32, Load(at + j * p.stride));
             return;
         }
-        const int before = y & 1 ? 2 : 0, rows = y & 1 ? 21 : 16, beside = x & 1 ? 2 : 0, wide = x & 1 ? 21 : 16;
-        for (int j = 0; j < rows; ++j)
-            for (int i = 0; i < wide; ++i)
-                in[j][i] = at[(j - before) * p.stride + i - beside];
-        for (int j = 0; j < rows; ++j)
-            for (int i = 0; i < 16; ++i)
-                half[j][i] = x & 1 ? Six(in[j] + i + 2, 1) : in[j][i];
-        for (int j = 0; j < 16; ++j)
-            for (int i = 0; i < 16; ++i)
-                out[j * 32 + i] = Pixel(y & 1 ? Six(half[j + 2] + i, 16) : half[j][i]);
+        Eight half[21][2];
+        const int rows = y & 1 ? 21 : 16;
+        at -= y & 1 ? 2 * p.stride : 0;
+        for (int j = 0; j < rows; ++j, at += p.stride)
+            for (int i = 0; i < 2; ++i) {
+                auto from = [&](int k) { return i ? High(Load(at + k)) : Low(Load(at + k)); };
+                half[j][i] = x & 1 ? Six(from(-2), from(-1), from(0), from(1), from(2), from(3)) : from(0);
+            }
+        for (int j = 0; j < 16; ++j) {
+            Eight v[2];
+            for (int i = 0; i < 2; ++i)
+                v[i] = y & 1 ? Six(half[j][i], half[j + 1][i], half[j + 2][i], half[j + 3][i], half[j + 4][i], half[j + 5][i]) : half[j][i];
+            Store(out + j * 32, Pack(v[0], v[1]));
+        }
     }
     static void MoveColor(const VideoPlane& p, uint x, uint y, byte* out) {  // 8x8 to a stride of 32; quarter pixels
         const byte* at = p.pixels + (y >> 2) * p.stride + (x >> 2);
@@ -352,7 +390,7 @@ struct Bink2Video::Decoder {
     void Add(int plane, int column, int row, int strength, uint pattern, uint flags, byte* predicted) {  // 2CED0, 2D410
         const int size = plane ? 2 : 4, stride = columns * size;
         int means[16];
-        short pixels[32 * 32];
+        alignas(16) short pixels[32 * 32];
         Means(size, strength, nullptr, nullptr, 0, kTop | kLeft, 0, -1023, 1023, means);
         Squares(plane, column, row, strength, pattern, kInter, means, 0, pixels);
         const unsigned short* at = info[plane] + row * size * stride + column * size;
@@ -363,8 +401,11 @@ struct Bink2Video::Decoder {
             for (int x = 0; x < size; ++x)
                 Smooth(pixels + y * 8 * 32 + x * 8, 32, 1, at[(y - 1) * stride + x], at[y * stride + x]);
         for (int y = 0; y < size * 8; ++y)
-            for (int x = 0; x < size * 8; ++x)
-                predicted[y * 32 + x] = Pixel(predicted[y * 32 + x] + pixels[y * 32 + x]);
+            for (int x = 0; x < size * 8; x += 16) {
+                const Sixteen v = Load(predicted + y * 32 + x);
+                const Eight* add = (const Eight*)(pixels + y * 32 + x);
+                Store(predicted + y * 32 + x, Pack(Low(v) + add[0], High(v) + add[1]));
+            }
     }
     void Forget(int column, int row) {  // the macroblock's blocks are nothing special
         for (int plane = 0; plane < 3; ++plane) {
@@ -373,6 +414,12 @@ struct Bink2Video::Decoder {
                 for (int x = 0; x < size; ++x)
                     info[plane][(row * size + y) * stride + column * size + x] = 0;
         }
+    }
+
+    static void Copy(const VideoPlane& from, const VideoPlane& to, int x, int y, int size) {
+        for (int j = y; j < y + size; ++j)
+            for (int i = x; i < x + size; i += 16)
+                Store(to.pixels + j * to.stride + i, Load(from.pixels + j * from.stride + i));
     }
 
     void Block(int column, int row, int edges, uint flags) {
@@ -394,11 +441,14 @@ struct Bink2Video::Decoder {
             return;
         }
         Forget(column, row);
-        if (kind == kSame)
+        if (kind == kSame) {
             for (Vector& v : m->move)
                 v.at[0] = v.at[1] = 0;
-        else
-            Vectors(m, edges, true);
+            for (int plane = 0; plane < 3; ++plane)
+                Copy(from[plane], to[plane], column * (plane ? 16 : 32), row * (plane ? 16 : 32), plane ? 16 : 32);
+            return;
+        }
+        Vectors(m, edges, true);
         byte predicted[3][32 * 32];
         for (int i = 0; i < 4; ++i) {
             const int x = i & 1, y = i >> 1;
@@ -424,22 +474,29 @@ struct Bink2Video::Decoder {
         for (int plane = 0; plane < 3; ++plane) {
             const VideoPlane& p = to[plane];
             const int size = plane ? 16 : 32;
-            for (int y = 0; y < size; ++y)
-                for (int x = 0; x < size; ++x)
-                    p.pixels[(row * size + y) * p.stride + column * size + x] = predicted[plane][y * 32 + x];
+            Copy({predicted[plane], 32, 32, 32}, {p.pixels + row * size * p.stride + column * size, size, size, p.stride}, 0, 0, size);
         }
     }
 
     // ---- after all macroblocks. The original does this as it goes, some way behind; the result is the same.
     bool IsAnew(int column, int row) const { return info[0][row * 4 * columns * 4 + column * 4] & kAnew; }
 
-    static void Ramp(int before, int at, int after, int* out, int step) {  // in 243A0: a curve through three means
-        const int a = before - at, b = after - at;
-        auto part = [](int v, int of) { return v * of >> 16; };
-        const int v[8] = {part(a, 0x6800), part(a, 0x4800) + (b >> 7), part(a, 0x3000) + (b >> 5), part(a, 0x1C00) + (b >> 4),
-                          part(b, 0x1C00) + (a >> 4), part(b, 0x3000) + (a >> 5), part(b, 0x4800) + (a >> 7), part(b, 0x6800)};
-        for (int i = 0; i < 8; ++i)
-            out[i * step] = at + v[i];
+    template <class T>
+    static void Ramp(T before, T at, T after, T (&out)[8]) {  // in 243A0: a curve through three means
+        const T a = before - at, b = after - at;
+        out[0] = at + ((a * 13) >> 5);
+        out[1] = at + ((a * 9) >> 5) + (b >> 7);
+        out[2] = at + ((a * 3) >> 4) + (b >> 5);
+        out[3] = at + ((a * 7) >> 6) + (b >> 4);
+        out[4] = at + ((b * 7) >> 6) + (a >> 4);
+        out[5] = at + ((b * 3) >> 4) + (a >> 5);
+        out[6] = at + ((b * 9) >> 5) + (a >> 7);
+        out[7] = at + ((b * 13) >> 5);
+    }
+    static Eight Row(int left, int middle, int right) {
+        int v[8];
+        Ramp(left + 4, middle + 4, right + 4, v);
+        return Eight{(short)v[0], (short)v[1], (short)v[2], (short)v[3], (short)v[4], (short)v[5], (short)v[6], (short)v[7]};
     }
     // Blocks that are only a mean become a soft transition to those around that are that too and not far from it.
     void FillFlat(int plane, int threshold) {
@@ -461,27 +518,41 @@ struct Bink2Video::Decoder {
                     return (i & flat) == flat && off < threshold && -off < threshold ? Mean(i) : otherwise;
                 };
                 const int left = near_(-1, 0, mean), right = near_(1, 0, mean);
-                int rows[3][8];
-                Ramp(near_(-1, -1, left) + 4, near_(0, -1, mean) + 4, near_(1, -1, right) + 4, rows[0], 1);
-                Ramp(left + 4, mean + 4, right + 4, rows[1], 1);
-                Ramp(near_(-1, 1, left) + 4, near_(0, 1, mean) + 4, near_(1, 1, right) + 4, rows[2], 1);
-                for (int i = 0; i < 8; ++i) {
-                    int down[8];
-                    Ramp(rows[0][i], rows[1][i], rows[2][i], down, 1);
-                    for (int k = 0; k < 8; ++k)
-                        p.pixels[(y * 8 + k) * p.stride + x * 8 + i] = Pixel(down[k] >> 3);
-                }
+                Eight lines[8];
+                Ramp(Row(near_(-1, -1, left), near_(0, -1, mean), near_(1, -1, right)), Row(left, mean, right),
+                     Row(near_(-1, 1, left), near_(0, 1, mean), near_(1, 1, right)), lines);
+                for (int k = 0; k < 8; ++k)
+                    StoreHalf(p.pixels + (y * 8 + k) * p.stride + x * 8, lines[k] >> 3);
             }
     }
     static void SoftenEdge(byte* p, int across, int along, uint a, uint b) {  // 254A0, 25290
         if (a == 3 && b == 3)
             return;
-        for (int i = 0; i < 8; ++i, p += along) {
-            const int d = p[0] - p[-across], far_ = (2 * d + 8) >> 4, near_ = (4 * d + 8) >> 4;
-            const int v[4] = {p[-2 * across] + (a > 1 ? far_ : 0), p[-across] + (a ? near_ : 0), p[0] - (b ? near_ : 0),
-                              p[across] - (b > 1 ? far_ : 0)};
+        if (along == 1) {
+            Eight v[4];
             for (int k = 0; k < 4; ++k)
-                p[(k - 2) * across] = Pixel(v[k]);
+                v[k] = LoadHalf(p + (k - 2) * across);
+            const Eight d = v[2] - v[1], far_ = (2 * d + 8) >> 4, near_ = (4 * d + 8) >> 4;
+            if (a > 1)
+                StoreHalf(p - 2 * across, v[0] + far_);
+            if (a)
+                StoreHalf(p - across, v[1] + near_);
+            if (b)
+                StoreHalf(p, v[2] - near_);
+            if (b > 1)
+                StoreHalf(p + across, v[3] - far_);
+            return;
+        }
+        for (int i = 0; i < 8; ++i, p += along) {
+            const int d = p[0] - p[-1], far_ = (2 * d + 8) >> 4, near_ = (4 * d + 8) >> 4;
+            if (a > 1)
+                p[-2] = Pixel(p[-2] + far_);
+            if (a)
+                p[-1] = Pixel(p[-1] + near_);
+            if (b)
+                p[0] = Pixel(p[0] - near_);
+            if (b > 1)
+                p[1] = Pixel(p[1] - far_);
         }
     }
     static bool Apart(const Vector& a, const Vector& b) {
@@ -527,6 +598,8 @@ struct Bink2Video::Decoder {
 
 bool Bink2Video::Start(int width, int height) {
     const int w = (width + 31) & ~31, h = (height + 15) & ~15, rows = (h + 31) / 32, columns = w / 32;
+    if (h < 32)  // vectors couldn't be kept inside
+        return false;
     const uint picture = w * rows * 32 * 3 / 2;
     m_memory = (byte*)VideoAlloc(picture * 2);
     m_work = (byte*)VideoAlloc(columns * rows * (sizeof(Macroblock) + 24 * sizeof(short)));

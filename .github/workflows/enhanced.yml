@@ -37,11 +37,11 @@ jobs:
       - run: python3 tests/enhanced/native/model.py
       - run: python3 tests/enhanced/native/build.py
       - uses: actions/upload-artifact@v4
-        with: {name: native-tests, path: build/native/*.exe, if-no-files-found: error}
+        with: {name: native-tests, path: "build/native/*.exe\nbuild/video/*.bik", if-no-files-found: error}
       - uses: actions/upload-artifact@v4
         with:
           name: fc4-enhanced-pc_proto
-          path: build/pc_proto/enhanced/XINPUT9_1_0.dll
+          path: build/pc_proto/enhanced/*.dll
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
@@ -106,7 +106,7 @@ jobs:
         with: {name: native-tests, path: .}
       - shell: pwsh
         run: |
-          & "./${{ matrix.program }}.exe"
+          & "./native/${{ matrix.program }}.exe"
           if ($LASTEXITCODE) { throw "$LASTEXITCODE checks failed" }
 
   windows:
@@ -123,10 +123,10 @@ jobs:
         run: |
           New-Item -ItemType Directory game | Out-Null
           $base = "https://r2.houseofkublai.com/fc4/exes/Far%20Cry%204%20(Sep%2023,%202014%20prototype)/bin/"
-          foreach ($f in "FarCry464.exe","FC64.dll","GFSDK_GodraysLib.x64.dll","GFSDK_SSAO.win64.dll","GFSDK_ShadowLib.win64.dll","GFSDK_TXAA.win64.dll","bink2w64.dll","uplay_r1_loader64.dll") {
+          foreach ($f in "FarCry464.exe","FC64.dll","GFSDK_GodraysLib.x64.dll","GFSDK_SSAO.win64.dll","GFSDK_ShadowLib.win64.dll","GFSDK_TXAA.win64.dll","uplay_r1_loader64.dll") {
             Invoke-WebRequest "$base$f" -OutFile "game/$f"
           }
-          Copy-Item enhanced/XINPUT9_1_0.dll game/
+          Copy-Item enhanced/*.dll game/  # with our own bink2w64.dll
           Set-Content game/fc4_enhanced.ini "[enhanced]`ncount_calls=1`n[patches]`nP0003=0`nP0004=0`nP0005=0"
           Set-Location game
           # Without Uplay the game ends at its own check; everything before that is what this looks at.
@@ -136,3 +136,12 @@ jobs:
           if (-not (Test-Path fc4_enhanced.log)) { throw "the DLL never ran" }
           Get-Content fc4_enhanced.log
           if (-not (Select-String -Quiet "^functions replaced: [1-9A-F]" fc4_enhanced.log)) { throw "nothing was replaced" }
+      - uses: actions/download-artifact@v4
+        with: {name: native-tests, path: tests}
+      - name: Play a video through the game's import table
+        shell: pwsh
+        run: |
+          Copy-Item tests/native/video_test.exe, tests/video/48x32x24x1.bik game/
+          Set-Location game
+          ./video_test.exe 48x32x24x1.bik play
+          if ($LASTEXITCODE) { throw "$LASTEXITCODE" }
