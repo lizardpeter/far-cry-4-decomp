@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "video/bink1_video.h"
+#include "video/bink2_video.h"
 #include "video/bink_audio.h"
 #include "video/bink_file.h"
 
@@ -56,6 +57,40 @@ static unsigned int Pictures(const Bytes& data, int& damaged) {
     }
     video.Stop();
     return sum;
+}
+
+// Random packets of Bink 2: the pictures are noise, but always the same, and nothing is read or written that shouldn't be.
+static void Second() {
+    std::mt19937 random(11);
+    unsigned int sum = 2166136261u;
+    for (int round = 0; round < 120; ++round) {
+        static const int kSizes[4][2] = {{32, 32}, {96, 64}, {160, 112}, {33, 200}};
+        Bink2Video video;
+        if (!video.Start(kSizes[round % 4][0], kSizes[round % 4][1]))
+            return Check(false, "Bink 2 starts");
+        for (int f = 0; f < 6; ++f) {
+            Bytes packet(16 + random() % 6000);
+            for (auto& b : packet)
+                b = (unsigned char)(round % 3 ? random() : random() & random());
+            static const unsigned int kFlags[4] = {0x2018, 0xE000, 0x20FF, 0x22000};
+            unsigned int head[2] = {kFlags[random() % 4], round % 5 ? (unsigned int)(random() % packet.size()) & ~3u : (unsigned int)random()};
+            memcpy(packet.data(), head, 8);
+            const unsigned int size = (unsigned int)packet.size();
+            packet.resize(size + 8, 0xFF);
+            video.Decode(packet.data(), size, !f);
+            for (int i = 0; i < 3; ++i) {
+                const VideoPlane& p = video.Plane(i);
+                for (int k = 0; k < p.stride * p.height; ++k)
+                    sum = (sum ^ p.pixels[k]) * 16777619u;
+            }
+        }
+        video.Stop();
+    }
+    Bink2Video small;
+    Check(!small.Start(64, 16), "pictures too low for its vectors are refused");
+    small.Stop();
+    printf("Bink 2: %08x\n", sum);
+    Check(sum == 0x6b52aefeu, "random packets give the same pictures as when the decoder equalled the original on 11,676 real ones");
 }
 
 static std::vector<float> g_sound;
@@ -146,6 +181,7 @@ int main(int count, char** arguments) {
         }
         printf("      of 60 damaged copies %d were refused, %d had damage that was noticed\n", refused, noticed);
     }
+    Second();
     Sound();
     printf("%d failure(s)\n", g_failures);
     return g_failures != 0;

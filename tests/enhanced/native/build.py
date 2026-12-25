@@ -27,7 +27,7 @@ PROGRAMS = {
     "stress": [GEAR + "spinlock.cpp", GEAR + "adaptivelock.cpp", "enhanced/code/platforms/win32/core/mem/memmngprivateplatform.cpp",
                "enhanced/code/core/basic/decompress.cpp", "enhanced/code/core/file/archive.cpp", "enhanced/threads/topology.cpp"],
     # with a video and the game's bink2w64.dll in the current folder it compares with that
-    "video_test": [f"enhanced/video/{f}.cpp" for f in ("bink1_video", "bink_audio", "bink_file")],
+    "video_test": [f"enhanced/video/{f}.cpp" for f in ("bink1_video", "bink2_video", "bink_audio", "bink_file")],
 }
 # Which DLL a Windows function is in: the game's DLL's list, and what only the tests use.
 DLLS = {r["name"]: r["dll"].lower().removesuffix(".dll") for r in read_tsv(ROOT / "enhanced/runtime/imports.tsv")}

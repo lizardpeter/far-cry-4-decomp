@@ -24,10 +24,16 @@ double VideoPlayer::Now() {
 bool VideoPlayer::Start(VideoSource* source, const unsigned int* trackIds, int count) {
     unsigned char head[BinkFile::kHead];
     m_source = source;
-    if (!source->Read(0, head, sizeof(head)) || !m_file.ReadHead(head) || m_file.version != BinkFile::kBink1)
+    if (!source->Read(0, head, sizeof(head)) || !m_file.ReadHead(head))
+        return false;
+    // No game file has transparency in Bink 2, so there was nothing to learn it from.
+    m_second = m_file.version == BinkFile::kBink2;
+    if (m_second ? (m_file.flags & BinkFile::kAlpha) != 0 : m_file.version != BinkFile::kBink1)
         return false;
     if (!(m_table = (unsigned char*)VideoAlloc(m_file.TableSize())) || !source->Read(sizeof(head), m_table, m_file.TableSize())
-        || !m_file.ReadTable(m_table) || !m_video.Start(m_file.width, m_file.height, (m_file.flags & BinkFile::kAlpha) != 0))
+        || !m_file.ReadTable(m_table)
+        || !(m_second ? m_video2.Start(m_file.width, m_file.height)
+                      : m_video1.Start(m_file.width, m_file.height, (m_file.flags & BinkFile::kAlpha) != 0)))
         return false;
 
     // a second and a half ahead, in at most 32 MB
@@ -100,7 +106,8 @@ void VideoPlayer::Stop() {
         CloseHandle(m_wake);
     if (m_ready)
         CloseHandle(m_ready);
-    m_video.Stop();
+    m_video1.Stop();
+    m_video2.Stop();
     for (Track* t : m_track)
         if (t) {
             VideoFree(t->ring);
@@ -116,7 +123,7 @@ void VideoPlayer::Stop() {
 void VideoPlayer::Restart() {
     m_at = m_read = m_decoded = m_target = 0;
     m_madeAtZero = m_made;
-    m_running = m_failed = m_soundGoes = false;
+    m_running = m_failed = m_due = false;
     m_heard = 0;
     for (int i = 0; i < m_tracks; ++i) {
         m_track[i]->made = m_track[i]->played = 0;
@@ -197,9 +204,12 @@ bool VideoPlayer::DecodeOne() {
             if (!at && !frame)  // the first packet holds what the later ones are ahead by
                 m_filling->lead = (double)(m_filling->made - before) / m_filling->codec.Rate() - (double)m_file.rateBottom / m_file.rateTop;
         }
-        m_video.Decode(picture, pictureSize);  // a damaged one is shown as far as it goes
+        if (m_second)  // a damaged one is shown as far as it goes
+            m_video2.Decode(picture, pictureSize, m_file.IsKey(frame));
+        else
+            m_video1.Decode(picture, pictureSize);
     } else
-        m_video.Repeat();
+        m_second ? m_video2.Repeat() : m_video1.Repeat();
     Lock lock(m_lock);
     ++m_made;
     if (epoch != m_epoch) {
@@ -268,9 +278,13 @@ void VideoPlayer::Render(float* samples, int frames, int channels) {
             }
         }
     }
-    m_soundGoes = goes;
-    m_heard += goes ? frames : 0;
-    m_heardAt = Now();
+    if (!goes)
+        return;
+    // The device's clock and the computer's aren't the same, and sound can come late: the picture goes by what is heard.
+    // Here and not in Due, which the game calls as often as it draws.
+    m_heard += frames;
+    const double off = Now() - m_start - ((double)m_heard / kSoundRate - kLatency);
+    m_start += off > 0.2 || off < -0.2 ? off : off * 0.02;
 }
 
 double VideoPlayer::Due() {
@@ -278,12 +292,9 @@ double VideoPlayer::Due() {
     if (!m_running)
         return 0;
     const double now = m_paused ? m_pausedAt : Now();
-    // The device's clock and the computer's aren't the same, and sound can come late: the picture goes by what is heard.
-    if (m_soundGoes && !m_paused) {
-        double heard = (double)m_heard / kSoundRate - kLatency + (now - m_heardAt), off = (now - m_start) - heard;
-        m_start += off > 0.2 || off < -0.2 ? off : off * 0.02;
-    }
-    return m_start + (double)(m_at - m_target) * m_file.rateBottom / m_file.rateTop - now;
+    const double due = m_start + (double)(m_at - m_target) * m_file.rateBottom / m_file.rateTop - now;
+    m_due = m_due || due <= 0;  // and stays so, though the sound may set the clock back a little
+    return m_due && due > 0 ? 0 : due;
 }
 
 bool VideoPlayer::Show(void (*copy)(void*, int, const VideoPlane&), void* user) {
@@ -299,8 +310,9 @@ bool VideoPlayer::Show(void (*copy)(void*, int, const VideoPlane&), void* user) 
         WaitForSingleObject(m_ready, 0xFFFFFFFF);
     }
     // The worker makes at most the one after this, in the other buffer.
+    const unsigned int made = m_madeAtZero + (unsigned int)m_at + 1;
     for (int i = 0; i < (m_file.flags & BinkFile::kAlpha ? 4 : 3); ++i)
-        copy(user, i, m_video.PlaneOf((unsigned int)(m_madeAtZero + m_at + 1), i));
+        copy(user, i, m_second ? m_video2.PlaneOf(made, i) : m_video1.PlaneOf(made, i));
     Lock lock(m_lock);
     if (!m_running) {
         m_running = true;
@@ -323,6 +335,7 @@ void VideoPlayer::Next() {
     {
         Lock lock(m_lock);
         ++m_at;
+        m_due = false;
     }
     SetEvent(m_wake);
 }
@@ -345,7 +358,6 @@ void VideoPlayer::Pause(bool paused) {
     if (paused == m_paused)
         return;
     m_paused = paused;
-    m_soundGoes = false;  // until the next Render
     if (paused)
         m_pausedAt = Now();
     else
@@ -370,7 +382,9 @@ void VideoPlayer::SetVolume(unsigned int trackId, float volume) {
 float VideoPlayer::Filled() {
     Lock lock(m_lock);
     uint64 want = m_slots, have = m_read - m_decoded;
-    if (!m_loops && m_file.frames - FileFrame(m_decoded) < want)
-        want = m_file.frames - FileFrame(m_decoded);
+    if (!m_loops) {  // up to the end there is only so much
+        const uint64 left = m_decoded && !FileFrame(m_decoded) ? 0 : m_file.frames - FileFrame(m_decoded);
+        want = left < want ? left : want;
+    }
     return have >= want ? 1.f : (float)have / (float)want;
 }

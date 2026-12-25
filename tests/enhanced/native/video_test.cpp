@@ -7,6 +7,7 @@
 // Without a file it has nothing to do: videos are the game's and aren't in the repository (tests/video has made-up ones).
 #include "fc4_win32.h"
 #include "video/bink1_video.h"
+#include "video/bink2_video.h"
 #include "video/bink_audio.h"
 #include "video/bink_file.h"
 
@@ -87,6 +88,7 @@ static void Out(void* user, const float* samples, int frames) { Samples(user, sa
 
 static BinkAudio g_audio[BinkFile::kMostTracks];
 static Bink1Video g_video;
+static Bink2Video g_video2;
 
 static double Now() {
     long long count, frequency;
@@ -123,13 +125,16 @@ static void DecodeTo(uint32 frame) {  // counts from 0
         const unsigned char *sound[32], *packet;
         unsigned int sizes[32], size;
         g_bink->Split(g_file + g_bink->FrameStart(g_next), g_bink->FrameSize(g_next), sound, sizes, packet, size);
-        g_video.Decode(packet, size);
+        if (g_bink->version == BinkFile::kBink2)
+            g_video2.Decode(packet, size, g_bink->IsKey(g_next));
+        else
+            g_video.Decode(packet, size);
     }
 }
 static bool Same(const Buffers& buffers, uint32 frame) {
     DecodeTo(frame);
     for (int i = 0; i < 3; i++) {
-        const VideoPlane& ours = g_video.Plane(i);
+        const VideoPlane& ours = g_bink->version == BinkFile::kBink2 ? g_video2.Plane(i) : g_video.Plane(i);
         auto& plane = buffers.planes[buffers.shown][i];
         for (int y = 0; y < ours.height; y++)
             for (int x = 0; x < ours.width; x++)
@@ -221,12 +226,20 @@ static void Play(const char* path) {
         Print("  read ahead: %u of %u\r\n", realtime[12], realtime[11]);
         Check(realtime[11] && realtime[12] * 10 > realtime[11] * 5, "it has read ahead");
 
-        game.Call(Game::kPause, b, 1);
-        Sleep(400);
-        Check(game.Call(Game::kWait, b) == 1, "a pause waits");
-        game.Call(Game::kPause, b, 0);
-        Sleep(uint32(period * 1000) + 20);
-        Check(!game.Call(Game::kWait, b) && !game.Call(Game::kSkip, b), "and then goes on where it was");
+        bool waits = true, goesOn = true;
+        for (int round = 0; round < 20; round++) {
+            game.Call(Game::kPause, b, 1);
+            Sleep(round ? 30 : 400);
+            waits = waits && game.Call(Game::kWait, b) == 1;
+            game.Call(Game::kPause, b, 0);
+            for (int i = 0; i < 200 && game.Call(Game::kWait, b); i++)
+                Sleep(1);
+            goesOn = goesOn && !game.Call(Game::kSkip, b);
+            for (int i = 0; i < 1000; i++)
+                goesOn = goesOn && !game.Call(Game::kWait, b);
+        }
+        Check(waits, "a pause waits");
+        Check(goesOn, "and then goes on where it was, and what is due stays due");
 
         const uint32 there[] = {g_bink->frames / 2, g_bink->frames / 2 + 1, 5, 1, g_bink->frames};
         bool right = true;
@@ -291,7 +304,7 @@ extern "C" void Main() {
     if (play) {
         g_file = data;
         g_bink = &bink;
-        if (!g_video.Start(bink.width, bink.height, (bink.flags & BinkFile::kAlpha) != 0))
+        if (!g_video.Start(bink.width, bink.height, (bink.flags & BinkFile::kAlpha) != 0) || !g_video2.Start(bink.width, bink.height))
             ExitProcess(1);
         Play(arguments[1]);
         Print("%u checks failed\r\n", g_bad);
@@ -320,8 +333,8 @@ extern "C" void Main() {
         }
     BinkRegisterFrameBuffers(theirs, &buffers);
 
-    const bool pictures = bink.version == BinkFile::kBink1;
-    if (pictures && !g_video.Start(bink.width, bink.height, (bink.flags & BinkFile::kAlpha) != 0))
+    const bool second = bink.version != BinkFile::kBink1;
+    if (second ? !g_video2.Start(bink.width, bink.height) : !g_video.Start(bink.width, bink.height, (bink.flags & BinkFile::kAlpha) != 0))
         ExitProcess(1);
     Track* tracks[BinkFile::kMostTracks];
     static Compare sound[BinkFile::kMostTracks];
@@ -346,13 +359,13 @@ extern "C" void Main() {
         if (!bink.Split(data + bink.FrameStart(f), bink.FrameSize(f), reinterpret_cast<const unsigned char*(&)[32]>(packets),
                         reinterpret_cast<unsigned int(&)[32]>(sizes), packet, reinterpret_cast<unsigned int&>(packetSize)))
             Print("frame %u: the packet doesn't add up\r\n", f), bad++;
-        if (pictures) {
+        {
             QueryPerformanceCounter(&start);
-            bool good = g_video.Decode(packet, packetSize);
+            bool good = second ? g_video2.Decode(packet, packetSize, bink.IsKey(f)) : g_video.Decode(packet, packetSize);
             QueryPerformanceCounter(&end);
             spent[1] += end - start;
             for (int i = 0; i < (bink.flags & BinkFile::kAlpha ? 4 : 3); i++) {
-                const VideoPlane& ours = g_video.Plane(i);
+                const VideoPlane& ours = second ? g_video2.Plane(i) : g_video.Plane(i);
                 auto& plane = buffers.planes[buffers.shown][i];
                 uint32 off = 0, x0 = 0, y0 = 0;
                 for (int y = 0; y < ours.height; y++)

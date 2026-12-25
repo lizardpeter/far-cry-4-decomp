@@ -45,7 +45,8 @@ def compile_one(job):
         if all(p.exists() and p.stat().st_mtime < made for p in used):
             return True
     obj.unlink(missing_ok=True)
-    cmd = ["clang++", *CFLAGS, "-MD", "-MF", dep, "-c", src, "-o", obj]
+    video = ["-O2", "-fwrapv"] if "enhanced/video/" in str(src) else []  # vectors, whose 16 bits may overflow
+    cmd = ["clang++", *CFLAGS, *video, "-MD", "-MF", dep, "-c", src, "-o", obj]
     return subprocess.run([str(c) for c in cmd]).returncode == 0
 
 

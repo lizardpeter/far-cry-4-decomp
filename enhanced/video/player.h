@@ -5,6 +5,7 @@
 #include "audio/stream.h"
 #include "runtime/lock.h"
 #include "video/bink1_video.h"
+#include "video/bink2_video.h"
 #include "video/bink_audio.h"
 #include "video/bink_file.h"
 
@@ -20,6 +21,8 @@ public:
     void Stop();
 
     const BinkFile& File() const { return m_file; }
+    /// Its width and height are what the game's textures are made for.
+    const VideoPlane& Plane(int plane) const { return m_second ? m_video2.PlaneOf(0, plane) : m_video1.PlaneOf(0, plane); }
     /// Frames count from 0.
     unsigned int Frame() const { return FileFrame(m_at); }
     bool HasSound() const { return m_tracks != 0; }
@@ -72,7 +75,9 @@ private:
     BinkFile m_file;
     VideoSource* m_source;
     unsigned char* m_table;
-    Bink1Video m_video;
+    Bink1Video m_video1;
+    Bink2Video m_video2;
+    bool m_second;                        // Bink 2
     Track* m_track[4];
     int m_tracks;
     unsigned int m_ringFrames;
@@ -94,6 +99,5 @@ private:
 
     double m_start, m_pausedAt;           // seconds; when position 0 was due
     uint64 m_heard;                       // frames of the device's 48 kHz since position 0
-    double m_heardAt;
-    bool m_soundGoes;
+    bool m_due;                           // the next frame has been said to be due
 };

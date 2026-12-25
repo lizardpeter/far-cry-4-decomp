@@ -13,6 +13,7 @@ struct BinkFile {
     Track track[kMostTracks];
 
     static const unsigned int kBink1 = 'B' | 'I' << 8 | 'K' << 16 | (unsigned)'i' << 24;
+    static const unsigned int kBink2 = 'K' | 'B' << 8 | '2' << 16 | (unsigned)'g' << 24;
 
     /// From the first kHead bytes. False if it isn't a Bink file that makes sense.
     bool ReadHead(const unsigned char* head);
