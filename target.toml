@@ -130,3 +130,18 @@ pdb_path = 'R:\kiv-fcc-pc-version\bin\FC_rt64.pdb'
 pdb_guid = "F21FCB7E-282D-488F-9C96-235997D4561C"
 pdb_age = 1
 exe = { key = "fc4/exes/Far Cry 4 (Sep 23, 2014 prototype)/bin/FC_rt64.dll", sha256 = "4360d68c9c9c7f0a31f172bd81a8a9d310f97cd39f041485109b136d0d4bc7e3" }
+
+# RAD's Bink 2 library as the PC prototype ships it: what enhanced/video/ replaces. No symbols but its exports, and pinned
+# only to be read and to test against.
+[[build]]
+id = "bink2w64"
+kind = "related"
+architecture = "x64"
+image_base = 0x180000000
+ghidra_symbols = "blind"
+analyze = false
+timestamp = "2014-05-14T22:55:51Z"
+pdb_path = 'C:\devel\projects\bink\build\bink2w64.pdb'
+pdb_guid = "E6AE86CC-A095-431D-BE26-1A80F1EE587A"
+pdb_age = 1
+exe = { key = "fc4/exes/Far Cry 4 (Sep 23, 2014 prototype)/bin/bink2w64.dll", sha256 = "a2e4795e96b3071ffae4c3c90b123cf1f80ebbb1c85c8f49d3d909fcce706656" }
