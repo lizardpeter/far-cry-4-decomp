@@ -133,9 +133,9 @@ jobs:
           $p = Start-Process ./FarCry464.exe -WorkingDirectory . -PassThru
           if (-not $p.WaitForExit(60000)) { "still running after a minute"; $p.Kill(); Start-Sleep 2 }
           "exit code {0:X}" -f $p.ExitCode
-          if (-not (Test-Path fc4_enhanced.log)) { throw "the DLL never ran" }
-          Get-Content fc4_enhanced.log
-          if (-not (Select-String -Quiet "^functions replaced: [1-9A-F]" fc4_enhanced.log)) { throw "nothing was replaced" }
+          if (-not (Test-Path Saved/fc4_enhanced.log)) { throw "the DLL never ran" }
+          Get-Content Saved/fc4_enhanced.log
+          if (-not (Select-String -Quiet "^functions replaced: [1-9A-F]" Saved/fc4_enhanced.log)) { throw "nothing was replaced" }
       - uses: actions/download-artifact@v4
         with: {name: native-tests, path: tests}
       - name: Play a video through the game's import table

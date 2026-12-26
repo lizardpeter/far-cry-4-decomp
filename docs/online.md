@@ -17,7 +17,10 @@ real Ubisoft server.
 | Create, find, join, leave, update and end a match; list its players | works (run), at the level of `CRendezVousClientImpl` |
 | Login from the main menu, custom match, Quick Play, one player's search finding the other's match | works (played) |
 | A whole match of two: lobby, both load the map, spawn, see each other move, shoot, a kill on both screens, second round with the sides changed, result, back to the lobby | works (played: Demon Mask on Frost, found by Quick Play) |
-| Outpost and Propaganda, more than two players | Outpost started with one player (played); the rest **not tested** |
+| Outpost, a whole match of two | works (played, on Factory and Plantation): found from its tile, the zone captured with the same percentage on both screens, both rounds with the sides changed |
+| Propaganda, one round of two | works (played, on Hospital): spawn points for each side, clock, end of the round, sides changed. **Not tested**: destroying an objective, and the end of the match |
+| Custom Match | opens its lobby, with mode, map, settings and start (played). Only friends or invited players can join, which needs what the last row lacks, so **nobody can join yet** |
+| More than two players | **not tested** |
 | Players in different homes, behind routers, without a VPN or any setting | works (played: Outpost on Cash Crop, each game behind a router of its own, both with the same private address). Directly; through the server where the routers don't allow it, and when the direct way breaks during a round |
 | The game on Windows itself | **not tested**, only under Wine |
 | Logging in again after the server was restarted | doesn't happen: the game has to be started again (played) |
@@ -254,7 +257,7 @@ protection described above.
 
 ## The game's side
 
-`enhanced/online/`, patches P0090 to P0096. `fc4_online.ini` in the game's `bin` folder:
+`enhanced/online/`, patches P0090 to P0096. `fc4_online.ini` in the game's `Saved` folder ([saved.md](saved.md)):
 
 ```
 [server]
@@ -298,5 +301,6 @@ a search. The addresses of the patched functions are the prototype's alone.
 1. Two PCs with Windows in two homes.
 2. Joining from inside a campaign of one's own; then invitations and notifications.
 3. A login that shows nothing to who reads along (a proof instead of the password).
-4. Logging in again when the connection to the server is lost.
+4. Logging in again when the connection to the server is lost. (Twice in play a client was dropped after a minute of silence, which `fc4-server` now logs
+   as `is gone: Silent`; a match of 33 minutes had none. Freezing the test machine for 70 s gives the same, and is the likely, unproven cause.)
 5. Stats and stored profiles, message of the day, leaderboards.

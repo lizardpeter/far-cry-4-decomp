@@ -109,7 +109,7 @@ Vulkan compiles shaders together with the state they are used with, which takes 
 stencil, culling, depth bias and topology are set by commands, so what is left is: the two shaders, vertex layout, blend
 state, target formats, samples, wireframe and depth clamp. In order of preference:
 
-1. **Used before.** `fc4_vulkan_draws.bin`, next to the DLL, describes every pipeline the game ever drew with, and
+1. **Used before.** `fc4_vulkan_draws.bin`, in the game's `Saved`, describes every pipeline the game ever drew with, and
    worker threads compile each as soon as its shaders are loaded. `fc4_vulkan_pipelines.bin` is the driver's own cache of
    the results. Descriptions not used for 20 starts are dropped.
 2. **Linked.** With `VK_EXT_graphics_pipeline_library` each shader's part is compiled when the shader is loaded, also

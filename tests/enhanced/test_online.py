@@ -34,7 +34,7 @@ def text(value):
 
 
 def ini_file(r, i):
-    assert text(wide(r, i)) == "C:\\Game\\bin\\fc4_online.ini", f"reads {wide(r, i)!r}"
+    assert text(wide(r, i)) == "C:\\Game\\Saved\\fc4_online.ini", f"reads {wide(r, i)!r}"
 
 
 def ini_string(r):

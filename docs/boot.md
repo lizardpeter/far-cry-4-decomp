@@ -42,7 +42,7 @@ About 28 GB. The tables of contents (`.nfo`) aren't read.
 - **Two processors.** The original hangs at its first frames ([bug B0246](../records/bugs.tsv)). P0060 fixes that; without
   it, `-threadcount=8 -cpuaffinities=off`.
 - **Direct3D.** Wine's own (OpenGL) draws it. With DXVK 2.5.3 on llvmpipe the one start that was tried stayed black.
-- **Speed.** `Documents/My Games/Far Cry 4/Player/GamerProfile.xml`, written at the first start: `Quality="low"` and 800x600
+- **Speed.** `Documents/My Games/Far Cry 4/Player/GamerProfile.xml` (enhanced build: `Saved/Player/`), written at the first start: `Quality="low"` and 800x600
   make the menus usable. Game time runs at 0.1 s a frame at most, so a scene at half a frame a second
   takes 20 times as long.
 - **Input** must be held for longer than a frame: a tap of a key falls between two at this speed.

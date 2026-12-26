@@ -1,6 +1,7 @@
 dll	name
 KERNEL32.dll	GetModuleHandleW
 KERNEL32.dll	GetModuleFileNameW
+KERNEL32.dll	WritePrivateProfileStringW
 KERNEL32.dll	GetSystemDirectoryW
 KERNEL32.dll	LoadLibraryW
 KERNEL32.dll	GetProcAddress

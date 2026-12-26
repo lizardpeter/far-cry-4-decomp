@@ -16,6 +16,8 @@ WINAPI_IMPORT unsigned int GetSystemDirectoryW(wchar_t*, unsigned int);
 WINAPI_IMPORT void* LoadLibraryW(const wchar_t*);
 WINAPI_IMPORT void* GetProcAddress(void*, const char*);
 WINAPI_IMPORT HANDLE CreateFileW(const wchar_t*, unsigned long, unsigned long, void*, unsigned long, unsigned long, HANDLE);
+WINAPI_IMPORT int CreateDirectoryW(const wchar_t*, void*);
+WINAPI_IMPORT int MoveFileExW(const wchar_t*, const wchar_t*, unsigned long);
 WINAPI_IMPORT int WriteFile(HANDLE, const void*, unsigned long, unsigned long*, void*);
 WINAPI_IMPORT unsigned int GetPrivateProfileIntW(const wchar_t*, const wchar_t*, int, const wchar_t*);
 WINAPI_IMPORT void* VirtualAlloc(void*, uint64, unsigned long, unsigned long);
@@ -49,8 +51,8 @@ extern const uint64 fc4_preferred_base;
 extern uint64 fc4_slots_start[], fc4_slots_end[];
 }
 
-static wchar_t g_folder[1024];
-static wchar_t g_ini[1040];
+static wchar_t g_folder[1040];
+static wchar_t g_ini[1100];
 static HANDLE g_log;
 static unsigned int* g_counts;
 static unsigned int g_patched;
@@ -66,7 +68,44 @@ bool EnhancedPatchOn(const wchar_t* patch) {
     return GetPrivateProfileIntW(L"patches", patch, 1, g_ini) != 0;
 }
 
-const wchar_t* EnhancedFolder() { return g_folder; }
+// Everything the game keeps is in one folder of its own: <game>\Saved, where <game>\bin has the DLLs. (If they aren't in
+// a folder "bin", Saved is next to them.)
+static const wchar_t kSaved[] = L"Saved\\";
+
+static wchar_t* ModuleFolder(wchar_t* out) {
+    wchar_t* end = out + GetModuleFileNameW(GetModuleHandleW(L"FC64.dll"), out, 1000);
+    while (end > out && end[-1] != L'\\')
+        --end;
+    *end = 0;
+    return end;
+}
+
+const wchar_t* EnhancedFolder() {
+    if (!g_folder[0]) {
+        wchar_t* end = ModuleFolder(g_folder);
+        if (end - g_folder > 5 && end[-5] == L'\\' && (end[-4] | 32) == L'b' && (end[-3] | 32) == L'i' && (end[-2] | 32) == L'n')
+            end -= 4;
+        for (const wchar_t* from = kSaved; (*end++ = *from++);) {
+        }
+    }
+    return g_folder;
+}
+
+bool EnhancedCanSave() { return g_log != (HANDLE)~0ull; }
+
+// Makes the folder, and moves in what earlier versions left next to the DLLs. What is in the folder already stays.
+static void PrepareFolder() {
+    CreateDirectoryW(EnhancedFolder(), nullptr);
+    static wchar_t old[1040], from[1100], to[1100];
+    ModuleFolder(old);
+    static const wchar_t* const kFiles[] = {L"fc4_enhanced.ini", L"fc4_enhanced.log", L"fc4_online.ini",
+                                            L"fc4_vulkan_pipelines.bin", L"fc4_vulkan_draws.bin"};
+    for (const wchar_t* file : kFiles) {
+        Join(from, old, file);
+        Join(to, g_folder, file);
+        MoveFileExW(from, to, 0);
+    }
+}
 
 void EnhancedLog(const char* text) {
     if (!g_log || g_log == (HANDLE)~0ull)
@@ -242,11 +281,8 @@ extern "C" int DllMain(void* self, unsigned long reason, void*) {
         unsigned char* image = (unsigned char*)GetModuleHandleW(L"FC64.dll");
         if (!image)
             return 1;  // another program: only forward
-        wchar_t* end = g_folder + GetModuleFileNameW(self, g_folder, 1000);
-        while (end > g_folder && end[-1] != L'\\')
-            --end;
-        *end = 0;
-        wchar_t path[1040];
+        PrepareFolder();
+        wchar_t path[1100];
         Join(path, g_folder, L"fc4_enhanced.log");
         g_log = CreateFileW(path, 0x40000000, 1, nullptr, 2, 0x80, nullptr);
         Join(g_ini, g_folder, L"fc4_enhanced.ini");

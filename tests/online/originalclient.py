@@ -249,7 +249,7 @@ class OriginalClient:
 
         def ini(r):
             section, key = r.m.wstr(r.arg(0)), r.m.wstr(r.arg(1))
-            if r.m.wstr(r.arg(5)) != "C:\\game\\bin\\fc4_online.ini":
+            if r.m.wstr(r.arg(5)) != "C:\\game\\Saved\\fc4_online.ini":
                 raise CallFailed("another settings file")
             return k.ini.get((section, key))
 
@@ -262,7 +262,7 @@ class OriginalClient:
         def ini_int(r):
             if r.m.wstr(r.arg(0)) == "patches":  # fc4_enhanced.ini, with the patches that leave out Uplay and Steam off
                 return 0
-            if r.m.wstr(r.arg(3)) != "C:\\game\\bin\\fc4_online.ini":
+            if r.m.wstr(r.arg(3)) != "C:\\game\\Saved\\fc4_online.ini":
                 raise CallFailed("another settings file")
             v = k.ini.get((r.m.wstr(r.arg(0)), r.m.wstr(r.arg(1))))
             return r.arg(2) & 0xFFFFFFFF if v is None else int(v)

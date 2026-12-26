@@ -1,7 +1,7 @@
 // Playing on the project's own server (server/, docs/online.md) instead of Ubisoft's.
 #pragma once
 
-// fc4_online.ini in the game's `bin` folder. Without the file, or without an address in it, the feature is off and
+// fc4_online.ini in the game's `Saved` folder. Without the file, or without an address in it, the feature is off and
 // everything here leaves the game as it is. It is off too while P0003, P0004 or P0005 (no Uplay or Steam) is on.
 //
 //     [server]

@@ -332,7 +332,11 @@ impl Host {
     }
 
     fn drop_if_closed(&mut self, peer: Peer) {
-        if self.connections.get(&peer).is_some_and(|c| c.endpoint.closed()) {
+        let Some(connection) = self.connections.get(&peer) else { return };
+        if let Some(end) = connection.endpoint.end() {
+            if let Some(player) = connection.who.and_then(|id| self.services.players.get(&id)) {
+                println!("{} is gone: {end:?}", player.account.name);
+            }
             self.close(peer);
         }
     }
