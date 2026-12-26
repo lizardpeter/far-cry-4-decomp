@@ -105,4 +105,5 @@ def language(call):
 CASES = [{"name": RESET, "ret": "void", "imports": WIN, "check": folders},
          {"name": SUFFIX, "ret": "void", "imports": WIN,
           "same": [(lambda w, x=x: [path_cases.paths(w, s7=b"C:\\r", s9=b"C:\\q"), w.cstr(x)]) for x in (b"", b"x\\", b"My Games")], "check": folders},
+         {"name": SAVE, "ret": "u32", **LANGUAGE, "check": language},
          {"name": DETECT, "ret": "u32", **LANGUAGE, "check": language}]
