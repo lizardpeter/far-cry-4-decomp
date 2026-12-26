@@ -5,7 +5,7 @@ The x64 DLL checks CPUID and XCR0 at installation. Only functions compiled with 
 | Area | Changes | Scope |
 | --- | --- | --- |
 | P0153 | Merge unsigned depth values eight at a time and reduce each tile in registers during the final pass. | CPU occlusion jobs, including the single-buffer case where only tile ranges are needed. |
-| P0154 | Compute physics bounds over eight vertices per step. The ordered loop handles short inputs, nonstandard strides, NaNs and negative zero. | Havok vector arrays of at least 64 points and packed xyz arrays of at least 128 points use AVX2 when available. |
+| P0154 | Compute physics bounds over eight packed xyz vertices or four xyzw vertices per step. The ordered loop handles short inputs, nonstandard strides, NaNs and negative zero. | Havok vector arrays of at least 64 points and packed xyz arrays of at least 128 points use AVX2 when available. |
 | P0155 | Project the three axes together and test all three coordinates of a sphere against a box. | The two box transforms have different addition orders. The sphere bounds test includes contact, while the exact overlap test excludes tangency. |
 | P0151 | Two rows per matrix product on AVX2. Packed point, direction, inverse and quaternion conversions on all x64 CPUs. | Calls to the ten out-of-line matrix functions. Inlined copies inside the game are unchanged. |
 | P0152 | Four-lane quaternion and translation arithmetic. | Rigid transform composition and inverse. |

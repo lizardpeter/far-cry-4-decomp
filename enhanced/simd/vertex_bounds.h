@@ -44,42 +44,47 @@ inline Box Ordered(const Byte* p, int count, int stride) {
 }
 
 // Eight packed xyz points occupy three registers. With xyzw storage one
-// register holds two points. Use four independent pairs to break the min/max
+// register holds two points. Use two independent pairs to break the min/max
 // dependency chain. The strided xyz overload only guarantees twelve bytes.
 template<int Stride>
 __attribute__((target("avx2"))) inline Box Reduce(const Byte* p, int count) {
-    constexpr int groups = Stride == 12 ? 3 : 4, step = 32 * groups / Stride;
+    constexpr int groups = Stride == 12 ? 3 : 2, step = 32 * groups / Stride;
     Eight lo[groups], hi[groups];
     Bits special[groups] = {};
+    for (int i = 0; i < groups; ++i) {
+        lo[i] = Eight{} + __builtin_inff();
+        hi[i] = -lo[i];
+    }
     int n = 0;
     do {
 #ifdef __clang__
 #pragma clang loop unroll(full)
+#elif defined(__GNUC__)
+#pragma GCC unroll 4
 #endif
         for (int i = 0; i < groups; ++i) {
             Eight v;
             __builtin_memcpy(&v, p + (long long)n * Stride + i * 32, 32);
             // Reassociating extrema can change the winning NaN or signed zero.
             special[i] |= (Bits)(v != v) | (Bits)((Bits)v == 0x80000000u);
-            lo[i] = !n ? v : (lo[i] < v ? lo[i] : v);
-            hi[i] = !n ? v : (hi[i] > v ? hi[i] : v);
+            lo[i] = lo[i] < v ? lo[i] : v;
+            hi[i] = hi[i] > v ? hi[i] : v;
         }
         n += step;
     } while (n <= count - step);
-    Bits flags = special[0] | special[1] | special[2];
+    Bits flags = special[0] | special[1];
     if constexpr (Stride == 16) {
-        flags |= special[3];
         flags[3] = flags[7] = 0; // w is never returned
+    } else {
+        flags |= special[2];
     }
     if (__builtin_ia32_movmskps256((Eight)flags))
         return Stride == 16 ? OrderedVectors(p, count) : Ordered(p, count, Stride);
 
     Box result;
     if constexpr (Stride == 16) {
-        for (int i = 1; i < groups; ++i) {
-            lo[0] = lo[0] < lo[i] ? lo[0] : lo[i];
-            hi[0] = hi[0] > hi[i] ? hi[0] : hi[i];
-        }
+        lo[0] = lo[0] < lo[1] ? lo[0] : lo[1];
+        hi[0] = hi[0] > hi[1] ? hi[0] : hi[1];
         const Four a = __builtin_shufflevector(lo[0], lo[0], 0, 1, 2, 3);
         const Four b = __builtin_shufflevector(lo[0], lo[0], 4, 5, 6, 7);
         const Four c = __builtin_shufflevector(hi[0], hi[0], 0, 1, 2, 3);

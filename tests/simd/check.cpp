@@ -211,6 +211,13 @@ static void PhysicsBounds() {
                 std::memcpy(p + i * stride, &bits, 4);
             }
             verify();
+            // Exercise exceptional inputs independently. A negative zero must
+            // not hide a broken NaN check by already selecting the ordered loop.
+            for (int i = 0; i < n; ++i) {
+                const unsigned bits = i & 1 ? 0xff800000u : 0x7f800000u;
+                std::memcpy(p + i * stride, &bits, 4);
+            }
+            verify();
             const unsigned nan = 0x7fc12345u;
             std::memcpy(p + (n / 2) * stride + 4, &nan, 4);
             verify();
