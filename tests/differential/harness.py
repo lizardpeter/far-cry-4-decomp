@@ -255,13 +255,13 @@ class World:
 
 
 class Machine:
-    def __init__(self, build, originals, enhanced=False):
+    def __init__(self, build, originals, enhanced=False, *, enhanced_dir="enhanced"):
         """`enhanced`: the DLL of tools/build_enhanced.py in place of the reconstruction."""
         spec = next(b for b in tomllib.loads((ROOT / "target.toml").read_text())["build"] if b["id"] == build)
         exe = Path(originals) / f"{build}.exe"
         if hashlib.sha256(exe.read_bytes()).hexdigest() != spec["exe"]["sha256"]:
             sys.exit(f"{exe} is not the original in target.toml")
-        out = ROOT / "build" / build / ("enhanced" if enhanced else ".")
+        out = ROOT / "build" / build / (enhanced_dir if enhanced else ".")
         self.original, self.recon = Image(exe), Image(out / ("XINPUT9_1_0.dll" if enhanced else "recon.dll"))
         if enhanced:  # its slots hold the original's addresses already
             self.recon.exports = {r["name"]: int(r["va"], 16) for r in read_tsv(out / "symbols.tsv")}

@@ -162,23 +162,30 @@ static unsigned char* EmitJump(unsigned char* p, const void* target) {  // jmp [
     return p + 8;
 }
 
-static void Install(unsigned char* image) {
-    Simd::avx2 = Simd::HasAVX2();
-    if (image[0] != 'M' || image[1] != 'Z')
-        return EnhancedLog("FC64.dll has no PE header; nothing replaced");
+static bool Matches(unsigned char* image) {
+    if (image[0] != 'M' || image[1] != 'Z') {
+        EnhancedLog("FC64.dll has no PE header; nothing replaced");
+        return false;
+    }
     const unsigned char* pe = image + *(int*)(image + 0x3C);
     unsigned int timestamp = *(unsigned int*)(pe + 8), size = *(unsigned int*)(pe + 0x50);
     if (timestamp != fc4_timestamp || size != fc4_image_size) {
         EnhancedLog("this FC64.dll isn't the one this build is for; nothing replaced. Its time stamp:", timestamp);
-        return EnhancedLog("its image size:", size);
+        EnhancedLog("its image size:", size);
+        return false;
     }
     for (unsigned int i = 0; i < fc4_redirect_count; ++i)
         for (int k = 0; k < 16; ++k)
             if (image[fc4_redirects[i].rva + k] != fc4_redirects[i].expected[k]) {
                 EnhancedLog(fc4_redirects[i].name);
-                return EnhancedLog("has been changed by something else; nothing replaced. RVA:", fc4_redirects[i].rva);
+                EnhancedLog("has been changed by something else; nothing replaced. RVA:", fc4_redirects[i].rva);
+                return false;
             }
 
+    return true;
+}
+
+static void Install(unsigned char* image) {
     uint64 delta = (uint64)image - fc4_preferred_base;
     for (uint64* slot = fc4_slots_start; slot != fc4_slots_end; ++slot)
         *slot += delta;
@@ -194,7 +201,7 @@ static void Install(unsigned char* image) {
     // Per function: jump to the replacement (with a counter in front if asked for), then the moved original start.
     const unsigned int stride = 64;
     uint64 islandSize = (uint64)fc4_redirect_count * stride + 0x1000;
-    unsigned char* island = AllocateNear(image, size, islandSize);
+    unsigned char* island = AllocateNear(image, fc4_image_size, islandSize);
     if (!island)
         return EnhancedLog("no free memory near FC64.dll; nothing replaced");
     bool count = GetPrivateProfileIntW(L"enhanced", L"count_calls", 0, g_ini) != 0;
@@ -289,10 +296,18 @@ extern "C" int DllMain(void* self, unsigned long reason, void*) {
         g_log = CreateFileW(path, 0x40000000, 1, nullptr, 2, 0x80, nullptr);
         Join(g_ini, g_folder, L"fc4_enhanced.ini");
         LoadEnhancedSettings(g_ini);
-        if (GetPrivateProfileIntW(L"enhanced", L"enabled", 1, g_ini))
-            Install(image);
-        else
+        if (!GetPrivateProfileIntW(L"enhanced", L"enabled", 1, g_ini)) {
             EnhancedLog("switched off in fc4_enhanced.ini");
+            return 1;
+        }
+        if (!Matches(image))
+            return 1;
+        // The emulator calls replacements directly. Never install its test DLL.
+        if (!Simd::wide || !Simd::HasAVX2()) {
+            EnhancedLog("Enhanced requires AVX2 and OS support for YMM registers. Set [enhanced] enabled=0 to disable.");
+            return 0;
+        }
+        Install(image);
     } else if (reason == 0 && g_counts) {
         for (unsigned int i = 0; i < fc4_redirect_count; ++i)
             EnhancedLog(fc4_redirects[i].name, g_counts[i]);

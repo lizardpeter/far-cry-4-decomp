@@ -16,6 +16,7 @@ Every replaced function needs a case with a `check`; it can have several, in sev
 import argparse
 import importlib.util
 import struct
+import subprocess
 import sys
 from pathlib import Path
 
@@ -33,7 +34,13 @@ def main():
     ap.add_argument("-k", default="", help="only cases whose name contains this")
     ap.add_argument("--module", default="", help="only test files whose name contains this")
     opt = ap.parse_args()
-    m = Machine(opt.build, opt.originals, enhanced=True)
+    # Unicorn cannot execute YMM instructions. Keep the release DLL intact
+    # for the Windows and Vulkan jobs and exercise AVX2 on the host.
+    if not opt.k and not opt.module:
+        subprocess.run([sys.executable, ROOT / "tests/simd/run.py"], check=True)
+    subprocess.run([sys.executable, ROOT / "tools/build_enhanced.py", "--build", opt.build,
+                    "--originals", opt.originals, "--emulator"], check=True)
+    m = Machine(opt.build, opt.originals, enhanced=True, enhanced_dir="enhanced-emulator")
     cases, failed = {}, 0
     for path in sorted(Path(__file__).parent.glob("test_*.py")):
         if opt.module not in path.stem:
@@ -44,6 +51,9 @@ def main():
         for c in mod.CASES:
             cases.setdefault(c["name"], []).append(c)
     replaced = [r["name"] for r in read_tsv(ROOT / "build" / opt.build / "enhanced" / "redirects.tsv")]
+    emulated = {r["name"] for r in read_tsv(ROOT / "build" / opt.build / "enhanced-emulator" / "redirects.tsv")}
+    if emulated != set(replaced):
+        sys.exit(f"Emulator and production redirects differ: {emulated ^ set(replaced)}")
     for name in replaced:
         if not opt.module and name not in cases or name in cases and not any("check" in c for c in cases[name]):
             failed += 1

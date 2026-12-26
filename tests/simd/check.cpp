@@ -1,3 +1,4 @@
+#define FC4_SIMD_COMPARE 1
 #include <algorithm>
 #include "simd/occlusion.h"
 #include "simd/vertex_bounds.h"
@@ -144,9 +145,9 @@ static void VideoBlocks() {
         for (int j = 0; j < 64; ++j)
             coefficients[j] = i % 3 == 0 && j >= 8 ? 0 : static_cast<short>(rng());
         const int* weights = (i & 1 ? kIntraQuant : kInterQuant) + 64 * ((i / 2) % 16);
-        Simd::avx2 = false;
+        Simd::wide = false;
         Inverse(coefficients, weights, stock);
-        Simd::avx2 = true;
+        Simd::wide = true;
         Inverse(coefficients, weights, packed);
         assert(!std::memcmp(stock, packed, 64));
     }
@@ -233,7 +234,7 @@ int main() {
     Keyboard();
     std::puts("Baseline occlusion, physics bounds, transforms, keyboard and uploads passed");
     if (Simd::HasAVX2()) {
-        Simd::avx2 = true;
+        Simd::wide = true;
         DepthBuffers();
         PhysicsBounds();
         Math();

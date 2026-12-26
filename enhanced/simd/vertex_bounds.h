@@ -115,11 +115,11 @@ inline Box Vectors(const void* data, int count) {
         return {(Four)value, -(Four)value};
     }
     const auto* p = static_cast<const Byte*>(data);
-    return Simd::avx2 && count >= 64 ? Reduce<16>(p, count) : OrderedVectors(p, count);
+    return Simd::wide && count >= 64 ? Reduce<16>(p, count) : OrderedVectors(p, count);
 }
 
 inline Box Strided(const void* data, int count, int stride) {
     const auto* p = static_cast<const Byte*>(data);
-    return Simd::avx2 && stride == 12 && count >= 128 ? Reduce<12>(p, count) : Ordered(p, count, stride);
+    return Simd::wide && stride == 12 && count >= 128 ? Reduce<12>(p, count) : Ordered(p, count, stride);
 }
 } // namespace VertexBounds

@@ -38,7 +38,7 @@ def main():
     if make_only:
         return 0
     sources = [ROOT / "enhanced/video" / f"{n}.cpp" for n in ("bink1_video", "bink2_video", "bink_audio", "bink_file")]
-    subprocess.run([cxx, *flags, "-fsanitize=address,undefined", "-fno-sanitize-recover", include, ROOT / "tests/video/video_test.cpp",
+    subprocess.run([cxx, *flags, "-DFC4_SIMD_COMPARE", "-ffp-contract=off", "-fsanitize=address,undefined", "-fno-sanitize-recover", include, ROOT / "tests/video/video_test.cpp",
                     *sources, "-lm", "-o", build / "video_test"], check=True)
     return subprocess.run([build / "video_test", *arguments]).returncode
 

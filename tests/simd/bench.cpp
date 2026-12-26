@@ -1,6 +1,7 @@
 // Linux microbenchmarks. Run with python3 tests/simd/run.py --bench.
 // The reference for the matrix is the four-lane fallback. The pipeline test
 // compares transient slot selection only, without the lock or Vulkan driver.
+#define FC4_SIMD_COMPARE 1
 #include <algorithm>
 #include <ctime>
 #include <cstdio>
@@ -35,7 +36,7 @@ static void Measure(const char* label, int count, Work work) {
     for (int trial = 0; trial < 7; ++trial)
         for (int pass = 0; pass < 2; ++pass) {
             int mode = pass ^ (trial & 1);
-            Simd::avx2 = mode;
+            Simd::wide = mode;
             auto start = cpuNs();
             for (int i = 0; i < count; ++i) {
                 __asm__ volatile("" ::: "memory");
@@ -94,7 +95,7 @@ int main() {
     volatile unsigned slot;
     Measure("pipeline slot", 500000, [&](int i) {
         key[0] = i;
-        if (Simd::avx2)
+        if (Simd::wide)
             slot = PipelineSlot::Hash88(key) & 32767;
         else {
             unsigned long long hash = 14695981039346656037ull;

@@ -3,6 +3,8 @@
 `enhanced/` becomes one DLL, `XINPUT9_1_0.dll`, that goes in the game's `bin` folder next to the exe. Nothing on disk is
 changed, and deleting it restores the original. What it will contain is in [roadmap.md](roadmap.md).
 
+**CPU requirement** — Enhanced requires AVX2 and OS support for saving XMM and YMM state. If the startup check fails, the DLL logs the reason in `Saved/fc4_enhanced.log` and rejects loading before changing any game code. To disable enhancements, set `enabled=0` under `[enhanced]` in `fc4_enhanced.ini`. See [SIMD testing](simd.md).
+
     python3 tools/fetch_originals.py pc_proto originals --only exe
     python3 tools/build_enhanced.py
     python3 tests/enhanced/run.py

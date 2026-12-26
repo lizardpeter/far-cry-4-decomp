@@ -27,7 +27,8 @@ private:
     bool m_first;
     int m_ends[26];
     float m_steps[96];
-    float m_turn[kMostFrame][2], m_half[kMostFrame][2];  // e^(i*2pi*k/size), and e^(i*pi*k/(2*size))
+    unsigned short m_reverse[kMostFrame];
+    float m_turn[kMostFrame][2], m_half[kMostFrame][2];  // stage-local rotations and input rotations
     float m_block[kMostChannels][kMostFrame];
     float m_tail[kMostChannels][kMostFrame / 16];
     float m_samples[kMostChannels * kMostFrame];

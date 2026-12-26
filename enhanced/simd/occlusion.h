@@ -62,7 +62,7 @@ __attribute__((target("avx2"))) inline void Wide(const Word* a, const Word* b, W
 }
 
 inline void Run(const Word* a, const Word* b, Word* depth, Word* low, Word* high) {
-    if (!Simd::avx2)
+    if (!Simd::wide)
         return Scalar(a, b, depth, low, high);
     if (!b)
         return Wide<false, true>(depth, nullptr, depth, low, high);

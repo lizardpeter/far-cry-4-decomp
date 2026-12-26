@@ -102,10 +102,13 @@ static void Sound() {
     std::mt19937 random(7);
     static BinkAudio audio;
     Check(!audio.Start(44100, 0x6000), "sound of the older kind is refused");
-    bool bounded = true, length = true;
+    const bool compare = Simd::HasAVX2();
+    static BinkAudio reference;
+    bool bounded = true, length = true, identical = true;
     for (unsigned int kind : {0x3000u, 0x1000u})
         for (unsigned int rate : {48000u, 44100u, 32000u, 22050u, 11025u}) {
             audio.Start(rate, kind);
+            reference.Start(rate, kind);
             g_channels = audio.Channels();
             for (int round = 0; round < 40; ++round) {
                 unsigned int size = 8 + random() % 4000, want = audio.BlockFrames() * g_channels * 2 * (1 + random() % 3);
@@ -114,12 +117,25 @@ static void Sound() {
                     b = (unsigned char)random();
                 memcpy(packet.data(), &want, 4);
                 g_sound.clear();
+                Simd::wide = compare;
                 audio.Decode(packet.data(), size, Take, nullptr);
+                if (compare) {
+                    std::vector<float> result;
+                    result.swap(g_sound);
+                    Simd::wide = false;
+                    reference.Decode(packet.data(), size, Take, nullptr);
+                    identical = identical && result.size() == g_sound.size()
+                                && (result.empty() || !memcmp(result.data(), g_sound.data(), result.size() * sizeof(float)));
+                    Simd::wide = true;
+                    g_sound.swap(result);
+                }
                 length = length && g_sound.size() * 2 <= want;
                 for (float v : g_sound)
                     bounded = bounded && v >= -1 && v <= 1;
             }
         }
+    if (compare)
+        Check(identical, "AVX2 and scalar audio agree bit for bit across rates, channels and overlap");
     Check(length, "damaged sound isn't longer than it says");
     Check(bounded, "nor louder than there is");
 
@@ -161,10 +177,10 @@ int main(int count, char** arguments) {
         data.resize(fread(data.data(), 1, data.size(), in));
         fclose(in);
         int damaged;
-        Simd::avx2 = false;
+        Simd::wide = false;
         unsigned int sum = Pictures(data, damaged);
         if (Simd::HasAVX2()) {
-            Simd::avx2 = true;
+            Simd::wide = true;
             int error;
             Check(Pictures(data, error) == sum && !error, "AVX2 matches the baseline pictures");
         }

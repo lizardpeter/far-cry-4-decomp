@@ -100,7 +100,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build", default="pc_proto")
     ap.add_argument("--originals", default=str(ROOT / "originals"))
-    ap.add_argument("--with-src", action="store_true", help="also replace what src/ has reconstructed")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--emulator", action="store_true", help="test-only DLL for Unicorn, never installed")
+    mode.add_argument("--with-src", action="store_true", help="also replace what src/ has reconstructed")
     opt = ap.parse_args()
     spec = next(b for b in tomllib.loads((ROOT / "target.toml").read_text())["build"] if b["id"] == opt.build)
     exe = Path(opt.originals) / f"{opt.build}.exe"
@@ -110,6 +112,9 @@ def main():
     pe.parse_data_directories([1])
     base = pe.OPTIONAL_HEADER.ImageBase
     out = ROOT / "build" / opt.build / ("live" if opt.with_src else "enhanced")
+    if opt.emulator:
+        out = out.with_name("enhanced-emulator")
+        CFLAGS.append("-DFC4_SIMD_EMULATOR")
     (out / "obj").mkdir(parents=True, exist_ok=True)
 
     symbols, at = defaultdict(list), defaultdict(list)

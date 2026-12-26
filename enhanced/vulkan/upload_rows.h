@@ -26,13 +26,13 @@ inline void Copy(void* dest, const void* data, unsigned bytes, unsigned rows, un
         const Byte* slice = src + z * slicePitch;
         if (pitch == bytes || rows == 1)
             __builtin_memcpy(out, slice, plane);
-        else if (Simd::avx2 && bytes == 32)
+        else if (Simd::wide && bytes == 32)
             Padded<32>(out, slice, rows, pitch);
-        else if (Simd::avx2 && bytes == 64)
+        else if (Simd::wide && bytes == 64)
             Padded<64>(out, slice, rows, pitch);
-        else if (Simd::avx2 && bytes == 96)
+        else if (Simd::wide && bytes == 96)
             Padded<96>(out, slice, rows, pitch);
-        else if (Simd::avx2 && bytes == 128)
+        else if (Simd::wide && bytes == 128)
             Padded<128>(out, slice, rows, pitch);
         else
             for (unsigned row = 0; row < rows; ++row)

@@ -620,7 +620,7 @@ static bool Complete(GfxVkPipeline* pipeline) {
 static GfxVkPipeline** Find(const GfxVkPipelineKey* key) {
     const u32 mask = PIPELINE_TABLE - 1;
     static_assert(sizeof(*key) == 88);
-    u32 slot = (Simd::avx2 ? PipelineSlot::Hash88(key) : (u32)Hash(key, sizeof(*key))) & mask;
+    u32 slot = PipelineSlot::Hash88(key) & mask;
     while (s_pipelines[slot] && memcmp(&s_pipelines[slot]->description.key, key, sizeof(*key)))
         slot = (slot + 1) & mask;
     return &s_pipelines[slot];

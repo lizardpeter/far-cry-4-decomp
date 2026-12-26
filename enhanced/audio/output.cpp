@@ -30,7 +30,6 @@ public:
     enum { kChannels = 6, kBlocks = 3 };
     void Start(void* passed) {
         m_passed = passed;
-        m_mix = Simd::avx2 ? Downmix::MixAVX2 : Downmix::MixScalar;
         m_made = m_played = 0;
         m_at = 0;
         m_stream.Start(AudioStream::kSpeaker, this, nullptr, kChannels, "the game's sound");
@@ -63,7 +62,7 @@ private:
                 if (channels == kChannels)
                     memcpy(to, from, sizeof(float) * kChannels * count);
                 else
-                    m_mix(to, from, count);
+                    Downmix::MixAVX2(to, from, count);
                 to += channels * count;
                 frames -= count;
                 m_at += count;
@@ -83,7 +82,6 @@ private:
     float m_blocks[kBlocks][kSoundBlock * kChannels];
     unsigned int m_made, m_played;
     int m_at;
-    decltype(&Downmix::MixScalar) m_mix;
 };
 alignas(16) static unsigned char g_memory[sizeof(SoundOutput)];
 static SoundOutput* Output() { return (SoundOutput*)g_memory; }

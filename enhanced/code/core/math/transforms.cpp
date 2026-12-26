@@ -40,10 +40,12 @@ struct Axes {
 
 __attribute__((target("avx2"))) void ProductPairs(Matrix& out, const Matrix& a, const Matrix& b) {
     RowPair rows[4];
+#pragma GCC unroll 4
     for (int i = 0; i < 4; ++i) {
         const Four r = Row(a, i);
         rows[i] = __builtin_shufflevector(r, r, 0, 1, 2, 3, 0, 1, 2, 3);
     }
+#pragma GCC unroll 2
     for (int i = 0; i < 4; i += 2) {
         RowPair r;
         __builtin_memcpy(&r, &b.m[i], sizeof(r));
@@ -57,7 +59,7 @@ __attribute__((target("avx2"))) void ProductPairs(Matrix& out, const Matrix& a, 
 
 inline void Product(Matrix& out, const Matrix& a, const Matrix& b) {
     // Capture the axes before the first write so m *= m works on both paths.
-    if (Simd::avx2)
+    if (Simd::wide)
         return ProductPairs(out, a, b);
     const Four x = Row(a, 0), y = Row(a, 1), z = Row(a, 2), w = Row(a, 3);
     for (int i = 0; i < 4; ++i) {
@@ -67,12 +69,20 @@ inline void Product(Matrix& out, const Matrix& a, const Matrix& b) {
 }
 } // namespace
 
-template <> Matrix Matrix::operator*(const Matrix& mat) const {
+// Allow Clang to inline the paired product into both shipping entry points.
+#if defined(FC4_ENHANCED) && !defined(FC4_SIMD_EMULATOR)
+#define PRODUCT_TARGET __attribute__((target("avx2")))
+#else
+#define PRODUCT_TARGET
+#endif
+template <> PRODUCT_TARGET Matrix Matrix::operator*(const Matrix& mat) const {
     Matrix out;
     Product(out, *this, mat);
     return out;
 }
-template <> void Matrix::operator*=(const Matrix& mat) { Product(*this, *this, mat); }
+template <> PRODUCT_TARGET void Matrix::operator*=(const Matrix& mat) { Product(*this, *this, mat); }
+
+#undef PRODUCT_TARGET
 
 template <> Vec Matrix::TransformVector(const Vec& v) const { return XYZ(Direction(*this, v)); }
 template <> Vec Matrix::TransformPoint(const Vec& v) const { return XYZ(Direction(*this, v) + Row(*this, 3)); }

@@ -246,7 +246,7 @@ static Eight Transform(int c0, int c1, int c2, int c3, int c4, int c5, int c6, i
     return {{e0 + o0, e1 + o1, e2 + o2, e3 - o3, e3 + o3, e2 - o2, e1 - o1, e0 - o0}};
 }
 static void Inverse(const short* c, const int* quant, byte* out) {
-    if (Simd::avx2)
+    if (Simd::wide)
         return BinkInverse::Decode(c, quant, out);
     int rows[64];
     for (int x = 0; x < 8; ++x) {
