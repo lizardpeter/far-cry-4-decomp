@@ -60,9 +60,7 @@ long DirectInputKeyboard::UpdateDeviceState(uint32 frame) {
         m_isAcquired = false;
         return 0;
     }
-    for (uint32 key = 0; key < 256; ++key)
-        if (s_keys[key].Next(RawInput::GetChanges(key)))
-            keys[key] = 0x80;
+    RawInput::ReadKeyboard(s_keys, keys);
     for (Twin& twin : s_twins) {
         twin.isDown = keys[twin.key] != 0;
         if (!twin.hasBinding)

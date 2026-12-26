@@ -56,6 +56,8 @@ struct Switch {
     }
 };
 
+void ReadKeyboard(Switch* history, unsigned char* keys); // all 256 scan codes
+
 // Keys whose release was missed (on the lock screen, for one) are released. Call it when the game gets its focus back.
 void Resync();
 

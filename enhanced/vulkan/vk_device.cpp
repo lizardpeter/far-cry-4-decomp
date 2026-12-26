@@ -1,5 +1,6 @@
 // The Vulkan device: start-up, device memory, frames and the swap chain (vk_device.h, docs/vulkan.md).
 
+#include "vulkan/upload_rows.h"
 #include "vulkan/vk_platform.h"
 #include "vulkan/vk_device.h"
 #include "vulkan/vk_format.h"
@@ -643,11 +644,9 @@ bool GfxVkImage_Load(GfxVkImage* image, const GfxVkPixels* pixels) {
                 copy->imageExtent = GfxVkImage_LevelExtent(image, level);
                 const u32 rows = (copy->imageExtent.height + block.height - 1) / block.height;
                 const u32 rowBytes = (copy->imageExtent.width + block.width - 1) / block.width * block.bytes;
-                for (u32 z = 0; z < copy->imageExtent.depth; z++) {
-                    const u8* from = (const u8*)pixels->data + (u64)z * pixels->slicePitch;
-                    for (u32 row = 0; row < rows; row++, from += pixels->rowPitch, at += rowBytes)
-                        memcpy((u8*)space.data + at, from, rowBytes);
-                }
+                UploadRows::Copy((u8*)space.data + at, pixels->data, rowBytes, rows, copy->imageExtent.depth,
+                                 pixels->rowPitch, pixels->slicePitch);
+                at += (u64)rowBytes * rows * copy->imageExtent.depth;
                 if (count == 32 || (slice + 1 == image->arrayLayers && level + 1 == image->mipLevels)) {
                     vk.CmdCopyBufferToImage(batch->cmd, space.buffer, image->image,
                                             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, copies);

@@ -6,6 +6,7 @@
 #include "video/bink1_video.h"
 #include "video/bink1_tables.h"
 #include "video/bits.h"
+#include "video/inverse8.h"
 
 #ifndef VIDEO_DAMAGED
 #define VIDEO_DAMAGED() ((void)0)  // tests/video/make.cpp wants to know of everything that a good file doesn't have
@@ -245,6 +246,8 @@ static Eight Transform(int c0, int c1, int c2, int c3, int c4, int c5, int c6, i
     return {{e0 + o0, e1 + o1, e2 + o2, e3 - o3, e3 + o3, e2 - o2, e1 - o1, e0 - o0}};
 }
 static void Inverse(const short* c, const int* quant, byte* out) {
+    if (Simd::avx2)
+        return BinkInverse::Decode(c, quant, out);
     int rows[64];
     for (int x = 0; x < 8; ++x) {
         const short* p = c + x;
@@ -375,9 +378,18 @@ struct Bink1Video::PlaneDecoder {
     }
 
     void Put(byte* out, const byte* block, int size) {  // 8 or 16 pixels wide
-        for (int y = 0; y < size; ++y, out += to.stride)
-            for (int x = 0; x < size; ++x)
-                out[x] = size == 8 ? block[y * 8 + x] : block[y / 2 * 8 + x / 2];
+        using Pixels = byte __attribute__((vector_size(8)));
+        for (int y = 0; y < 8; ++y, block += 8) {
+            Pixels row;
+            __builtin_memcpy(&row, block, 8);
+            if (size == 8) {
+                __builtin_memcpy(out + y * to.stride, &row, 8);
+            } else {
+                const auto twice = __builtin_shufflevector(row, row, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7);
+                __builtin_memcpy(out + 2 * y * to.stride, &twice, 16);
+                __builtin_memcpy(out + (2 * y + 1) * to.stride, &twice, 16);
+            }
+        }
     }
     bool Runs(byte* block) {
         const byte* run = runs.Take(0);
@@ -499,8 +511,14 @@ struct Bink1Video::PlaneDecoder {
                         ReadResidue(bits, most, block);
                     } else if (kind == kInter)
                         Coefficients(interFirst, kInterQuant, block);
-                    for (int i = 0; i < 64; ++i)
-                        out[i / 8 * to.stride + i % 8] = (byte)(moved[i / 8 * from.stride + i % 8] + block[i]);
+                    for (int row = 0; row < 8; ++row) {
+                        using Pixels = byte __attribute__((vector_size(8)));
+                        Pixels prediction, residual;
+                        __builtin_memcpy(&prediction, moved + row * from.stride, 8);
+                        __builtin_memcpy(&residual, block + row * 8, 8);
+                        prediction += residual;
+                        __builtin_memcpy(out + row * to.stride, &prediction, 8);
+                    }
                     break;
                 }
                 default:

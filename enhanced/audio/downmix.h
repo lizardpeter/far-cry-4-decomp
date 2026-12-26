@@ -1,27 +1,13 @@
 #pragma once
 
+#include "simd/cpu.h"
+
 namespace Downmix {
 // What a stereo speaker gets of a block's six channels: XAudio2's own proportions (0.2945 for the front, and so on; they are
 // published with FAudio) times the 3.38844 that the original sets for devices with fewer than four channels. So the front
 // passes as it is and everything is as loud as it was.
 static const float kStereo[2][6] = {{0.99803f, 0, 0.70541f, 0.30804f, 0.85327f, 0.52367f},
                                     {0, 0.99803f, 0.70541f, 0.30804f, 0.52367f, 0.85327f}};
-
-// Check once at device creation. The freestanding DLL has no compiler CPU dispatch runtime.
-inline bool HasAVX2() {
-    unsigned a, b, c, d;
-    __asm__("cpuid" : "=a"(a), "=b"(b), "=c"(c), "=d"(d) : "a"(0), "c"(0));
-    if (a < 7)
-        return false;
-    __asm__("cpuid" : "=a"(a), "=b"(b), "=c"(c), "=d"(d) : "a"(1), "c"(0));
-    if ((c & 0x18000000) != 0x18000000) // AVX and OSXSAVE
-        return false;
-    __asm__("xgetbv" : "=a"(a), "=d"(d) : "c"(0));
-    if ((a & 6) != 6) // XMM and YMM state
-        return false;
-    __asm__("cpuid" : "=a"(a), "=b"(b), "=c"(c), "=d"(d) : "a"(7), "c"(0));
-    return (b & 32) != 0;
-}
 
 inline void MixScalar(float* to, const float* from, int frames) {
     for (; frames > 0; --frames, from += 6, to += 2)

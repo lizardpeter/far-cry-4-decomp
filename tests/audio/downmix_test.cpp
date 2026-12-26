@@ -19,7 +19,7 @@ static double Time(Mix mix, float* to, const float* from) {
 }
 
 int main() {
-    if (!Downmix::HasAVX2()) {
+    if (!Simd::HasAVX2()) {
         std::puts("AVX2 unavailable, skipping comparison");
         return 0;
     }

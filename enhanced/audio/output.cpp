@@ -30,7 +30,7 @@ public:
     enum { kChannels = 6, kBlocks = 3 };
     void Start(void* passed) {
         m_passed = passed;
-        m_mix = Downmix::HasAVX2() ? Downmix::MixAVX2 : Downmix::MixScalar;
+        m_mix = Simd::avx2 ? Downmix::MixAVX2 : Downmix::MixScalar;
         m_made = m_played = 0;
         m_at = 0;
         m_stream.Start(AudioStream::kSpeaker, this, nullptr, kChannels, "the game's sound");

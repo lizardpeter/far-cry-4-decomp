@@ -1,5 +1,6 @@
 // Device3D::CTexture and CSurface over Vulkan. Only the functions that speak to the graphics API are here: the rest of
 // CTexture (which view for which slice and level, references, the maps of views) stays the original's.
+#include "vulkan/upload_rows.h"
 #include "vulkan/engine/engine.h"
 #include "external/directxtex/directxtex.h"
 
@@ -476,13 +477,7 @@ void VulkanWriteTexture(GfxTextureObject* to, uint32 level, uint32 slice, const 
     GfxVkUpload upload;
     if (!GfxVkUpload_Alloc(static_cast<uint64>(rowSize) * rows * extent.depth, 16, &upload))
         return VulkanLogError("a texture's new contents");
-    unsigned char* out = static_cast<unsigned char*>(upload.data);
-    for (uint32 z = 0; z < extent.depth; ++z)
-        for (uint32 row = 0; row < rows; ++row, out += rowSize)
-            memcpy(out,
-                   static_cast<const unsigned char*>(data) + z * static_cast<uint64>(slicePitch) +
-                       row * static_cast<uint64>(rowPitch),
-                   rowSize);
+    UploadRows::Copy(upload.data, data, rowSize, rows, extent.depth, rowPitch, slicePitch);
     VkBufferImageCopy part = {};
     part.bufferOffset = upload.offset;
     part.imageSubresource = Layers(to->image, level, slice);

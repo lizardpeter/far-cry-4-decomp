@@ -1,3 +1,4 @@
+#include "input/key_batch.h"
 #include "input/raw_input.h"
 
 // Uses Windows only, so that tests/enhanced/native can run it without the game.
@@ -112,6 +113,11 @@ template <class T> static void StoreMotion(T& to, const Motion& m) {
 Motion GetMotion() { return LoadMotion(s_motion); }
 long long GetWheel() { return Load(s_wheel); }
 unsigned int GetChanges(unsigned int code) { return code < CODE_COUNT ? Load(s_changes[code]) : 0; }
+
+void ReadKeyboard(Switch* history, unsigned char* keys) {
+    AdvanceKeys(history, s_changes, keys);
+}
+
 long long GetEventCount() { return Load(s_eventCount); }
 
 GameMotion GetGameMotion() {

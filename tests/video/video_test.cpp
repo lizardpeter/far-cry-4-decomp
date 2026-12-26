@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "video/bink1_video.h"
+#include "simd/cpu.h"
 #include "video/bink2_video.h"
 #include "video/bink_audio.h"
 #include "video/bink_file.h"
@@ -160,7 +161,13 @@ int main(int count, char** arguments) {
         data.resize(fread(data.data(), 1, data.size(), in));
         fclose(in);
         int damaged;
+        Simd::avx2 = false;
         unsigned int sum = Pictures(data, damaged);
+        if (Simd::HasAVX2()) {
+            Simd::avx2 = true;
+            int error;
+            Check(Pictures(data, error) == sum && !error, "AVX2 matches the baseline pictures");
+        }
         printf("%s: %08x\n", arguments[i], sum);
         Check(!damaged && sum == strtoul(arguments[i + 1], nullptr, 16), "the pictures are those that the original library makes");
 

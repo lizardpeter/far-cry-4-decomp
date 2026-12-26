@@ -9,6 +9,7 @@
 // - what still isn't ready is made by the thread that draws, before anything else, and counted.
 
 #include "vulkan/vk_commands.h"
+#include "vulkan/pipeline_slot.h"
 #include "vulkan/vk_platform.h"
 
 enum {
@@ -33,7 +34,7 @@ static u64 Hash(const void* data, u64 size, u64 hash = kHashStart) {
     const u8* bytes = (const u8*)data;
     for (; size >= 4; size -= 4, bytes += 4) {
         u32 word;
-        memcpy(&word, bytes, 4);
+        __builtin_memcpy(&word, bytes, 4);
         hash = (hash ^ word) * 1099511628211ull;
         hash ^= hash >> 32;
     }
@@ -618,7 +619,8 @@ static bool Complete(GfxVkPipeline* pipeline) {
 
 static GfxVkPipeline** Find(const GfxVkPipelineKey* key) {
     const u32 mask = PIPELINE_TABLE - 1;
-    u32 slot = (u32)Hash(key, sizeof(*key)) & mask;
+    static_assert(sizeof(*key) == 88);
+    u32 slot = (Simd::avx2 ? PipelineSlot::Hash88(key) : (u32)Hash(key, sizeof(*key))) & mask;
     while (s_pipelines[slot] && memcmp(&s_pipelines[slot]->description.key, key, sizeof(*key)))
         slot = (slot + 1) & mask;
     return &s_pipelines[slot];

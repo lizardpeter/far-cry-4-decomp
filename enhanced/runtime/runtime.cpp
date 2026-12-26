@@ -6,6 +6,7 @@
 // made for is left alone, and then only the forwarding remains.
 #include "enhanced.h"
 #include "settings.h"
+#include "simd/cpu.h"
 #include "video/bink_api.h"
 
 using HANDLE = void*;
@@ -162,6 +163,7 @@ static unsigned char* EmitJump(unsigned char* p, const void* target) {  // jmp [
 }
 
 static void Install(unsigned char* image) {
+    Simd::avx2 = Simd::HasAVX2();
     if (image[0] != 'M' || image[1] != 'Z')
         return EnhancedLog("FC64.dll has no PE header; nothing replaced");
     const unsigned char* pe = image + *(int*)(image + 0x3C);
