@@ -1,8 +1,6 @@
 #include "online/online.h"
 #include "runtime/enhanced.h"
 
-extern "C" __declspec(dllimport) void* GetModuleHandleW(const wchar_t*);
-extern "C" __declspec(dllimport) unsigned long GetModuleFileNameW(void*, wchar_t*, unsigned long);
 extern "C" __declspec(dllimport) unsigned int GetPrivateProfileIntW(const wchar_t*, const wchar_t*, int, const wchar_t*);
 extern "C" __declspec(dllimport) unsigned long GetPrivateProfileStringW(const wchar_t* section, const wchar_t* key,
                                                                         const wchar_t* initial, wchar_t* out,
@@ -29,9 +27,9 @@ template <int N> static bool Read(char (&out)[N], const wchar_t* section, const 
 
 static bool Load() {
     wchar_t path[1040];
-    wchar_t* end = path + GetModuleFileNameW(GetModuleHandleW(L"FC64.dll"), path, 1000);
-    while (end > path && end[-1] != L'\\')
-        --end;
+    wchar_t* end = path;
+    for (const wchar_t* from = EnhancedFolder(); *from;)
+        *end++ = *from++;
     for (const wchar_t* file = L"fc4_online.ini"; (*end++ = *file++);) {
     }
     if (!Read(g_online.address, L"server", L"address", L"", path) || !g_online.address[0])

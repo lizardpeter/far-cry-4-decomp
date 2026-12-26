@@ -20,7 +20,7 @@ at the start of each. If any check fails, it replaces nothing. The Uplay and Ste
 thunks go to in-process stubs, so no client and no `distribution.steam` is needed and the shipped Uplay loader is never
 called.
 
-| File in the game's `bin` | |
+| File in the game's `Saved` ([saved.md](saved.md)) | |
 |---|---|
 | `fc4_enhanced.log` | written at every start: what was replaced, or why nothing was |
 | `fc4_enhanced.ini` | written at the first start with every setting, its range and its default (`enhanced/runtime/settings.h`). `[enhanced] enabled=0` turns everything off, `[patches] P0001=0` one patch, `[enhanced] count_calls=1` logs how often each replacement ran |
@@ -76,7 +76,7 @@ live, 1,585 functions at the last count. The open-source libraries aren't in it.
 
 ## Commands
 
-For testing. With `commands=1` under `[settings]`, the game runs the lines of `fc4_command.txt` in its `bin` folder at the start of a frame
+For testing. With `commands=1` under `[settings]`, the game runs the lines of `fc4_command.txt` in its `Saved` folder at the start of a frame
 and deletes the file. Results and errors go to `fc4_enhanced.log`. Write the file under another name and rename it, so that the game
 doesn't read half of it.
 
@@ -120,7 +120,7 @@ As the player, with `--with-src`, in the first mission:
 
 Walking, crouching, firing and reloading work. So does a match of two copies
 through the project's own server ([online.md](online.md)). Sound plays, and players hear each other
-([audio.md](audio.md)). The campaign saves and is continued from its save, as files in `Documents\My Games\Far Cry 4\<player>\Saves`
+([audio.md](audio.md)). The campaign saves and is continued from its save, as files in `Saved\<player>\Saves`
 (P0005: the game leaves saves to Uplay alone, and without it the first one crashed, B0254). Vehicles, scopes, enemies, Vulkan and Reflex are
 unchecked. One start in about fifteen stayed black for the 90 seconds it was
 watched, before the pacer's wait was taken out of the loading budget ([frame-rate.md](frame-rate.md)); it hasn't come back,

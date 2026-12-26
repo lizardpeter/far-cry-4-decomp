@@ -29,3 +29,41 @@ void CNomadPath::DetermineExePath(char* path) {
     }
     RemoveFileSpec(path);
 }
+
+FC4_WINAPI int MessageBoxW(void* window, const wchar_t* text, const wchar_t* title, uint32 type);
+
+// P0133. 180078C30
+// Both of the user's folders, Documents and AppData\Local, are <game>\Saved.
+void CNomadPath::ResetWithPath_Native(const char*) {
+    uint32 length = m_mainPath.Length();
+    if (length && m_mainPath[length - 1] != '\\' && m_mainPath[length - 1] != '/')
+        m_mainPath += "\\";
+    m_dataPath = m_mainPath + "data_win32\\";
+    SetGenericDataPath((m_mainPath + "data\\").m_container.CStr());
+    m_outputPath = m_mainPath + "Output\\x86-x64\\";
+    char saved[1024];
+    if (!WideToUtf8((const unsigned short*)EnhancedFolder(), saved))
+        EnhancedLog("files: the path of the folder Saved is too long");
+    saved[strlen(saved) - 1] = 0;  // SetPersonalPathGameSuffix adds it again
+    m_personalPathRoot = saved;
+    m_personalApplicationDataPathRoot = saved;
+    SetPersonalPathGameSuffix("");
+    static bool isTold;
+    if (!EnhancedCanSave() && !isTold) {
+        isTold = true;
+        MessageBoxW(nullptr,
+                    L"Windows doesn't let the game write to its own folder, so nothing can be saved: no settings and no "
+                    L"progress.\n\nMove the game to a folder of yours, outside of Program Files.",
+                    L"Far Cry 4", 0x30 /* a warning */);
+    }
+}
+
+// P0133. 180072440
+// The game asks for "My Games\Far Cry 4\<player>\": in a folder of the game's own that is only <player>.
+void CNomadPath::SetPersonalPathGameSuffix(const char* suffix) {
+    static const char kShared[] = "My Games\\Far Cry 4\\";
+    if (!strncmp(suffix, kShared, sizeof(kShared) - 1))
+        suffix += sizeof(kShared) - 1;
+    m_personalPath = m_personalPathRoot + "\\" + suffix;
+    m_personalApplicationDataPath = m_personalApplicationDataPathRoot + "\\" + suffix;
+}

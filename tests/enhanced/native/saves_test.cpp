@@ -1,7 +1,8 @@
 // enhanced/files/saves.cpp on a real Windows: the steps CFCXStorageDevice_Uplay takes to list, write, read and remove a
-// save. Makes a folder for a player of its own under Documents\My Games\Far Cry 4 and removes what it made in it.
+// save. They go to a folder Saved in the current directory.
 #include "fc4_win32_file.h"
 
+FC4_WINAPI int CreateDirectoryW(const unsigned short* name, void* security);
 FC4_WINAPI void ExitProcess(uint32 code);
 FC4_WINAPI void* GetStdHandle(uint32 which);
 struct SaveGame {
@@ -25,6 +26,7 @@ int UPLAY_SAVE_Close(uint32);
 int UPLAY_SAVE_Remove(uint32, void*);
 const char* UPLAY_USER_GetUsernameUtf8() { return "fc4 saves test \xC3\xAB \xD0\x96"; }
 }
+const wchar_t* EnhancedFolder() { return L"Saved\\"; }
 static int g_failures;
 static void Print(const char* text) {
     uint32 written, length = 0;
@@ -78,6 +80,7 @@ static bool Load(uint32 slot, unsigned char seed, uint32 size) {
 }
 
 extern "C" void Main() {
+    CreateDirectoryW((const unsigned short*)L"Saved", nullptr);
     Check(!UPLAY_HasOverlappedOperationCompleted(g_operation), "nothing is over that never began");
     SaveList* list = List();
     Check(list && list->count == 0, "a new player has a list, and nothing in it");

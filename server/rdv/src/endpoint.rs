@@ -17,6 +17,18 @@ const MAX_QUEUED: usize = 1024;
 /// The client gives up a silent peer after 60 s and pings every 10 s.
 const SILENCE: Duration = Duration::from_secs(60);
 
+/// Why a connection ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum End {
+    /// the client said so
+    Left,
+    Silent,
+    /// it is there, but doesn't acknowledge
+    Deaf,
+    /// what it sends or asks for can't be handled
+    Broken,
+}
+
 struct Sent {
     packet: Packet,
     due: Instant,
@@ -40,7 +52,7 @@ pub struct Endpoint {
     waiting: VecDeque<Packet>,
     sent: BTreeMap<u16, Sent>,
     last_heard: Instant,
-    closed: bool,
+    end: Option<End>,
 }
 
 impl Endpoint {
@@ -61,12 +73,12 @@ impl Endpoint {
             waiting: VecDeque::new(),
             sent: BTreeMap::new(),
             last_heard: now,
-            closed: false,
+            end: None,
         }
     }
 
-    pub fn closed(&self) -> bool {
-        self.closed
+    pub fn end(&self) -> Option<End> {
+        self.end
     }
 
     fn stamp(&self, mut packet: Packet) -> Packet {
@@ -82,7 +94,7 @@ impl Endpoint {
 
     /// Takes in a packet. Whole messages go to `messages`, packets to send to `out`.
     pub fn receive(&mut self, packet: Packet, now: Instant, messages: &mut Vec<Vec<u8>>, out: &mut Vec<Packet>) {
-        if self.closed || packet.signature != self.signature || packet.session != self.client_session {
+        if self.end.is_some() || packet.signature != self.signature || packet.session != self.client_session {
             return;
         }
         self.last_heard = now;
@@ -100,7 +112,7 @@ impl Endpoint {
             out.push(self.stamp(Packet::reply(&packet, ACK)));
         }
         match packet.kind {
-            Kind::Disconnect => self.closed = true,
+            Kind::Disconnect => self.end = Some(End::Left),
             Kind::Data if packet.has(RELIABLE) && distance < MAX_AHEAD => {
                 self.ahead.entry(packet.sequence).or_insert(packet);
                 while let Some(next) = self.ahead.remove(&self.next_in) {
@@ -117,7 +129,7 @@ impl Endpoint {
         if packet.fragment != 0 && packet.fragment != self.next_fragment
             || self.partial.len() + packet.payload.len() > MAX_MESSAGE
         {
-            self.closed = true; // the reliable stream can't continue from here
+            self.end = Some(End::Broken); // the reliable stream can't continue from here
             return;
         }
         self.partial.extend(packet.payload);
@@ -132,7 +144,7 @@ impl Endpoint {
     pub fn send(&mut self, message: &[u8], now: Instant, out: &mut Vec<Packet>) {
         let count = message.len().div_ceil(FRAGMENT);
         if self.waiting.len() + count > MAX_QUEUED {
-            self.closed = true; // it asks without reading the answers
+            self.end = Some(End::Broken); // it asks without reading the answers
             return;
         }
         let mut number = 0u8;
@@ -167,11 +179,11 @@ impl Endpoint {
     /// Sends again what wasn't acknowledged in time, and gives up a client that is gone.
     pub fn tick(&mut self, now: Instant, out: &mut Vec<Packet>) {
         if now.duration_since(self.last_heard) > SILENCE {
-            self.closed = true;
+            self.end = Some(End::Silent);
         }
         for sent in self.sent.values_mut().filter(|s| s.due <= now) {
             if sent.tries >= MAX_TRIES {
-                self.closed = true;
+                self.end = Some(End::Deaf);
                 return;
             }
             sent.tries += 1;
@@ -229,6 +241,6 @@ mod tests {
         for i in 0..200 {
             e.tick(now + Duration::from_secs(1 + i), &mut out);
         }
-        assert!(e.closed());
+        assert_eq!(e.end(), Some(End::Deaf));
     }
 }

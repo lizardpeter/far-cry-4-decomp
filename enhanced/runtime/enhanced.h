@@ -11,8 +11,10 @@
 // Whether a patch of records/patches.tsv is on in fc4_enhanced.ini, as all are unless they are switched off there.
 bool EnhancedPatchOn(const wchar_t* patch);
 
-// A line in fc4_enhanced.log, next to the game's exe.
+// A line in fc4_enhanced.log, in EnhancedFolder().
 void EnhancedLog(const char* text);
 void EnhancedLog(const char* text, uint64 hex);
-// The folder of this DLL, with a backslash at its end.
+// <game>\Saved, with a backslash at its end: the one folder for everything the game keeps. Nothing is written anywhere else on the PC (docs/saved.md).
 const wchar_t* EnhancedFolder();
+// Whether that folder can be written to.
+bool EnhancedCanSave();

@@ -1,9 +1,9 @@
-// Part of P0005: the campaign's saves without Uplay, as files in the player's own folder.
+// Part of P0005: the campaign's saves without Uplay, as files in the game's folder.
 //
 // The PC game keeps its saves with Uplay alone (CFCXStorageDevice_Uplay, 1814980A0 and around): it asks for the list,
 // opens a save by its number, reads or writes it whole, names it and closes it, and looks every frame whether the last
 // step is over. Without a list the first save crashed it (B0254). Here every step is over when it returns, and a save is
-// the file <Documents>\My Games\Far Cry 4\<player>\Saves\<name>, next to the player's GamerProfile.xml. It is written
+// the file <game>\Saved\<player>\Saves\<name>, next to the player's GamerProfile.xml. It is written
 // beside the old one and takes its place in one step, so that a crash in between leaves the old one.
 #include "files/widepath.h"
 #include "runtime/enhanced.h"
@@ -71,15 +71,13 @@ struct Path {
 
 // The folder with a \ behind it, made if needed.
 bool Folder(Path& path) {
-    if (SHGetFolderPathW(nullptr, 5 /* CSIDL_PERSONAL */, nullptr, 0, path.text) != 0)
-        return false;
-    while (path.text[path.length])
-        ++path.length;
-    const char* parts[] = {"\\My Games", "\\Far Cry 4", "\\", UPLAY_USER_GetUsernameUtf8(), "\\Saves"};
+    for (const wchar_t* from = EnhancedFolder(); *from && path.length < kRoom - 1;)
+        path.text[path.length++] = *from++;
+    path.text[path.length] = 0;
+    const char* parts[] = {UPLAY_USER_GetUsernameUtf8(), "\\Saves"};
     for (const char* part : parts) {
         path.Add(part);
-        if (part[1])
-            CreateDirectoryW(path.text, nullptr);
+        CreateDirectoryW(path.text, nullptr);
     }
     path.Add("\\");
     return path.length < kRoom;
