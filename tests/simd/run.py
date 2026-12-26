@@ -10,7 +10,7 @@ out = root / "build" / "simd"
 
 
 def run(name, *extra):
-    subprocess.run([os.environ.get("CXX", "g++"), "-std=c++17", "-O2", "-ffp-contract=off", "-Wall", "-Wextra",
+    subprocess.run([os.environ.get("CXX", "g++"), "-std=c++17", "-O2", "-UNDEBUG", "-ffp-contract=off", "-Wall", "-Wextra",
                     f"-I{here / 'host'}", f"-I{root / 'enhanced'}", f"-I{root / 'include'}",
                     here / f"{name}.cpp", *extra, "-o", out / name], check=True)
     subprocess.run([out / name], check=True)

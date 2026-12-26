@@ -13,7 +13,7 @@ The x64 DLL checks CPUID and XCR0 at installation. Only functions compiled with 
 
 ## Checking a change
 
-Run `python3 tests/simd/run.py --bench` on Linux x64 with g++. It compares the enhanced transforms with the stock headers, tests padded and tightly packed uploads, checks input counter wraparound and tests the in-memory table and video blocks. The correctness build uses ASan and UBSan. The separate timing build reports the median of seven runs with alternating measurement order. Its baseline is the fallback in the enhanced build. The slot test times just the indexing calculation. The upload test is a CPU copy to normal memory. Neither includes driver or GPU work.
+Run `python3 tests/simd/run.py --bench` on Linux x64 with g++. It compares the enhanced transforms with the stock headers, tests padded and tightly packed uploads, checks input counter wraparound and tests the in-memory table and video blocks. The correctness build uses ASan and UBSan. The separate timing build reports median thread CPU time over seven runs with alternating measurement order. Its baseline is the fallback in the enhanced build. The slot test times just the indexing calculation. The upload test is a CPU copy to normal memory. Neither includes driver or GPU work.
 
 Run `python3 tests/video/run.py` for decoded picture checksums and damaged streams, and `python3 tests/audio/run.py` for stereo mix and voice tests. The enhanced DLL suite includes `tests/enhanced/test_simd_transforms.py` for comparison against the original PC prototype. The emulator exercises the baseline path. Use the native tests for AVX2.
 
