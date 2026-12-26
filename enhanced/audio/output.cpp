@@ -61,8 +61,10 @@ private:
                 const float* from = m_blocks[m_played % kBlocks] + m_at * kChannels;
                 if (channels == kChannels)
                     memcpy(to, from, sizeof(float) * kChannels * count);
-                else
+                else if constexpr (Simd::wide)
                     Downmix::MixAVX2(to, from, count);
+                else
+                    Downmix::MixScalar(to, from, count);
                 to += channels * count;
                 frames -= count;
                 m_at += count;
