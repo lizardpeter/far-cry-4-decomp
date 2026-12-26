@@ -20,6 +20,9 @@ def main():
     out = ROOT / "build" / "audio"
     out.mkdir(parents=True, exist_ok=True)
     cc, cxx = (shutil.which(a) or shutil.which(b) for a, b in (("gcc", "clang"), ("g++", "clang++")))
+    subprocess.run([cxx, "-std=c++17", "-O2", "-ffp-contract=off", "-Wall", "-Werror", "-fsanitize=address,undefined",
+                    f"-I{ROOT / 'enhanced'}", ROOT / "tests/audio/downmix_test.cpp", "-o", out / "downmix_test"], check=True)
+    subprocess.run([out / "downmix_test"], check=True)
     lib = tomllib.loads((OPUS / "build.toml").read_text())
     flags = [f.replace("$HERE", str(OPUS)) for f in lib["flags"]] + ["-g", "-w", "-fsanitize=address,undefined"]
 

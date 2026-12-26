@@ -2,6 +2,7 @@
 // original's is XAudio2 2.7, which needs the DirectX package of 2010 and falls silent for good when the speaker it began
 // with is unplugged. P0131 keeps the object and what the library sees of it, and plays the blocks through WASAPI.
 #include "audio/stream.h"
+#include "audio/downmix.h"
 #include "runtime/enhanced.h"
 #include "runtime/lock.h"
 
@@ -24,17 +25,12 @@ inline void* operator new(size_t, void* at) { return at; }
 
 const unsigned int kNotThisKind = 0x8000E001;
 
-// What a stereo speaker gets of a block's six channels: XAudio2's own proportions (0.2945 for the front, and so on; they are
-// published with FAudio) times the 3.38844 that the original sets for devices with fewer than four channels. So the front
-// passes as it is and everything is as loud as it was.
-static const float kStereo[2][6] = {{0.99803f, 0, 0.70541f, 0.30804f, 0.85327f, 0.52367f},
-                                    {0, 0.99803f, 0.70541f, 0.30804f, 0.52367f, 0.85327f}};
-
 class SoundOutput : StreamUser {
 public:
     enum { kChannels = 6, kBlocks = 3 };
     void Start(void* passed) {
         m_passed = passed;
+        m_mix = Downmix::HasAVX2() ? Downmix::MixAVX2 : Downmix::MixScalar;
         m_made = m_played = 0;
         m_at = 0;
         m_stream.Start(AudioStream::kSpeaker, this, nullptr, kChannels, "the game's sound");
@@ -56,22 +52,22 @@ private:
     void Render(float* to, int frames, int channels) override {
         {
             Lock lock(m_lock);
-            for (int i = 0; i < frames; ++i, to += channels) {
+            while (frames > 0) {
                 if (m_made == m_played) {
-                    memset(to, 0, sizeof(float) * channels * (frames - i));
+                    memset(to, 0, sizeof(float) * channels * frames);
                     break;
                 }
+                const int remaining = kSoundBlock - m_at;
+                const int count = frames < remaining ? frames : remaining;
                 const float* from = m_blocks[m_played % kBlocks] + m_at * kChannels;
                 if (channels == kChannels)
-                    memcpy(to, from, sizeof(float) * kChannels);
+                    memcpy(to, from, sizeof(float) * kChannels * count);
                 else
-                    for (int c = 0; c < 2; ++c) {
-                        float v = 0;
-                        for (int k = 0; k < kChannels; ++k)
-                            v += kStereo[c][k] * from[k];
-                        to[c] = v;
-                    }
-                if (++m_at == kSoundBlock) {
+                    m_mix(to, from, count);
+                to += channels * count;
+                frames -= count;
+                m_at += count;
+                if (m_at == kSoundBlock) {
                     m_at = 0;
                     ++m_played;
                 }
@@ -87,6 +83,7 @@ private:
     float m_blocks[kBlocks][kSoundBlock * kChannels];
     unsigned int m_made, m_played;
     int m_at;
+    decltype(&Downmix::MixScalar) m_mix;
 };
 alignas(16) static unsigned char g_memory[sizeof(SoundOutput)];
 static SoundOutput* Output() { return (SoundOutput*)g_memory; }
