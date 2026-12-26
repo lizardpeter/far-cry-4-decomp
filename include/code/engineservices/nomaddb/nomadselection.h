@@ -6,6 +6,8 @@
 
 class CNomadSelection {
 public:
+    DUNIA_NEW
+
     struct SSelection {
         const char* m_prefix;
         const char* m_unlistedError;
@@ -20,7 +22,7 @@ public:
 
 protected:
     CNomadSelection();
-    virtual ~CNomadSelection() {}
+    virtual ~CNomadSelection() {;}  // Keep the vtable store on destruction.
 
 private:
     ndHashMap<CStringID, SSelection> m_selections;

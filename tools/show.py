@@ -29,17 +29,18 @@ ROOT = Path(__file__).resolve().parents[1]
 signal.signal(signal.SIGPIPE, signal.SIG_DFL)
 sys.path.insert(0, str(ROOT / "tools"))
 from tables import read_tsv  # noqa: E402
+from ghidra.publish import safe  # noqa: E402
 
 PC, X360 = ROOT / "analysis/pc_proto", ROOT / "analysis/x360_release"
 DISASM = ROOT / "build/disasm"
 
 
 def functions():
-    f = {r["va"]: r for r in read_tsv(PC / "functions.tsv")}
-    link = {}
-    for r in read_tsv(PC / "match/symbols.tsv"):
-        link.setdefault(r["va"], r)
-    return f, link
+    return {r["va"]: r for r in read_tsv(PC / "functions.tsv")}
+
+
+def symbols():
+    return read_tsv(PC / "match/symbols.tsv")
 
 
 def unpack():
@@ -67,48 +68,65 @@ def block(path, mark, va):
 
 
 def group(row, link):
-    sys.path.insert(0, str(ROOT / "tools/ghidra"))
-    from publish import safe
     src = row["source"] or link.get("source", "")
     if src:
         return safe(src)
     for r in read_tsv(PC / "map/publics.tsv"):
-        if r["va"] == row["va"] and "f" in r["flags"] and r["lib"]:
-            return safe(f"_lib/{r['lib']}/{Path(r['obj']).stem}".lower())
+        if r["va"] == row["va"] and "f" in r["flags"]:
+            if r["lib"]:
+                return safe(f"_lib/{r['lib']}/{Path(r['obj']).stem}".lower())
+            break  # publish.py only considers the first MAP function here
     return f"_unattributed/{row['va'][:-4]}0000"
 
 
 def show_fn(what, x360):
-    f, link = functions()
+    f = functions()
+    primary, selected = {}, defaultdict(list)
+    for l in symbols():
+        va = l["va"]
+        primary.setdefault(va, l)  # publish.py groups the PC body by the first match
+        if l["ref_name"] == what:
+            selected[va].append(l)
     if re.fullmatch(r"[0-9A-Fa-f]{8,9}", what):
         vas = [what.upper()]
     else:
-        vas = [va for va, r in link.items() if r["ref_name"] == what]
-        parts = what.split("::")
-        head = "?" + "@".join(reversed(parts)) + "@"
-        vas += [va for va, r in f.items() if r["name"].startswith(head) and va not in vas]
+        head = "?" + "@".join(reversed(what.split("::"))) + "@"
+        vas = list(selected)
+        vas += [va for va, r in f.items() if r["name"].startswith(head) and va not in selected]
     if not vas:
         sys.exit(f"no PC function {what}")
-    params = {r["va"]: r["params"] for r in read_tsv(X360 / "pdb/params.tsv")}
+    for va in vas:
+        if not selected[va] and va in primary:
+            selected[va].append(primary[va])
+    ref_vas = {l["ref_va"] for va in vas for l in selected[va]}
+    params = {r["va"]: r["params"] for r in read_tsv(X360 / "pdb/params.tsv") if r["va"] in ref_vas}
+    if x360:
+        # Xbox 360 can fold a different set of functions at the reference address.
+        sources = {r["va"]: r["source"] for r in read_tsv(X360 / "functions.tsv") if r["va"] in ref_vas}
     unpack()
     for va in vas:
-        r, l = f.get(va), link.get(va, {})
+        r = f.get(va)
         if not r:
             print(f"{va}: not a function start")
             continue
-        g = group(r, l)
-        print(f"=== {va}  {r['name']}\n    {l.get('ref_name', '')}  {r['source']}:{r['line']}  size {r['size']}")
-        if l:
+        g = group(r, primary.get(va, {}))
+        refs = selected[va]
+        print(f"=== {va}  {r['name']}")
+        if not refs:
+            print(f"    {r['source']}:{r['line']}  size {r['size']}")
+        for l in refs:
+            print(f"    {l['ref_name']}  {l['source']}:{l['line']}  size {r['size']}")
             print(f"    x360_release {l['ref_va']}  params: {params.get(l['ref_va'], '(not recorded)')}")
         print("--- pseudocode\n" + block(PC / "pseudocode" / f"{g}.c", "//", va))
         print("--- disassembly\n" + re.sub(r"(?m)^(  [0-9A-F]{9})  [0-9A-F]+ +", r"\1  ", block(DISASM / f"{g}.asm", ";", va)))
-        if x360 and l:
+        if not x360:
+            continue
+        for l in refs:
             for build in ("x360_release", "x360_master"):
                 src = ROOT / "analysis" / build / "pseudocode"
-                sys.path.insert(0, str(ROOT / "tools/ghidra"))
-                from publish import safe
                 if build == "x360_release" and src.exists():
-                    text = block(src / f"{safe(l['source'])}.c", "//", l["ref_va"])
+                    source = sources.get(l["ref_va"], l["source"]) or f"_unattributed/{l['ref_va'][:-4]}0000"
+                    text = block(src / f"{safe(source)}.c", "//", l["ref_va"])
                 else:
                     text = ""
                     path = src / f"{safe(l['source'])}.c"
@@ -127,12 +145,16 @@ def main():
         sys.exit(__doc__)
     cmd, what = args[0], args[1:]
     if cmd == "file":
-        f, link = functions()
+        f = functions()
+        by_source = defaultdict(list)
+        for l in symbols():
+            if l["source"] in what:
+                by_source[l["source"]].append((int(l["line"] or 0), l["va"], l))
         calls = defaultdict(set)
         for r in read_tsv(PC / "ghidra/callgraph.tsv"):
             calls[r["caller"]].add(r["callee"])
         for src in what:
-            rows = [(int(l["line"] or 0), va, l) for va, l in link.items() if l["source"] == src]
+            rows = by_source[src]
             have = {l["ref_va"] for _, _, l in rows}
             print(f"== {src}: {len(rows)} functions in the PC prototype")
             for line, va, l in sorted(rows, key=lambda r: r[:2]):
@@ -146,7 +168,7 @@ def main():
         for w in what:
             show_fn(w, "--x360" in sys.argv)
     elif cmd == "find":
-        f, link = functions()
+        f = functions()
         for va, r in f.items():
             if any(w.lower() in (r["name"] + " " + r["source"]).lower() for w in what):
                 print(va, r["size"], r["name"][:170], r["source"], r["line"])
@@ -182,7 +204,7 @@ def main():
                     break
                 print(f"  +{8 * i:03X}  {target:09X}  " + " | ".join(names[:3])[:200] + (" ..." if len(names) > 3 else ""))
     elif cmd == "callers":
-        f, _ = functions()
+        f = functions()
         want = {w.upper() for w in what}
         for va in sorted({r["caller"] for r in read_tsv(PC / "ghidra/callgraph.tsv") if r["callee"] in want}):
             print(va, f.get(va, {}).get("name", "")[:150], f.get(va, {}).get("source", ""))

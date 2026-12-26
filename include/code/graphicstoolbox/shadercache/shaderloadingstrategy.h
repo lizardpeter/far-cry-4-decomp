@@ -1,11 +1,15 @@
 // How the shader cache gets the bytes of a compiled shader: at once from the shader archive, or streamed.
 #pragma once
+#include "fc4_emit.h"
+#include "code/core/mem/dunianew.h"
 #include "code/core/streaming/streamingrequest.h"
 #include "code/graphicstoolbox/datablob.h"
 #include "external/gear/container/rbtree.h"
 
 class CShaderLoadingStrategy {
 public:
+    DUNIA_NEW
+
     struct SFileRequest {
         CDataBlob m_data;
     };
@@ -34,6 +38,10 @@ FC4_SIZE(CShaderLoadingStrategySynchronous, 0x10);
 
 class CShaderLoadingStrategySynchronousArchive : public CShaderLoadingStrategySynchronous {
 public:
+    // Emit the concrete vtable and its deleting destructor (18014DD20), folded with the abstract base's.
+#ifndef FC4_ENHANCED
+    FC4_EMIT __forceinline CShaderLoadingStrategySynchronousArchive() {}
+#endif
     virtual SFileRequest* LoadFile(const char* filename);
 };
 

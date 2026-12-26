@@ -6,6 +6,8 @@
 
 class CNomadArchiveManager {
 public:
+    DUNIA_NEW
+
     enum eArchiveType {
         eArchiveTypeDevPatch,
         eArchiveTypeLocDevPatch,

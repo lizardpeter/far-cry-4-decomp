@@ -16,6 +16,7 @@ public:
 
 class XmlParser : public IXmlParser {
 public:
+    DUNIA_NEW
     ~XmlParser() override;
     XmlNodeRef parse(const char* fileName, const char* name) override;
     XmlNodeRef parse(IFile* file, const char* name, bool) override;

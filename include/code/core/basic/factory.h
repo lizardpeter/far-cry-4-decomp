@@ -10,6 +10,8 @@ template <class A, class B> class SacPair;
 
 template <class Base, class Lock> class CFactory {
 public:
+    DUNIA_NEW
+
     using Instantiate = Base* (*)(const CStringID& typeID);
     struct SFactoryBucket {
         unsigned int m_size;  // a SacPair in the original. Zero when registered through CDynamicTypeFactory

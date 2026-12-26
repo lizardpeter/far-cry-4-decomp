@@ -45,9 +45,9 @@ public:
 FC4_SIZE(XmlConstNodeRef, 8);
 
 // Overloads are in the reverse of their vtable order, as MSVC lays them out.
-class __declspec(novtable) IXmlNode {
+class IXmlNode {
 public:
-    virtual ~IXmlNode() {}
+    virtual ~IXmlNode() {;}  // restore the base vtable on destruction
     virtual uint32 SizeOf() const = 0;
     virtual void AddRef() const = 0;
     virtual void Release() const = 0;

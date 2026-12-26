@@ -21,15 +21,3 @@ void CEnumMember::GetUiInfo(const CNomadObject*, const XmlNodeRef& xmlNode) {
         }
     }
 }
-
-// 1800C6310  code/engineservices/nomadobject/enummember.cpp:49
-void CEnumMember::AddValue(const char* value) {
-    if (!m_remoteContainerPtr)
-        *m_localContainer.Append(1) = SEnumValue(value);
-}
-
-// 1800C6350  code/engineservices/nomadobject/enummember.cpp:58
-void CEnumMember::AddValue(const char* value, long customValue) {
-    if (!m_remoteContainerPtr)
-        *m_localContainer.Append(1) = SEnumValue(value, customValue);
-}

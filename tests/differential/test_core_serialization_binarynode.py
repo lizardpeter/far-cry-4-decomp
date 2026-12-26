@@ -1,7 +1,7 @@
 """code/core/serialization/binarynode.cpp, binarynode.h, binarynodecommongetters.inc.h, binarynodecommonsetters.inc.h"""
 import struct
 
-from serialization_common import (BINARY_NODE, CLASSES, ENCODED, F3, F4, FILE, HEAP, I3, MANAGED, NAMES, PRECISE,
+from serialization_common import (BINARY_NODE, CLASSES, ENCODED, F2, F3, F4, FILE, HEAP, I2, I3, MANAGED, NAMES, PRECISE,
                                   REAL, SCALARS, VECTORS, binary_node, block, count, crc, file_manager, getters,
                                   getting, ndfile, new_vector, number, raw, rng_for, serialization_id, text, tree,
                                   vec, vector, write_file)
@@ -148,8 +148,9 @@ ATTRIBUTES += [case(f"??$setAttrVector@{t}{N}AEAAX{ID}AEB{vec(t)}@Z", "void", se
                for t, n in VECTORS]
 ATTRIBUTES += [case(f"??$setAttrSizeof@{t}{N}AEAAX{ID}{t}@Z", "void", setting(BY_TYPE[t][1]))
                for t in [*(t for t, _ in SCALARS), "M"]]
-# Larger classes are passed by address; the two-component vectors too in the original, but not in ours.
-ATTRIBUTES += [case(f"??$setAttrSizeof@{t}{N}AEAAX{ID}{t}@Z", "void", setting(by_reference(12))) for t in (F3, I3)]
+# The two-component vectors are passed indirectly as well, even though they fit in one register.
+ATTRIBUTES += [case(f"??$setAttrSizeof@{t}{N}AEAAX{ID}{t}@Z", "void", setting(by_reference(n)))
+               for t, n in ((F2, 8), (I2, 8), (F3, 12), (I3, 12))]
 ATTRIBUTES += [case(f"??$setAttrIntrinsic@{t}{N}AEAAX{ID}AEB{t}@Z", "void", setting(by_reference(n)))
                for t, n in CLASSES if t in (F4, "V?$Quaternion4@M@Gear@@", "U?$Matrix44_tpl@M@@")]
 ATTRIBUTES += [case(f"??$setAttrCRC@{t}{N}AEAAX{ID}AEB{t}@Z", "void", setting(by_reference(n)))

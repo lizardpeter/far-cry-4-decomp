@@ -1,9 +1,11 @@
 // CTimer: the game's clock. Update measures the frame; everything else reads what it stored.
 #pragma once
+#include "code/core/mem/dunianew.h"
 #include "fc4.h"
 
 class CTimer {
 public:
+    DUNIA_NEW
     static CTimer* CreateInstance();
     static __forceinline CTimer* GetInstance() { return ms_instance; }
 
@@ -33,7 +35,7 @@ public:
 
 protected:
     CTimer();
-    virtual ~CTimer() {}
+    virtual ~CTimer() {;}  // keep the vtable store
 
     FC4_EXTERN_MEMBER CTimer* ms_instance;
 

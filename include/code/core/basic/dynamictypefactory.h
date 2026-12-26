@@ -5,6 +5,8 @@
 
 class CDynamicTypeFactory {
 public:
+    DUNIA_NEW
+
     static __forceinline CDynamicTypeFactory* GetInstance() { return ms_instance; }
 
     bool Register(const CStringID& typeID, CDynamicType* (*instantiate)(const CStringID& typeID));

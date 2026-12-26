@@ -1,5 +1,6 @@
 // CJob: a loner task with its parameters, the engine's unit of parallel work.
 #pragma once
+#include "code/core/mem/dunianew.h"
 #include "external/gear/shears/ltsync.h"
 
 class CJobStreams {
@@ -20,6 +21,7 @@ public:
 
 class CJob : private Gear::Shears::LonerTask {
 public:
+    DUNIA_NEW
     CJob();
     virtual ~CJob();  // waits for the job
     void Init(Gear::Shears::TaskExecutorLocal<int>* code, const char* name);

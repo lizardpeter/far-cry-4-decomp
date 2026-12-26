@@ -10,6 +10,7 @@ public:
     __forceinline RefCountedObject() : m_refCount(1) {}
     __forceinline RefCountedObject(const RefCountedObject& other) : m_refCount(other.m_refCount) {}
     __forceinline virtual ~RefCountedObject() { m_refCount = 0; }
+    static __forceinline void operator delete(void* p) { CMemMngPrivate::DoFree(p); }
     virtual RefCountedObject* AcquireRef();
     virtual void ReleaseRef();
 
@@ -18,12 +19,18 @@ protected:
 };
 FC4_SIZE(RefCountedObject, 0x10);
 
+// Buffer objects have a pool of their own, separate from their 1024-byte data blocks.
+using BufferPool = FixedSizeMemoryPool<32, 32>;
+FC4_EXTERN_STATIC(BufferPool*, _Buffer_Pool);
+
 // Bytes that grow. `m_uiContentSize` of the `m_uiBufSize` are in use.
 class Buffer : public RefCountedObject {
 public:
     explicit Buffer(unsigned int uiSize);
     Buffer(const Buffer& other);
     virtual ~Buffer();
+    static __forceinline void* operator new(uint64) noexcept { return _Buffer_Pool->Allocate(); }
+    static __forceinline void operator delete(void* p) { _Buffer_Pool->Free(p); }
 
     static const unsigned int c_uiAtEnd = 0xFFFFFFFF;
     bool AppendData(const void* pData, unsigned int uiSize, unsigned int uiOffset);

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [enhanced/**, include/**, src/**, tests/**, records/patches.tsv, tools/build_enhanced.py, tools/live_src.py, tools/build_recon.py, tools/external.py, target.toml, .github/workflows/enhanced.yml]
+    paths: [enhanced/**, include/**, src/**, tests/**, records/patches.tsv, tools/build_enhanced.py, tools/live_src.py, tools/build_recon.py, tools/init_locals.py, tools/external.py, target.toml, .github/workflows/enhanced.yml]
 
 jobs:
   build:

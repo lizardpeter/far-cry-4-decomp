@@ -8,7 +8,7 @@ class IDeviceObject;
 
 class IOcclusionTest {
 public:
-    virtual ~IOcclusionTest() {}
+    virtual ~IOcclusionTest() {;}  // Restore the base vtable when the derived query dies.
     virtual void AddRef() = 0;
     virtual void Release() = 0;
     // For EOcclusionQuery_Use: whether to draw. Otherwise starts counting.

@@ -4,7 +4,8 @@
 
 struct UiGenericType {
     __forceinline UiGenericType() {}
-    virtual ~UiGenericType() {}
+    virtual ~UiGenericType() {;}  // Keep the base vtable store on destruction.
+    DUNIA_NEW
     virtual void SetMemberName(const char*) {}
     virtual bool NeedUiInfo() const { return true; }
     virtual void SaveDescription(const XmlNodeRef&) {}

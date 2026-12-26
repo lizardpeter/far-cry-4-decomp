@@ -41,6 +41,7 @@ class CBloombergConfig : public CNomadConfigObject {
     DECLARE_NOMAD_OBJECT(CBloombergConfig, CNomadConfigObject)  // line 79
 
     CBloombergConfig();
+    CBloombergConfig& operator=(const CBloombergConfig&);  // the original copies the alternate server vector
     __forceinline bool IsFakeVersion() const { return m_fakeVersionEnable; }
 
 private:

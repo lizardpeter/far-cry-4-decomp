@@ -7,6 +7,8 @@ class XmlNodeRef;
 
 class CExtensionConfig {
 public:
+    DUNIA_NEW
+
     struct SConfigInfo {
         void LoadFromXML(XmlNodeRef& xml);
 

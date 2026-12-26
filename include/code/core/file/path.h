@@ -1,9 +1,12 @@
 // CNomadPath: the engine's directories.
 #pragma once
 #include "code/core/containers/string.h"
+#include "code/core/mem/dunianew.h"
 
 class CNomadPath {
 public:
+    DUNIA_NEW
+
     __forceinline const char* GetDataPath() const { return m_dataPath.m_container.CStr(); }
     const char* GetGenericDataPath() const;  // null on PC
 

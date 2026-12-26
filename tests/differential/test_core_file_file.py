@@ -1,6 +1,7 @@
 """code/core/file/file.cpp and file.h"""
 import random
 import struct
+import zlib
 
 from filefixtures import (CRT_HEAP, DEVICE, REALLOC, buffer_file, compressed, file_manager, file_system, lzo, physical,
                           stream_file, vtable)
@@ -312,8 +313,37 @@ CLASSES = ["CPhysicalFile", "CSequentialWriter", "CMemoryStreamFile", "CMemoryFi
            "CFileFragment", "CMemoryBufferFileFragment", "CCompressedFile", "CDecompressedArchiveFile"]
 for cls in CLASSES:
     case(f"?GetHierarchyInfo@{cls}@@{ID}", "ptr", [lambda w, c=cls: [w.alloc(struct.pack("<Q", vtable(w, c)))]])
-for cls in ("CMemoryFile", "CMemoryBufferFileFragment", "CDecompressedArchiveFile"):  # the others are only inlined
+for cls in ("CMemoryFile", "CMemoryBufferFileFragment", "CDecompressedArchiveFile"):
     case(f"?GetClassHierarchyInfo@{cls}@@SAPEBUSHierarchyInfo@CDynamicType@@XZ", "ptr", [[]])
+
+
+def hierarchy_inputs(cls, member=False):
+    """The two roots and IFile's direct subclasses each have a 24-byte local static."""
+    chain = [cls] if cls in ("IFile", "CFileManager") else ["IFile", cls]
+
+    def setup(w, initialized):
+        ids = []
+        for i, name in enumerate(chain):
+            getter = f"?GetClassHierarchyInfo@{name}@@SAPEBUSHierarchyInfo@CDynamicType@@XZ"
+            info = w.va(f"?sm_HierarchyInfo@?1?{getter}@4U?$SHierarchyInfoDecl@$0{i}@4@A")
+            ids.append(zlib.crc32(name.encode()))
+            if i < initialized:
+                data = struct.pack("<QI4x" + "I" * len(ids), w.cstr(name), len(ids), *ids)
+                w.write(info, data.ljust(24, b"\0"))
+            else:
+                w.write(info, bytes(24))
+        return [w.alloc(struct.pack("<Q", vtable(w, cls)))] if member else []
+
+    # Nothing cached, just the parent cached (when derived), or the entire chain cached.
+    return [lambda w, n=n: setup(w, n) for n in range(len(chain) + 1)]
+
+
+# Count calls to SetContent, including a redundant initialization that writes the same ID again.
+TYPE_ID = {"?SetContent@CStringID@@AEAAXPEBD_N1@Z": 0}
+for cls in ("IFile", "CPhysicalFile", "CSequentialWriter", "CMemoryStreamFile", "CMemoryBufferFile", "CArchiveFile",
+            "CFileFragment", "CCompressedFile", "CFileManager"):
+    case(f"?GetClassHierarchyInfo@{cls}@@SAPEBUSHierarchyInfo@CDynamicType@@XZ", "ptr", hierarchy_inputs(cls), observe=TYPE_ID)
+case(f"?GetHierarchyInfo@CFileManager@@{ID}", "ptr", hierarchy_inputs("CFileManager", member=True), observe=TYPE_ID)
 case("??$DynamicCast@VCMemoryStreamFile@@@@YAPEAVCMemoryStreamFile@@PEAVCDynamicType@@@Z", "ptr",
      [[0]] + [(lambda w, c=c: [w.alloc(struct.pack("<Q", vtable(w, c)))]) for c in CLASSES + ["CFileManager"]])
 for cls in ("CArchiveFile", "CCompressedFile", "CDecompressedArchiveFile", "CFileFragment", "CMemoryBufferFile", "CMemoryStreamFile"):

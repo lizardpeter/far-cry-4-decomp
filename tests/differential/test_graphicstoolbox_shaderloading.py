@@ -17,6 +17,13 @@ def blob(w, data=None, owned=None):
     return w.alloc(struct.pack("<QIB3x", p, n if p else 0, owned))
 
 
+def archive(ready, flag):
+    def setup(w):
+        p = w.alloc(struct.pack("<QB7s", w.va(f"??_7{S}Archive@@6B@"), ready, b"\xAB" * 7))
+        return [p, flag]
+    return setup
+
+
 def destroy_sync(seed):
     def setup(w):
         rng.seed(seed)
@@ -163,6 +170,8 @@ def destruct(seed):
 
 
 CASES = [
+    {"name": f"??_G{S}Archive@@UEAAPEAXI@Z", "ret": "ptr",
+     "inputs": [archive(ready, flag) for ready in (False, True) for flag in (0, 1)]},
     {"name": f"?IsReady@{S}@@UEAA_N{REQ}@Z", "ret": "bool", "inputs": [[0, 0], [0, 1], [0, 1 << 32]]},
     {"name": f"?DestroyRequest@{S}@@UEAAX{REQ}_N@Z", "ret": "void", "inputs": [destroy_sync(i) for i in range(40)]},
     {"name": f"?LoadFile@{S}Archive@@UEAA{REQ}PEBD@Z", "ret": "ptr", "fakes": {**FILE, **FORMAT},

@@ -33,12 +33,13 @@ FC4_SIZE(CNomadObjectDescriptor, 0x18);
 // original frees the list at exit.
 class CNomadObjectDescriptorBSS {
 public:
+    __forceinline ~CNomadObjectDescriptorBSS() { Get().ms_members.ClearAndFree(); }
     __forceinline CNomadObjectDescriptor& Get() { return *(CNomadObjectDescriptor*)m_data; }
     __forceinline const CNomadObjectDescriptor& Get() const { return *(const CNomadObjectDescriptor*)m_data; }
     __forceinline int GetScriptTag() const { return m_scriptTag; }
 
-    uint64 m_data[3];
-    bool m_initialized;  // unused in the PC build
+    uint64 m_data[3] = {};
+    bool m_initialized = false;  // unused in the PC build
     int m_scriptTag = -1;  // the class for Lua, when it has registered it
 };
 FC4_SIZE(CNomadObjectDescriptorBSS, 0x20);

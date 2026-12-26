@@ -58,7 +58,7 @@ public:
     __forceinline ~CXmlNode() {}
     DUNIA_NEW
 
-    uint32 SizeOf() const override { return 0; }
+    uint32 SizeOf() const override { return sizeof(*this); }
     void AddRef() const override { m_refCount++; }  // line 27
     void Release() const override {                 // line 29
         if (--m_refCount <= 0)

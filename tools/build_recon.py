@@ -21,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import external  # noqa: E402
+from init_locals import expose_locals  # noqa: E402
 from tables import read_tsv, write_tsv  # noqa: E402
 
 # -ffp-contract=off and no fast math: the operations are done as written, which is how the original's order is stated
@@ -112,6 +113,7 @@ def main():
     theirs, addresses = external.build(out, original)
     for src, obj in jobs + theirs:
         rel = src.relative_to(ROOT)
+        obj = expose_locals(build, rel, obj, original)
         objs.append(obj)
         for name, kind in nm(obj, "--defined-only"):
             if kind in "TDRB" and not name.startswith((".", "__real@", "__xmm@", "??_C@", "@feat")):

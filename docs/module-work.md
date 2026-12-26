@@ -11,8 +11,10 @@ the Xbox 360 pseudocode and types supply names of members, parameters and locals
 - Xbox 360 layouts have 4-byte pointers and `ndVectorTracker<18,4,9>`; on PC a vector is 16 bytes. Derive x64 offsets
   from PC code and pin them with `FC4_OFFSET` and `FC4_SIZE`.
 - The PC build is newer than either Xbox 360 build in places, and lacks debug parameters (allocation tags).
-- The linker folded identical functions, so an address can carry another function's name (`show.py fn` prints the first).
-  A call to a surprising name is often a folded twin: `show.py sym <address>` lists all of them.
+- The linker folded identical functions. `show.py file` lists each matched name, so several rows can share a PC address.
+  `show.py fn <address>` uses the first match. To see a folded twin's source line, Xbox 360 parameters and pseudocode,
+  use its qualified name, e.g. `show.py fn 'CBinaryNodeV2::LoadFromFile' --x360`. The shared PC body can still carry
+  another name. `show.py sym <address>` lists all MAP symbols at the address.
 - What the Xbox 360 PDB has and the PC build doesn't was inlined or compiled out. Its body is still needed inside its
   callers.
 

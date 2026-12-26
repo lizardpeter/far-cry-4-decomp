@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Analysis and verification tool tests
+        run: python3 -m unittest discover -s tests
       - name: Records claim only what the evidence shows
         run: python3 tools/check_records.py
       - name: STATUS.md is current

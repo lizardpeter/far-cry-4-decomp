@@ -6,10 +6,8 @@
 #include "code/game/pawn/pawninputlistener.h"
 
 namespace {
-const CStringID fire_bullet = 0x66068F29;
 const CStringID stopshooting = 0x45009466;
 const CStringID STR_FullAuto = 0xA9FC2652;
-const CStringID no_use_when_running = 0xD292A405;  // our name
 constexpr int EStanceCrouch = 1;
 constexpr uint32 Statistic_ShotsFired = 0x42C46911;  // our name
 }  // namespace
@@ -37,10 +35,16 @@ public:
 };
 
 // 180D0F2C0  weaponfirebulletstrategy.cpp:380
-const CStringID& CWeaponFireBulletStrategy::GetUseSignal(CPawn*) { return fire_bullet; }
+const CStringID& CWeaponFireBulletStrategy::GetUseSignal(CPawn*) {
+    static const CStringID fire_bullet(0x66068F29);
+    return fire_bullet;
+}
 
 // 180D0F2F0  weaponfirebulletstrategy.cpp:391
-const CStringID& CWeaponFireBulletStrategy::GetNoUseWhenRunningSignal(CPawn*) { return no_use_when_running; }
+const CStringID& CWeaponFireBulletStrategy::GetNoUseWhenRunningSignal(CPawn*) {
+    static const CStringID sprint_to_fire(0xD292A405);
+    return sprint_to_fire;
+}
 
 // 180D4FB00  weaponfirebulletstrategy.h:116
 bool CWeaponFireBulletStrategy::FiresInBursts() const {

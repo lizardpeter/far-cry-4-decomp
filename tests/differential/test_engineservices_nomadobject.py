@@ -208,7 +208,6 @@ def enum_ui(seed):
     return lambda w: [enum_member(seed)(w), w.alloc(8), xml_ref(w)]
 
 
-# The two AddValue have no case: they copy a temporary with its padding, which in the original is what its frame held.
 CASES += [
     {"name": "??0CEnumMember@@QEAA@PEBD@Z", "ret": "ptr",
      "inputs": [lambda w, n=n: [w.alloc(b"\xCD" * 0x38), w.cstr(n)] for n in NAMES]},

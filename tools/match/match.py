@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Match functions of a target build (retail, no symbols) to a reference build (with PDB/MAP).
 
-    python3 tools/match/match.py <reference-build> <target-build> [--originals DIR] [--same-compiler]
+    python3 tools/match/match.py <reference-build> <target-build> [--originals DIR] [--same-compiler] [--body-anchors]
 
---same-compiler tightens the size check for two builds compiled the same way (e.g. the two server
-builds, which is how the matcher is validated against ground truth: tools/match/validate.py).
+--same-compiler tightens size checks.
+--body-anchors additionally uses unique body fingerprints for the same machine type and compiler. This
+increases coverage at some cost to precision. Validate on known builds before relying on the results.
+--output DIR puts the match table in DIR for validation without touching published analysis.
 
 Reads analysis/<build>/functions.tsv and ghidra/callgraph.tsv for both builds, and the two original exes
 (from DIR, default originals/, fetched with tools/fetch_originals.py; an Arxan-protected build must be its
@@ -24,6 +26,7 @@ Methods, in the order they run:
              entry in a data table (script built-ins, callbacks)
   global     a global stored from a registration call under the same name string in both builds (a dvar
              pointer) referenced by exactly one function on each side
+  body       a unique Ghidra body fingerprint of at least 24 bytes on the same architecture and toolchain
   callee     propagation: a matched pair's unmatched callees pair up when each side has exactly one
              candidate with the same matched-callee signature, or exactly one unmatched callee
   caller     the same, upwards through callers
@@ -33,17 +36,17 @@ Methods, in the order they run:
              (link-time code generation inlines calls but keeps the order of the rest)
 Propagated pairs must also pass structural checks (shared strings when both reference any, size
 ratio, callee count). Every match records its evidence. Nothing is matched on position: the retail build is linked with
-whole-program optimization and reordered (docs/retail-builds.md).
+whole-program optimization and reordered (docs/matching.md).
 """
+import argparse
 import bisect
 import collections
-import csv
+import hashlib
 import re
 import struct
 import sys
+import tomllib
 from pathlib import Path
-
-import pefile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -53,15 +56,13 @@ import tables  # noqa: E402
 XENON_HELPER = re.compile(r"__(save|rest)(gprlr|gpr|fpr|vmx)(_\d+)?$")
 
 
-def read_tsv(path):
-    return list(tables.read_tsv(path))
-
-
 class Build:
-    def __init__(self, build_id, exe):
+    def __init__(self, build_id, exe, *, blind=False):
         self.id = build_id
         a = ROOT / "analysis" / build_id
-        rows = read_tsv(a / "functions.tsv")
+        rows = tables.read_tsv(a / "functions.tsv")
+        helpers = {r["va"] for r in tables.read_tsv(a / "xenon_helpers.tsv")}
+        self.bodies = {}
         self.fn = {}
         for r in rows:
             if r.get("thunk_of"):
@@ -69,17 +70,23 @@ class Build:
             # the Xenon register save/restore helpers are compiler plumbing called from nearly every prologue and
             # epilogue, not calls of the source: in the call graph they make unrelated functions look alike, and the
             # x64 target has nothing like them. Named in every Xenon analysis, blind ones included (ApplySymbols)
-            if XENON_HELPER.match(r["name"]):
+            if r["va"] in helpers or (not blind and XENON_HELPER.match(r["name"])):
                 continue
             va = int(r["va"], 16)
             self.fn[va] = {"va": va, "size": int(r["size"] or 0),
-                           "name": r["name"], "source": r.get("source", "")}
+                           "name": "" if blind else r["name"], "source": "" if blind else r.get("source", "")}
+            # Use the measured Ghidra body length before .pdata can extend its scan range.
+            size = self.fn[va]["size"]
+            if size >= 24 and r.get("bytes_sha256"):
+                key = (size, r["bytes_sha256"])
+                self.bodies[key] = None if key in self.bodies else va
+
         # code ranges to scan per function: on x64, .pdata gives each function's true extent and its separated
         # (chained) parts, independent of how far Ghidra's flow got; elsewhere the function's own extent
         self.ranges = {va: [(va, f["size"])] for va, f in self.fn.items()}
         pdata = a / "pdata.tsv"
         if pdata.exists():
-            for r in read_tsv(pdata):
+            for r in tables.read_tsv(pdata):
                 va, n, parent = int(r["va"], 16), int(r["size"]), r.get("part_of")
                 if parent and int(parent, 16) in self.fn:
                     self.ranges[int(parent, 16)].append((va, n))
@@ -89,7 +96,7 @@ class Build:
         self.callees = collections.defaultdict(set)
         self.callers = collections.defaultdict(set)
         self.calls = collections.defaultdict(list)  # caller -> [(site, callee)], in address order
-        for e in read_tsv(a / "ghidra" / "callgraph.tsv"):
+        for e in tables.read_tsv(a / "ghidra" / "callgraph.tsv"):
             c, d = int(e["caller"], 16), int(e["callee"], 16)
             if c in self.fn and d in self.fn and c != d:
                 self.callees[c].add(d)
@@ -111,10 +118,11 @@ class Build:
         x64 code reaches data RIP-relatively (lea rcx, [rip+disp]); x86 code by absolute address, as an immediate
         (push offset aName) or a base-less memory operand. Both resolve to the same string and function
         identities, so an x86 reference matches an x64 target (docs/matching.md)."""
+        import pefile
         pe = pefile.PE(str(exe), fast_load=True)
         base = pe.OPTIONAL_HEADER.ImageBase
         size = pe.OPTIONAL_HEADER.SizeOfImage
-        machine = pe.FILE_HEADER.Machine
+        self.machine = machine = pe.FILE_HEADER.Machine
         x64 = machine == 0x8664
         ppc = machine == 0x1F2
         ptr, ptrfmt = (8, "<Q") if x64 else (4, ">I") if ppc else (4, "<I")
@@ -223,7 +231,6 @@ class Build:
         code_lo = min(lo for lo, _, _ in code)
         code_hi = max(hi for _, hi, _ in code)
         sext = lambda x: x - 0x10000 if x & 0x8000 else x
-        D_LOADS = {32, 34, 40, 42, 46, 48, 50}            # lwz lbz lhz lha lmw lfs lfd (+ update forms below)
         D_UPDATE = {33, 35, 37, 39, 41, 43, 45, 49, 51, 53, 55}
         D_MEM = set(range(32, 56)) | {58, 62}             # every D/DS-form load or store: base register rA
         WRITES_RD = {7, 8, 12, 13, 14, 15} | {32, 33, 34, 35, 40, 41, 42, 43, 46, 58}
@@ -257,13 +264,15 @@ class Build:
                     hi[rd] = (imm << 16) & mask
                     continue
                 target = None
-                if op in (14, 24) and ra in hi:  # addi / ori rX, rA(lis), lo
-                    v = (hi[ra] + sext(imm)) & mask if op == 14 else hi[ra] | imm
+                # addi rD,rA,imm reads rA (zero means literal zero). ori rA,rS,imm reads the
+                # register in the rD field. A distinct destination must not supply the high half.
+                if (op == 14 and ra != 0 and ra in hi) or (op == 24 and rd in hi):
+                    v = (hi[ra] + sext(imm)) & mask if op == 14 else hi[rd] | imm
                     if base <= v < base + size:
                         target = v
                     else:
                         self._note_constant(va, v, mask)
-                elif op in D_MEM and ra in hi:
+                elif op in D_MEM and ra != 0 and ra in hi:
                     d = sext(imm & ~3 if op in (58, 62) else imm)
                     target = (hi[ra] + d) & mask
                     # the result of the last call stored to a global: g = Register("name", ...)
@@ -277,9 +286,12 @@ class Build:
                             self._note_float(va, struct.unpack(">f" if width == 4 else ">d", raw)[0])
                 if target is not None:
                     recent = self._note_address(va, target, base, size, code_lo, code_hi, strs, recent,
-                                                loads_function=op == 14)
+                                                loads_function=op in (14, 24))
                 # registers this instruction writes lose their pending high half
-                if op in WRITES_RD or (op == 58 and w & 3 == 1):
+                if op == 46:  # lmw writes rD through r31
+                    for reg in range(rd, 32):
+                        hi.pop(reg, None)
+                if op in WRITES_RD:
                     hi.pop(rd, None)
                 if op in WRITES_RA or op in D_UPDATE or (op in (58, 62) and w & 3 == 1):
                     hi.pop(ra, None)
@@ -366,19 +378,49 @@ class Build:
                         break  # next entry's name: no function in this entry
 
 
+def matching_bodies(ref, tgt):
+    """Exclude duplicates on either side, including bodies with one already matched alias."""
+    if ref.machine != tgt.machine:
+        return
+    for key, t in tgt.bodies.items():
+        r = ref.bodies.get(key)
+        if r is not None and t is not None:
+            yield t, r, key
+
+
 def main():
-    ref_id, tgt_id = sys.argv[1], sys.argv[2]
-    originals = Path(sys.argv[sys.argv.index("--originals") + 1]) if "--originals" in sys.argv \
-        else ROOT / "originals"
-    ref = Build(ref_id, originals / f"{ref_id}.exe")
-    tgt = Build(tgt_id, originals / f"{tgt_id}.exe")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("ref")
+    parser.add_argument("target")
+    parser.add_argument("--same-compiler", action="store_true")
+    parser.add_argument("--body-anchors", action="store_true")
+    parser.add_argument("--originals", type=Path, default=ROOT / "originals")
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    if args.body_anchors and not args.same_compiler:
+        parser.error("--body-anchors requires --same-compiler")
+    ref_id, tgt_id = args.ref, args.target
+    config = tomllib.loads((ROOT / "target.toml").read_text())
+    builds = {b["id"]: b for b in config["build"]}
+    for bid in (ref_id, tgt_id):
+        if bid not in builds:
+            parser.error(f"unknown build {bid}")
+        exe = args.originals / f"{bid}.exe"
+        with exe.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != builds[bid]["exe"]["sha256"]:
+                parser.error(f"{exe} does not match target.toml")
+    ref = Build(ref_id, args.originals / f"{ref_id}.exe")
+    tgt = Build(tgt_id, args.originals / f"{tgt_id}.exe", blind=True)
+
+    if args.body_anchors and ref.machine != tgt.machine:
+        parser.error("--body-anchors requires matching machine types")
 
     match = {}       # tgt va -> (ref va, method, confidence, evidence)
     matched_ref = {}  # ref va -> tgt va
 
-    size_lo, size_hi = (0.5, 2.0) if "--same-compiler" in sys.argv else (0.15, 6.0)
-    same_compiler = "--same-compiler" in sys.argv
-    order_lo, order_hi = (0.8, 1.25) if "--same-compiler" in sys.argv else (0.6, 2.5)
+    size_lo, size_hi = (0.5, 2.0) if args.same_compiler else (0.15, 6.0)
+    same_compiler = args.same_compiler
+    order_lo, order_hi = (0.8, 1.25) if args.same_compiler else (0.6, 2.5)
 
     def compatible(t, r):
         """Cheap structural checks a propagated pair must pass."""
@@ -442,8 +484,7 @@ def main():
         """accept() for a pair resting on r's own content: the target may be r's caller with r inlined."""
         kind, rc = inlined_into_caller(t, r)
         inline_stats[kind] += 1
-        # Either way the pair rests on content the target only might own: its method says so, and the hybrid link
-        # leaves it out until it is reviewed into records/names.tsv (tools/symbols.py ANCHORED)
+        # The method records when an inlined callee might own this evidence.
         if kind == "caller":
             return accept(t, rc, f"{method}-via-callee", max(0.70, conf - 0.10),
                           f"{ev}, which belong(s) to {ref.fn[r]['name']}, inlined into its only caller: "
@@ -588,6 +629,11 @@ def main():
                       f"the only function on each side referencing the same {len(k)} named globals"):
                 n_global += 1
 
+    # Fingerprints supplement independent anchors. Never compare them across architectures.
+    if args.body_anchors:
+        for t, r, (size, digest) in matching_bodies(ref, tgt):
+            accept(t, r, "body", 0.95, f"unique {size}-byte Ghidra body, SHA-256 prefix {digest}")
+
     # 2./3. call-graph propagation until nothing changes
     def signature(build, va, mapping):
         """Matched neighbours of a function, expressed in reference addresses."""
@@ -708,15 +754,16 @@ def main():
         if not added:
             break
 
-    out = ROOT / "analysis" / tgt_id / "match"
-    out.mkdir(parents=True, exist_ok=True)
-    with open(out / "functions.tsv", "w", newline="\n") as f:
-        f.write("target_va\tref_build\tref_va\tref_name\tsource\tmethod\tconfidence\tevidence\n")
+    def results():
         for t in sorted(match):
             r, method, conf, ev = match[t]
             rf = ref.fn[r]
-            f.write(f"{t:08X}\t{ref_id}\t{r:08X}\t{rf['name']}\t{rf['source']}\t{method}\t{conf:.2f}\t"
-                    f"{ev.replace(chr(9), ' ').replace(chr(10), ' ')}\n")
+            yield (f"{t:08X}", ref_id, f"{r:08X}", rf["name"], rf["source"], method, f"{conf:.2f}", ev)
+
+    out = args.output or ROOT / "analysis" / tgt_id / "match"
+    tables.write_tsv(out / "functions.tsv",
+                     ("target_va", "ref_build", "ref_va", "ref_name", "source", "method", "confidence", "evidence"),
+                     results())
     methods = collections.Counter(m[1] for m in match.values())
     print(f"anchored pairs whose function has one caller: {dict(inline_stats)}")
     print(f"{tgt_id} <- {ref_id}: {len(match):,} of {len(tgt.fn):,} target functions matched "

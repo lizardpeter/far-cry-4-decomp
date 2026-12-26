@@ -2,6 +2,7 @@
 #pragma once
 #include "code/core/mem/dunianew.h"
 #include "fc4.h"
+#include "fc4_emit.h"
 
 class CRefCounted {
 public:
@@ -21,7 +22,11 @@ public:
     __forceinline uint32 NumRefs() const { return m_nRefCounter; }
 
 protected:
-    virtual void DeleteRefCounted() { delete this; }
+    // 1800AA7D0 is also used as a plain delete function, which accepts a null pointer.
+    virtual void DeleteRefCounted() {
+        auto* object = this;
+        delete FC4Opaque(object);
+    }
 
     uint32 m_nRefCounter;
 };

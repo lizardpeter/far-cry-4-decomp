@@ -11,6 +11,12 @@ template <typename F>
 class ndVec_tpl<F, 2> {
 public:
     F x, y;
+
+    __forceinline ndVec_tpl() = default;
+    __forceinline ndVec_tpl(F x_, F y_) : x(x_), y(y_) {}
+    // The nontrivial copy keeps by-value parameters indirect in the PC ABI (180036880).
+    __forceinline ndVec_tpl(const ndVec_tpl& other) : x(other.x), y(other.y) {}
+    __forceinline ndVec_tpl& operator=(const ndVec_tpl&) = default;
 };
 
 template <typename F>

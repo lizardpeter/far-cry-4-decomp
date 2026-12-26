@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 pefile.MAX_SYMBOL_NAME_LENGTH = 8192  # template functions' decorated names pass pefile's 512
 sys.path.insert(0, str(ROOT / "tools"))
 from tables import read_tsv  # noqa: E402
+from literals import identifier_offset  # noqa: E402
 
 STACK, STACK_SIZE = 0x100000, 0x100000
 STUBS, SENTINEL = 0x600000, 0x5FF000
@@ -173,7 +174,7 @@ ALLOCATORS = {
 
 class Image:
     def __init__(self, path):
-        self.pe = pefile.PE(str(path), fast_load=True)
+        self.pe = pefile.PE(str(path), fast_load=True, max_symbol_exports=65535)
         self.pe.parse_data_directories([0, 1])
         self.base = self.pe.OPTIONAL_HEADER.ImageBase
         self.data = bytes(self.pe.get_memory_mapped_image())
@@ -310,6 +311,9 @@ class Machine:
                     sys.exit(f"{plain}: neither an import nor a global of {build}")
                 slot, target = self.recon.exports[n], at[plain] if r["kind"] == "import" else self.vas[plain][0]
             mu.mem_write(slot, struct.pack("<Q", target))
+        # At 18023373C the PC getter uses the suffix of "_CGeometryResource". Only pair
+        # this reviewed address if the complete bytes (including terminator) still match.
+        self.pooled_names = {b"CGeometryResource": 0x1825F8560} if build == "pc_proto" else {}
         self.literals, self.empty_literal = {}, {"pc_proto": 0x1825B1F12}.get(build)  # ""
         # ours -> the original's, for everything src/ defines that the original has once
         pairs = [(va, self.vas[n][0]) for n, va in self.recon.exports.items() if len(self.vas.get(n, [])) == 1]
@@ -326,6 +330,7 @@ class Machine:
 
     def set_pairs(self, pairs):
         self.pairs = sorted(pairs)
+        self.by_original = {o: v for v, o in self.pairs}
         self.pair_keys = [p[0] for p in self.pairs]
         self.all_exports = sorted(self.recon.exports.values())
         self.back = sorted((o, v) for v, o in pairs)
@@ -363,6 +368,15 @@ class Machine:
                 elif all(32 <= c < 127 for c in text):
                     i = self.original.data.find(b"\0" + text + b"\0", self.original.rdata[0])
                     found = self.original.base + i + 1 if i >= 0 else None
+                    if found is None:
+                        # Some type names immediately follow binary constants, without NUL padding.
+                        offset = identifier_offset(self.original.data, self.original.rdata, text)
+                        if offset is not None:
+                            found = self.original.base + offset
+                    if found is None and text in self.pooled_names:
+                        address = self.pooled_names[text]
+                        if self.original.data.startswith(text + b"\0", address - self.original.base):
+                            found = address
             self.literals[v] = found
         return self.literals[v]
 
@@ -522,7 +536,7 @@ class Machine:
                 self.calls.append((n, *(self.canon(r.arg(i)) for i in range(count))))
                 return inner[1](r) if inner else NotImplemented
             self.fakes[addr(n)] = (n, seen)
-        ours = {o: v for v, o in self.pairs}
+        ours = self.by_original
         for a in list(self.fakes):
             if a in ours:
                 self.fakes[ours[a]] = self.fakes[a]
@@ -575,14 +589,16 @@ class Machine:
         if self.problem:
             raise CallFailed(f"{va:X}: {self.problem}")
         rax, xmm = mu.reg_read(X.UC_X86_REG_RAX), mu.reg_read(XMM[0])
+        if ret == "cstr":  # compare literal bytes even if a linker pooled suffixes or kept several copies
+            return self.cstr(rax) if rax else None
         if ret == "wstr":  # the text a wide string pointer returns, for literals: their addresses differ
             return self.wstr(rax)
         return {"void": None, "u8": rax & 0xFF, "bool": rax & 0xFF, "u16": rax & 0xFFFF, "u32": rax & 0xFFFFFFFF,
                 "u64": rax, "ptr": self.canon(rax), "float": xmm & 0xFFFFFFFF, "double": xmm & MASK}[ret]
 
-    def effects(self):
+    def effects(self, *, raw_heap=False):
         """What the call left behind, comparable between the two sides: {address: new bytes} of the images (by the
-        original's addresses), the heap, and the observed calls."""
+        original's addresses), the heap, and the observed calls. raw_heap postpones pointer normalization until comparison."""
         first = {}
         for a, old in self.journal:
             for i, b in enumerate(old):
@@ -599,4 +615,5 @@ class Machine:
             new = image[c & ~7][c & 7]
             if new != first[a]:
                 changed[c] = new
-        return changed, self.canon_bytes(HEAP, self.read(HEAP, self.dirty - HEAP)), list(self.calls)
+        heap = self.read(HEAP, self.dirty - HEAP)
+        return changed, heap if raw_heap else self.canon_bytes(HEAP, heap), list(self.calls)

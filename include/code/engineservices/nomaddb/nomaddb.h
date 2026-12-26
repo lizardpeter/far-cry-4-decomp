@@ -12,6 +12,8 @@ class ISerializableNode;
 
 class CNomadDb {
 public:
+    DUNIA_NEW
+
     enum eValidatorType { EValidate_Save, EValidate_Load };
     enum ELibraryOperation { eLibUpdate, eLibAdd, eLibDel, eLibRename };
     using LibraryMap = ndHashMap<uint64, CNomadDbObject*>;  // our names

@@ -41,6 +41,8 @@ protected:
 
 namespace Private {
 struct NomadPrivateLonerTask : NomadLonerTask {
+    DUNIA_NEW
+
     NomadPrivateLonerTask(CSimpleCallback<void()> callback, Nomad::TaskType type);
     void Setup(CSimpleCallback<void()> callback, Nomad::TaskType type);
     void DoExecute();
