@@ -8,6 +8,8 @@
 #include <cstring>
 #include <random>
 #include "code/core/math/transforms.cpp"
+#include "simd/occlusion.h"
+#include "simd/vertex_bounds.h"
 #include "vulkan/pipeline_slot.h"
 #include "vulkan/upload_rows.h"
 #include "video/bink1_video.cpp"
@@ -50,6 +52,31 @@ int main() {
     if (!Simd::HasAVX2())
         return 0;
     std::mt19937 rng(237);
+    unsigned first[Occlusion::Count], second[Occlusion::Count], depth[Occlusion::Count];
+    unsigned low[Occlusion::Tiles], high[Occlusion::Tiles];
+    for (auto& v : first) v = rng();
+    for (auto& v : second) v = rng();
+    Measure("two depth buffers plus tile ranges", 1000, [&](int) {
+        __asm__ volatile("" : "+m"(first), "+m"(second));
+        Occlusion::Run(first, second, depth, low, high);
+        Consume(depth);
+        Consume(low);
+        Consume(high);
+    });
+    alignas(32) float points[4096];
+    for (auto& v : points) v = float(int(rng())) * 0.00001f;
+    for (int count : {64, 128, 256, 1024}) {
+        char name[48];
+        for (int stride : {12, 16}) {
+            if (stride == 12 && count < 128) continue;
+            std::snprintf(name, sizeof(name), "%d vertices at stride %d", count, stride);
+            Measure(name, 2000000 / count, [&](int) {
+                __asm__ volatile("" : "+m"(points));
+                auto box = stride == 12 ? VertexBounds::Strided(points, count, 12) : VertexBounds::Vectors(points, count);
+                Consume(box);
+            });
+        }
+    }
     Matrix a, b, out;
     for (auto* m : {&a, &b})
         for (auto& row : m->m)

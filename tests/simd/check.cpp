@@ -1,3 +1,6 @@
+#include <algorithm>
+#include "simd/occlusion.h"
+#include "simd/vertex_bounds.h"
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -149,17 +152,87 @@ static void VideoBlocks() {
     }
 }
 
+static void DepthBuffers() {
+    using namespace Occlusion;
+    for (int pass = 0; pass < 64; ++pass) {
+        std::vector<unsigned> a(Count + 1), b(Count + 2), depth(Count), low(Tiles), high(Tiles);
+        for (auto& item : a) item = rng();
+        for (auto& item : b) item = rng();
+        a[1] = 0xffffffffu;
+        b[2] = 0x80000000u;
+        b.back() = 0;
+        const unsigned* first = a.data() + 1;
+        const unsigned* second = b.data() + 2;
+        std::vector<unsigned> reference(Count);
+        for (int i = 0; i < Count; ++i)
+            reference[i] = std::min(first[i], second[i]);
+        auto verify = [&](const unsigned* result) {
+            assert(!std::memcmp(result, reference.data(), Count * 4));
+            for (int i = 0; i < Tiles; ++i) {
+                auto start = reference.begin() + i * PerTile;
+                auto bounds = std::minmax_element(start, start + PerTile);
+                assert(low[i] == *bounds.first && high[i] == *bounds.second);
+            }
+        };
+        Run(first, second, depth.data(), nullptr, nullptr);
+        Run(depth.data(), nullptr, depth.data(), low.data(), high.data());
+        verify(depth.data());
+        auto* alias = pass & 1 ? a.data() + 1 : b.data() + 2;
+        Run(first, second, alias, low.data(), high.data());
+        verify(alias);
+    }
+}
+
+static void PhysicsBounds() {
+    using namespace VertexBounds;
+    const Box empty = Vectors(nullptr, 0);
+    unsigned words[8];
+    std::memcpy(words, &empty, sizeof(words));
+    for (int i = 0; i < 8; ++i)
+        assert(words[i] == (i < 4 ? 0x7f7fffeeu : 0xff7fffeeu));
+    for (int n = 1; n <= 513; ++n) {
+        for (int stride : {12, 16, 20, 32}) {
+            // No padding after the last xyz vertex. Vectors have four valid lanes.
+            const int width = stride == 16 ? 16 : 12;
+            std::vector<Byte> data((n - 1) * stride + width + 1);
+            Byte* p = data.data() + 1;
+            for (int i = 0; i < n; ++i) {
+                const Four vertex{Sample(), Sample(), Sample(), Sample()};
+                std::memcpy(p + i * stride, &vertex, width);
+            }
+            auto verify = [&] {
+                const Box expected = Ordered(p, n, stride);
+                const Box actual = stride == 16 ? Vectors(p, n) : Strided(p, n, stride);
+                assert(!std::memcmp(&expected, &actual, sizeof(Box)));
+            };
+            verify();
+            for (int i = 0; i < n; ++i) {
+                const unsigned bits = i % 3 == 1 ? 0x80000000u : 0;
+                std::memcpy(p + i * stride, &bits, 4);
+            }
+            verify();
+            const unsigned nan = 0x7fc12345u;
+            std::memcpy(p + (n / 2) * stride + 4, &nan, 4);
+            verify();
+        }
+    }
+}
+
 int main() {
+    DepthBuffers();
+    PhysicsBounds();
     Math();
     Textures();
     Keyboard();
-    std::puts("Baseline transforms, keyboard and uploads passed");
+    std::puts("Baseline occlusion, physics bounds, transforms, keyboard and uploads passed");
     if (Simd::HasAVX2()) {
         Simd::avx2 = true;
+        DepthBuffers();
+        PhysicsBounds();
         Math();
         Textures();
         Slots();
         VideoBlocks();
-        std::puts("AVX2 transforms, uploads, pipeline slots and video blocks passed");
+        std::puts("AVX2 occlusion, physics bounds, transforms, uploads, pipeline slots and video blocks passed");
     }
 }

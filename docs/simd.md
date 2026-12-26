@@ -4,6 +4,9 @@ The x64 DLL checks CPUID and XCR0 at installation. Only functions compiled with 
 
 | Area | Changes | Scope |
 | --- | --- | --- |
+| P0153 | Merge unsigned depth values eight at a time and reduce each tile in registers during the final pass. | CPU occlusion jobs, including the single-buffer case where only tile ranges are needed. |
+| P0154 | Compute physics bounds over eight vertices per step. The ordered loop handles short inputs, nonstandard strides, NaNs and negative zero. | Havok vector arrays of at least 64 points and packed xyz arrays of at least 128 points use AVX2 when available. |
+| P0155 | Project the three axes together and test all three coordinates of a sphere against a box. | The two box transforms have different addition orders. The sphere bounds test includes contact, while the exact overlap test excludes tangency. |
 | P0151 | Two rows per matrix product on AVX2. Packed point, direction, inverse and quaternion conversions on all x64 CPUs. | Calls to the ten out-of-line matrix functions. Inlined copies inside the game are unchanged. |
 | P0152 | Four-lane quaternion and translation arithmetic. | Rigid transform composition and inverse. |
 | P0070, P0071 | Vector slot calculation for the Vulkan pipeline table. Full key comparison still resolves collisions. Packed texture uploads use one copy per volume or slice. Padded rows of 32, 64, 96 and 128 bytes use fixed-width copies on AVX2. | Vulkan only. Persistent hashes and file format are unchanged. |
@@ -13,8 +16,8 @@ The x64 DLL checks CPUID and XCR0 at installation. Only functions compiled with 
 
 ## Checking a change
 
-Run `python3 tests/simd/run.py --bench` on Linux x64 with g++. It compares the enhanced transforms with the stock headers, tests padded and tightly packed uploads, checks input counter wraparound and tests the in-memory table and video blocks. The correctness build uses ASan and UBSan. The separate timing build reports median thread CPU time over seven runs with alternating measurement order. Its baseline is the fallback in the enhanced build. The slot test times just the indexing calculation. The upload test is a CPU copy to normal memory. Neither includes driver or GPU work.
+Run `python3 tests/simd/run.py --bench` on Linux x64 with g++. It compares the enhanced transforms with the stock headers, checks occlusion tiles, Havok bounds, padded and tightly packed uploads, checks input counter wraparound and tests the in-memory table and video blocks. The correctness build uses ASan and UBSan. The separate timing build reports median thread CPU time over seven runs with alternating measurement order. Its baseline is the fallback in the enhanced build. The slot test times just the indexing calculation. The upload test is a CPU copy to normal memory. Neither includes driver or GPU work.
 
-Run `python3 tests/video/run.py` for decoded picture checksums and damaged streams, and `python3 tests/audio/run.py` for stereo mix and voice tests. The enhanced DLL suite includes `tests/enhanced/test_simd_transforms.py` for comparison against the original PC prototype. The emulator exercises the baseline path. Use the native tests for AVX2.
+Run `python3 tests/video/run.py` for decoded picture checksums and damaged streams, and `python3 tests/audio/run.py` for stereo mix and voice tests. The enhanced DLL suite includes `tests/enhanced/test_simd_transforms.py` and `tests/enhanced/test_spatial_simd.py` for comparison against the original PC prototype. The emulator exercises the baseline path. Use the native tests for AVX2.
 
 For an in-game comparison, use the patch switches P0151 and P0152 independently and repeat the same scene. Measure CPU frame time and frame-time percentiles. Kernel timings alone do not establish a change to FPS.
