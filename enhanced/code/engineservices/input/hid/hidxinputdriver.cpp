@@ -1,5 +1,7 @@
 #include "code/engineservices/input/hid/hidxinputdriver.h"
 #include "code/engineservices/input/hid/hidinputmanager.h"
+#include "input/moments.h"
+#include "input/pad_thread.h"
 #include "runtime/enhanced.h"
 
 FC4_ORIGINAL(float, OriginalGetInputValue, "?GetInputValue@XInputDriver@HID@@AEAAMKEW4FrameIndex@InputDriver@2@@Z",
@@ -76,6 +78,8 @@ void XInputDriver::Update(float deltaTime, EventHandler*) {
         m_currentDevice = used;
         SwitchOnRumble(used);
     }
+    PadThread::Use(m_Device[used].m_IsConnected ? (int)used : PadThread::NO_PAD);
+    NoteInputMoments();
     m_Rumble.Update(deltaTime, m_Device[m_currentDevice].m_IdleTime, m_Device[m_currentDevice].m_IsConnected);
     UpdateRumbleInternal();
 }
@@ -85,6 +89,17 @@ void XInputDriver::Update(float deltaTime, EventHandler*) {
 // so that only a stick pushed past that circle counted. The action map's own dead zones still apply.
 float XInputDriver::GetInputValue(uint32 deviceId, unsigned char inputIndex, FrameIndex frame) {
     const CXInputDeviceInfo* device = GetInputDeviceInfo();
+    const _XINPUT_GAMEPAD* shown = device ? GetShownPad() : nullptr;
+    if (shown) {  // P0158: as it was at a moment of the frame
+        _XINPUT_GAMEPAD& current = const_cast<CXInputDeviceInfo*>(device)->m_State[device->m_CurrentStateIndex].Gamepad;
+        const _XINPUT_GAMEPAD real = current;
+        current = *shown;
+        ShowInputOfFrame();
+        const float value = GetInputValue(deviceId, inputIndex, FI_CURRENT_FRAME);
+        current = real;
+        ShowInputAgain();
+        return value;
+    }
     if (!device || inputIndex < LEFT_STICK_X || inputIndex > RIGHT_STICK_Y)
         return OriginalGetInputValue(this, deviceId, inputIndex, frame);
     uint32 state = device->m_CurrentStateIndex ^ (frame != FI_CURRENT_FRAME ? 1 : 0);

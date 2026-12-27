@@ -2,11 +2,16 @@
 // and every click however short. DirectInput still lists the mouse and names its buttons, but never holds it.
 // The Windows cursor, which menus use, is treated as in the original.
 #include "code/platforms/windows/engineservices/input/hid/directinputmouse.h"
+#include "input/moments.h"
 #include "input/raw_input.h"
 #include "present/reflex.h"
+#include "runtime/enhanced.h"
 
 FC4_CRT HWND GetForegroundWindow();
 FC4_CRT int GetSystemMetrics(int index);
+
+FC4_ORIGINAL(float, OriginalGetInputValue, "?GetInputValue@DirectInputMouse@HID@@UEAAMEW4FrameIndex@InputDriver@2@@Z",
+             HID::DirectInputMouse* self, unsigned char inputIndex, HID::InputDriver::FrameIndex frame);
 
 namespace HID {
 enum { WHEEL_NOTCH = 120, SM_SWAPBUTTON = 23 };
@@ -50,6 +55,7 @@ bool DirectInputMouse::Acquire(HWND window, bool acquireMouse) {
     for (uint32 b = 0; b < sizeof(s_buttons) / sizeof(s_buttons[0]); ++b)
         s_buttons[b].seen = RawInput::GetChanges(RawInput::BUTTON_LEFT + b);
     RawInput::SetGameMotion({s_motion, true});
+    ForgetInputMoments();
     EnhancedReflexMarker(kReflexInputSample);
     m_isAcquired = true;
     if (m_isExclusive)
@@ -104,6 +110,7 @@ long DirectInputMouse::UpdateDeviceState(uint32 frame) {
         }
     }
 
+    NoteInputMoments();
     RawInput::Motion motion = RawInput::GetMotion();
     state.lX = Take(s_motion.x, motion.x);
     state.lY = Take(s_motion.y, motion.y);
@@ -126,5 +133,15 @@ long DirectInputMouse::UpdateDeviceState(uint32 frame) {
         if (s_buttons[b].Next(RawInput::GetChanges(RawInput::BUTTON_LEFT + b)))
             state.rgbButtons[b < 2 ? b ^ swapped : b] = 0x80;
     return 0;
+}
+
+// P0158. 180095A30
+float DirectInputMouse::GetInputValue(unsigned char inputIndex, InputDriver::FrameIndex frame) {
+    const bool* isDown = inputIndex < RawInput::CODE_COUNT - RawInput::BUTTON_LEFT ? GetShownKeys() : nullptr;
+    if (!isDown)
+        return OriginalGetInputValue(this, inputIndex, frame);
+    if (inputIndex < 2 && GetSystemMetrics(SM_SWAPBUTTON))
+        inputIndex ^= 1;
+    return isDown[RawInput::BUTTON_LEFT + inputIndex] ? 1.0f : 0.0f;
 }
 }  // namespace HID

@@ -147,15 +147,36 @@ falls between two frames. Centimetres walked for a key held 80 ms, at any of 31 
 - **Speed.** `CPawnInputListener::UpdateSpeed` 180C3E5D0 goes through the frame in pieces, each with its own keys, of 1 ms at most
   while the speed changes. The work is the original's in each. The pawn gets the frame's mean speed, the next frame starts from
   the true one. If a script has taken the movement away, or something else has set the speed, that counts as before.
-- **Left at whole frames:** the start of a sprint, a jump, a crouch or a lean, which begin with the frame that sees the key;
-  sticks, which have no times of their own; movement bound to a mouse button; swimming, climbing by hand and vehicles beyond what
-  `UpdateSpeed` does for them.
+- **Left at whole frames:** a crouch, a lean, the use of things and menus, which begin with the frame that sees the key;
+  swimming, climbing by hand and vehicles beyond what `UpdateSpeed` does for them.
 
 The trigger of an automatic weapon has the same: P0160, [weapons.md](weapons.md).
 
+### Pads and mouse buttons: P0164
+
+`enhanced/input/moments.cpp` puts the frame's changes of all devices in order, and `ShowInputAfter` lets each device answer with
+its state after the first n of them. XInput gives no times, so `enhanced/input/pad_thread.cpp` reads the pad in use a thousand times
+a second and notes when its state changed; without a pad it sleeps. A stick, a trigger or a movement on a mouse button then count
+to about a millisecond, as keys do.
+
+### Jumps and sprints: P0162
+
+- **Sprint.** `UpdateSpeed` goes at the old speed until the key's time and sprints from there; the end of a sprint likewise.
+  `UpdateTerminalListener` counts how long a sprint has lasted once a frame, and `UpdateSpeed` ends one that has lasted 0 s and is
+  faster than a walk. So when a frame is gone through in pieces, the pieces have to count too: P0158 alone broke off every sprint
+  just after it began.
+  In a match under Wine the sprint then held at 7.5 m/s over 16 frames in a row until the key came up.
+- **Jump.** The physics goes through the whole frame with the jump from its start. `CPawnInputListener::ProcessJump` 180C3A980 notes
+  the key's time, `CPawn::UpdateMovement` 180C208D0 and the controller's `SetMoveInput` 1804851C0 hand it on, and Havok's state in
+  the air holds the character on the ground until then. The pawn then is on the parabola that began with the key, within 1.5 mm, at
+  60, 144 and 240 steps a second. Only for the player's key: vaults, delayed jumps and the AI begin with the frame.
+
 ## Tests
 
-**Tested.** In the emulator, the thread's own code on made-up `RAWINPUT` runs, and the devices and the driver on top of it
+**Tested.** Pads, mouse buttons, jumps and sprints in the emulator only (`tests/enhanced/test_pads.py`, `test_moments.py`); no real
+pad has been tried.
+
+In the emulator, the thread's own code on made-up `RAWINPUT` runs, and the devices and the driver on top of it
 (`tests/enhanced/test_raw_input.py`). `tests/enhanced/native/raw_input_test.cpp` runs the thread on Windows itself: 16,500
 movements from `SendInput` at up to 8,000 a second with a second consumer reading, single counts with their latency, 320 keys,
 buttons and wheel steps in order, and input without focus. CI runs it (`native` in `enhanced.yml`). Under Wine all counts

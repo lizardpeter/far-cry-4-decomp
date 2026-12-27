@@ -2,7 +2,6 @@
 // names its keys, but never holds it.
 // P0158: also which keys were down at each moment of the time that the frame stands for (enhanced/input/moments.h).
 #include "code/platforms/windows/engineservices/input/hid/directinputkeyboard.h"
-#include "code/engineservices/timer/timer.h"
 #include "input/moments.h"
 #include "input/raw_input.h"
 
@@ -30,73 +29,6 @@ static void ShowTwins(unsigned char* keys) {
             keys[twin.twin] |= keys[twin.key];
 }
 
-// --- P0158
-static struct {
-    bool isDown[256];      // at the end of the last frame, by the events
-    long long nextEvent;
-    unsigned int frame;    // of the timer
-    unsigned int count;
-    KeyMoment moments[MAX_KEY_MOMENTS];
-} s_past;
-static unsigned char s_keysThen[256];
-static bool s_isShowingThen;
-
-static void ForgetPast() {
-    s_past.nextEvent = RawInput::GetEventCount();
-    s_past.count = 0;
-    for (uint32 key = 0; key < 256; ++key)
-        s_past.isDown[key] = RawInput::GetChanges(key) & 1;
-}
-
-static void NoteMoments() {
-    unsigned int frame = CTimer::GetInstance()->GetFrameCounter();
-    if (s_past.frame == frame)
-        return;  // another keyboard: they all show the same keys
-    s_past.frame = frame;
-    s_past.count = 0;
-    const long long end = RawInput::GetEventCount();
-    if (end - s_past.nextEvent >= RawInput::EVENT_CAPACITY)
-        return ForgetPast();
-    RawInput::Event event;
-    for (; s_past.nextEvent < end; ++s_past.nextEvent) {
-        if (!RawInput::GetEvent(s_past.nextEvent, event))
-            return ForgetPast();
-        if (event.code >= 256)
-            continue;
-        if (s_past.count == MAX_KEY_MOMENTS) {  // nobody types that fast; the oldest one is as if it had been before
-            const KeyMoment& oldest = s_past.moments[0];
-            s_past.isDown[oldest.key] = oldest.isDown;
-            memmove(s_past.moments, s_past.moments + 1, sizeof(KeyMoment) * --s_past.count);
-        }
-        s_past.moments[s_past.count++] = {GetShareOfFrame(event.time), (unsigned char)event.code, event.isDown};
-    }
-}
-
-// Once the frame's moments have been used, what they lead to is where the next frame starts.
-static void PassMoments() {
-    for (unsigned int i = 0; i < s_past.count; ++i)
-        s_past.isDown[s_past.moments[i].key] = s_past.moments[i].isDown;
-    s_past.count = 0;
-}
-}  // namespace HID
-
-const KeyMoment* GetKeyMoments(unsigned int& count) {
-    count = HID::s_past.frame == CTimer::GetInstance()->GetFrameCounter() ? HID::s_past.count : 0;
-    return HID::s_past.moments;
-}
-
-void ShowKeysAfter(unsigned int moments) {
-    HID::s_isShowingThen = true;
-    for (unsigned int key = 0; key < 256; ++key)
-        HID::s_keysThen[key] = HID::s_past.isDown[key] ? 0x80 : 0;
-    for (unsigned int i = 0; i < moments; ++i)
-        HID::s_keysThen[HID::s_past.moments[i].key] = HID::s_past.moments[i].isDown ? 0x80 : 0;
-    HID::ShowTwins(HID::s_keysThen);
-}
-
-void ShowKeysOfFrame() { HID::s_isShowingThen = false; }
-
-namespace HID {
 // 180098D60
 bool DirectInputKeyboard::Acquire(HWND window, bool) {
     if (m_isAcquired)
@@ -106,7 +38,7 @@ bool DirectInputKeyboard::Acquire(HWND window, bool) {
     RawInput::Resync();
     for (uint32 key = 0; key < 256; ++key)
         s_keys[key].seen = RawInput::GetChanges(key);
-    ForgetPast();
+    ForgetInputMoments();
     s_window = window;
     m_isAcquired = true;
     return true;
@@ -119,8 +51,13 @@ float DirectInputKeyboard::GetInputValue(unsigned char inputIndex, InputDriver::
             twin.hasBinding = true;
     if (inputIndex >= INVALID_INPUT_INDEX)
         return 0.0f;
-    if (s_isShowingThen)
-        return s_keysThen[m_USBKeyToDInputKey[inputIndex]] ? 1.0f : 0.0f;
+    if (const bool* isDown = GetShownKeys()) {
+        const unsigned char key = m_USBKeyToDInputKey[inputIndex];
+        bool isShown = isDown[key];
+        for (const Twin& twin : s_twins)
+            isShown |= twin.twin == key && !twin.hasBinding && isDown[twin.key];
+        return isShown ? 1.0f : 0.0f;
+    }
     uint32 state = m_currentFrame ^ (frame != InputDriver::FI_CURRENT_FRAME ? 1 : 0);
     return m_state[state][m_USBKeyToDInputKey[inputIndex]] & 0x80 ? 1.0f : 0.0f;
 }
@@ -139,9 +76,7 @@ long DirectInputKeyboard::UpdateDeviceState(uint32 frame) {
         m_isAcquired = false;
         return 0;
     }
-    if (s_past.frame != CTimer::GetInstance()->GetFrameCounter())
-        PassMoments();
-    NoteMoments();
+    NoteInputMoments();
     RawInput::ReadKeyboard(s_keys, keys);
     for (Twin& twin : s_twins)
         twin.isDown = keys[twin.key] != 0;

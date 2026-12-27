@@ -9,6 +9,8 @@ class CPawn;
 class CGOStateAnim : public CGOState {
 public:
     void Update(IGOStateContext* context, float dtFrame) override;
+
+    char unk_88[0xC8 - 0x88];
 };
 
 class CGOStateEquipment : public CGOStateAnim {
@@ -19,7 +21,7 @@ private:
     float GetDuration(CEquipmentBase* equipment, CPawn* pawn) const;
 
 public:
-    char unk_88[0xCC - 0x88];
+    bool m_autosetDuration;
     int m_durationPolicy;  // 0: the weapon's cycle
 };
 FC4_OFFSET(CGOStateEquipment, m_durationPolicy, 0xCC);
