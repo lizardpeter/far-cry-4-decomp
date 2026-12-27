@@ -97,7 +97,7 @@ impl Client {
         self.endpoint.send(&message, Instant::now(), &mut out);
         let end = Instant::now() + Duration::from_secs(20);
         while Instant::now() < end {
-            for m in self.exchange(&mut out) {
+            if let Some(m) = self.exchange(&mut out).first() {
                 let mut r = Reader::new(&m[4..]);
                 assert_eq!((r.string().unwrap().as_str(), r.u8().unwrap()), (protocol, 0));
                 let good = r.u8().unwrap() == 1;
