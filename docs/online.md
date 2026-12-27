@@ -19,13 +19,14 @@ real Ubisoft server.
 | A whole match of two: lobby, both load the map, spawn, see each other move, shoot, a kill on both screens, second round with the sides changed, result, back to the lobby | works (played: Demon Mask on Frost, found by Quick Play) |
 | Outpost, a whole match of two | works (played, on Factory and Plantation): found from its tile, the zone captured with the same percentage on both screens, both rounds with the sides changed |
 | Propaganda, one round of two | works (played, on Hospital): spawn points for each side, clock, end of the round, sides changed. **Not tested**: destroying an objective, and the end of the match |
-| Custom Match | opens its lobby, with mode, map, settings and start (played). Only friends or invited players can join, which needs what the last row lacks, so **nobody can join yet** |
+| Custom Match | works (played: Outpost on Cash Crop): "Friends Only" joined from the page of friends, "Invite Only" by an invitation that the other accepted on the start menu; start, countdown, both in the map |
+| Friends and invitations | work (played): whoever is on the server is in the game's list of friends (F2), with "Join" and "Invite To Game". Everything between them, as parties, is not there |
 | More than two players | **not tested** |
 | Players in different homes, behind routers, without a VPN or any setting | works (played: Outpost on Cash Crop, each game behind a router of its own, both with the same private address). Directly; through the server where the routers don't allow it, and when the direct way breaks during a round |
 | The game on Windows itself | **not tested**, only under Wine |
 | Logging in again after the server was restarted | doesn't happen: the game has to be started again (played) |
-| Co-op in the campaign | works (played): one opens the campaign, the other joins from the main menu, both are in the same house and see each other move. No mission was played together |
-| Invitations and notifications; stats, profile storage, news and message of the day, leaderboards, map sharing | not in the server: answered with "not implemented", which the match above got by with |
+| Co-op in the campaign | works (played): one invites, the other accepts on the start menu, both are in the same house and see each other move. No mission was played together. The invitation was sent with the command `invite`, and the guest's progress was faked, see [below](#friends-and-invitations) |
+| Stats, profile storage, news and message of the day, leaderboards, map sharing | not in the server: answered with "not implemented", which the match above got by with |
 
 The match was played with a build that differs from the repository's in two things: the rule that online play is off while
 P0003, P0004 or P0005 is on was lifted, and each copy had an account id of its own from the replaced Uplay loader. Neither
@@ -117,8 +118,10 @@ characters and the zero; a list its count in 32 bits; an id 16 bytes; a variant 
 |---|---|---|
 | `SimpleAuthenticationProtocol` | `LoginWithToken_V2` (what the game uses), `Login_V2` (name and password), `Authenticate_V2`, `Register_V1` | `Login_V2`, `Register_V1` |
 | `GameSessionProtocol` (all `_V1`) | `CreateSession`, `UpdateSession`, `GetSession`, `SearchSessions`, `SearchSessionsWithParticipants`, `AddParticipants`, `RemoveParticipants`, `GetParticipants`, `RegisterURLs`, `AbandonSession` | yes |
-| same | `GetSessions`, `SplitSession`, `SendInvitation`, `AcceptInvitation`, `DeclineInvitation`, `CancelInvitation`, `GetInvitationsReceived`, `GetInvitationReceivedCount` | no |
-| Notification, OfflineGameNotifications | pushed by the server: invitations, changes | no |
+| same | `SendInvitation`, `AcceptInvitation`, `DeclineInvitation`, `CancelInvitation` | yes |
+| same | `GetSessions`, `SplitSession`, `GetInvitationsReceived`, `GetInvitationReceivedCount` | no |
+| `NotificationProtocol` | `ProcessNotificationEvent_V1`, called by the server: invitations, and our own who comes and goes | yes |
+| OfflineGameNotifications | | no |
 | PlayerStats, SkillRating | leaderboards, statistics, levels for matchmaking | no |
 | UserStorage | index of stored files; the files go by HTTP through ubiservices | no |
 | `LocalizationProtocol` | `SetLocaleCode_V1` | yes: the main menu needs its answer |
@@ -156,9 +159,7 @@ ones that report back through `OnOperationDone`. (code)
 and rules, as JSON from the web services. Without playlists the menu says that there are none, so P0093 adds one for each mode, with
 the ten maps of the game's files, two players to start and ten minutes a round. The players of one server need the same. (played)
 Its steps (`quickmatchstate*.cpp`): idle, find, ping the candidates, join one, or create, then merge with another; the search is by the
-properties above. (The steps are the names of the files; they were not followed.) **Co-op** (`coopmatchstatesearchprivate.cpp`, `...public.cpp`, `gamepartyprovider.cpp`): the invited player gets a
-notification, accepts, joins the party's session and follows its leader into the game. It needs `SendInvitation` and the
-notifications, so **an invitation can't reach anybody through our server yet**.
+properties above. (The steps are the names of the files; they were not followed.) **Co-op**: by [invitation](#friends-and-invitations) from the page of friends, or as below.
 
 **Co-op without an invitation** (played). The co-op page of the pause menu can also open the campaign to the public and look for an open
 one (`ExecuteOpenSession` 1812A7460, `ExecuteSearchSession` 1812A75B0), and on a server of one's own the public is one's friends. The game
@@ -274,16 +275,37 @@ off, and the log says so.
 
 Without the file, or with anything in it that can't be used, every function does what the original does. With it the login
 leaves out ubiservices, RendezVous goes to that address, and the login is the library's own `Login_V2`. Friends'
-synchronisation is left out because it needs ubiservices. Whatever else needs ubiservices (news, files, friends) finds
+synchronisation is left out because it needs ubiservices. Whatever else needs ubiservices (news, files) finds
 no connection, and the menus get by without. The replaced Uplay loader has to answer the friends' and party's lists with an
-empty list: on a failure the game reads the list all the same (B0247).
+list, empty or not: on a failure the game reads the list all the same (B0247).
 Uplay itself is neither
 touched nor informed.
+
+## Friends and invitations
+
+On PC the game has them from Uplay: the list and its changes as events (`CGameFriendProvider_UPlayPC`), and the invitation from Uplay's
+overlay. The consoles' way is still in the library, and that is what our server serves.
+
+- **Friends** are the players of the server (`server/server/src/social.rs`). Once a second it tells each game what is new about the others: that
+  they are there, their name, and the match or campaign they are in (not a party). That comes as a notification with a text of our own, which the original
+  would pass over. P0157 takes it, and P0156 answers `UPLAY_FRIENDS_GetFriendList` and `UPLAY_GetNextEvent` with it. The event "the list
+  has changed" only makes the game look for who is gone; somebody new needs "friend updated" from not a friend to one. Until the login is over the game
+  passes over both, so they wait for `IsReadyForFriendUpdates`.
+- The page of friends (F2), "Join", "Invite To Game" and the lobby's "Invite Player" are the game's own. "Join" is there for a session with a place that isn't
+  private: "Friends Only" makes ten public places, "Invite Only" ten private ones. Our server lets any player into either who knows its number.
+- **An invitation** goes by `SendInvitation`; the server sends `{"facility":"GameSession","code":3,"params":{"minortype":5,"param2":<session>,...}}` with the
+  player's id. The game asks for the session and keeps the invitation (`CFCXFriendService::CacheInvite`). To ask the player was Uplay's part: P0157 shows
+  the game's message box, in the menus only. In a match or the campaign the question waits for the menu, or for "View Invites"; it is dropped when whoever invited
+  leaves their game. The answers are minortype 7 (accepted), 8 (declined) and 9 (cancelled), to the other side.
+- **Co-op** is only for who has completed the mission "Incursion" in their own campaign (`CFCXCampaignGameFilesService::IsCoopAvailable`,
+  181150AB0); the game tells others so after they accept. That is the original's rule and it stays. In the test the guest had no campaign, and that
+  function's answer was changed in its memory.
+- Nobody can invite to a session they aren't in, or the same player twice within three seconds.
 
 ## Tests
 
 - `tests/differential/run.py --module rdv_wire`: the wire format in `src/` against the original.
-- `tests/enhanced/test_online.py`: each patched function, with and without the file.
+- `tests/enhanced/test_online.py`, `test_friends.py`: each patched function, with and without the file.
 - `tests/online/run.py`: two original clients in the emulator, with the patches, and the real server process: refused
   logins, a private match from start to end, another access key. The menus, the playlists and the links between
   players are above what runs here; they were played, by hand.
@@ -299,7 +321,7 @@ a search. The addresses of the patched functions are the prototype's alone.
 ## Next, in this order
 
 1. Two PCs with Windows in two homes.
-2. Joining from inside a campaign of one's own; then invitations and notifications.
+2. Joining from inside a campaign of one's own.
 3. A login that shows nothing to who reads along (a proof instead of the password).
 4. Logging in again when the connection to the server is lost. (Twice in play a client was dropped after a minute of silence, which `fc4-server` now logs
    as `is gone: Silent`; a match of 33 minutes had none. Freezing the test machine for 70 s gives the same, and is the likely, unproven cause.)

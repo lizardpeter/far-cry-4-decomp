@@ -8,4 +8,5 @@ pub mod accounts;
 pub mod host;
 pub mod services;
 pub mod sessions;
+pub mod social;
 pub mod tunnel;

@@ -3,11 +3,13 @@
 
 use crate::accounts::Account;
 use crate::tunnel;
+use crate::social::{Notices, Presence, Social};
 use crate::sessions::{Refusal, Session, Sessions, GAME_SESSION, MOST_PROPERTIES};
 use rdv::call::{self, result, Request};
 use rdv::wire::{Malformed, Property, Reader, Uuid, Writer};
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::time::Instant;
 
 const AUTHENTICATION: &str = "SimpleAuthenticationProtocol";
 const LOCALIZATION: &str = "LocalizationProtocol";
@@ -42,6 +44,7 @@ pub struct Services {
     pub sessions: Sessions,
     /// by account; one connection each
     pub players: HashMap<Uuid, Player>,
+    social: Social,
 }
 
 /// What a connection's call leads to.
@@ -70,7 +73,7 @@ impl From<Refusal> for Failure {
             Refusal::AlreadyIn => session_error::ALREADY_IN,
             Refusal::NotIn => session_error::NOT_IN,
             Refusal::Full => session_error::NO_PUBLIC_SLOT,
-            Refusal::Invalid => result::INVALID_ARGUMENT,
+            Refusal::NoSuchInvitation | Refusal::Invalid => result::INVALID_ARGUMENT,
         })
     }
 }
@@ -117,6 +120,15 @@ fn key(r: &mut Reader) -> Result<u32, Failure> {
         (GAME_SESSION, id) => Ok(id),
         _ => Err(Refusal::NoSuchSession.into()),
     }
+}
+
+/// An invitation as its receiver, or its sender when cancelling, names it: the session, the other player, the message
+/// and a date.
+fn invitation(r: &mut Reader) -> Result<(u32, Uuid), Failure> {
+    let (id, other) = (key(r)?, r.uuid()?);
+    r.string()?;
+    r.u64()?;
+    Ok((id, other))
 }
 
 /// The addresses of a player's game for the others: its game address (see `tunnel`), which stays the same wherever the
@@ -178,6 +190,22 @@ impl Services {
     pub fn left(&mut self, player: Uuid) {
         self.players.remove(&player);
         self.sessions.forget(player);
+        self.social.left(player);
+    }
+
+    /// For every second or so: what the players should know of each other.
+    pub fn update_friends(&mut self) {
+        let presence = |id: &Uuid, p: &Player| Presence {
+            name: p.account.name.clone(),
+            session: self.sessions.playing_in(*id).unwrap_or(0),
+        };
+        let players = self.players.iter().map(|(id, p)| (*id, presence(id, p))).collect();
+        self.social.update(&players, &self.sessions);
+    }
+
+    /// The calls that the server has to make.
+    pub fn take_notices(&mut self) -> Notices {
+        self.social.take_notices()
     }
 
     /// The addresses of the RendezVous connection itself. The answer is how the server sees it from outside.
@@ -270,6 +298,20 @@ impl Services {
             "AbandonSession_V1" => {
                 let id = key(r)?;
                 self.sessions.abandon(id, who)?;
+            }
+            "SendInvitation_V1" => {
+                let (id, to) = (key(r)?, players(r)?);
+                r.string()?;
+                let here = |p: &Uuid| self.players.contains_key(p);
+                self.social.invite(&self.sessions, id, who, &to, here, Instant::now())?;
+            }
+            "AcceptInvitation_V1" | "DeclineInvitation_V1" => {
+                let (id, by) = invitation(r)?;
+                self.social.answer(id, by, who, method == "AcceptInvitation_V1")?;
+            }
+            "CancelInvitation_V1" => {
+                let (id, to) = invitation(r)?;
+                self.social.cancel(id, who, to)?;
             }
             _ => return Err(Failure::Code(result::NOT_IMPLEMENTED)),
         }

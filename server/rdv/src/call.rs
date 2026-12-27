@@ -75,7 +75,13 @@ pub fn result_of(answer: &[u8]) -> Result<u32> {
     if r.u8()? == 0 { r.u32() } else { Ok(result::SUCCESS) }
 }
 
-/// A call as the client makes it, for tests.
+/// Whether it is an answer, to a call that the server made.
+pub fn is_answer(message: &[u8]) -> bool {
+    let mut r = Reader::new(message);
+    r.u32().is_ok_and(|size| size as usize == r.left()) && r.string().is_ok() && r.u8() == Ok(0)
+}
+
+/// A call, as either side makes it.
 pub fn request(protocol: &str, method: &str, id: u32, classes: &[&str], arguments: &[u8]) -> Vec<u8> {
     message(|w| {
         w.string(protocol).u8(1).u32(id).string(method);
@@ -96,6 +102,8 @@ mod tests {
         let r = Request::parse(&m).unwrap();
         assert_eq!((r.protocol.as_str(), r.id, r.arguments.left()), ("NewsProtocol", 7, 3));
         assert!(Request::parse(&m[..m.len() - 1]).is_err());
-        assert!(Request::parse(&success("P", "P::M_V1", 1, &[])).is_err(), "an answer is not a request");
+        let answer = success("P", "P::M_V1", 1, &[]);
+        assert!(Request::parse(&answer).is_err(), "an answer is not a request");
+        assert_eq!([&answer, &failure("P", 1, 2), &m].map(|m| is_answer(m)), [true, true, false]);
     }
 }

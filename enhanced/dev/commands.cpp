@@ -1,3 +1,4 @@
+#include "online/friends.h"
 #include "dev/commands.h"
 #include "code/engineservices/timer/timer.h"
 #include "runtime/enhanced.h"
@@ -236,6 +237,11 @@ static void Run(const char* line, unsigned int size) {
         RunLua(line + at, size - at);
     } else if (Is(line, size, "coop", at)) {
         Coop(line + at, size - at);
+    } else if (Is(line, size, "invite", at)) {
+        char name[33] = {};
+        for (unsigned int i = 0; i < 32 && at + i < size; ++i)
+            name[i] = line[at + i];
+        EnhancedLog(InviteFriend(name) ? "invite: sent" : "invite: no such friend");
     } else if (Is(line, size, "maxdt", at)) {
         double seconds = Number(line + at, size - at);
         if (seconds >= 0.001 && seconds <= 10.0)

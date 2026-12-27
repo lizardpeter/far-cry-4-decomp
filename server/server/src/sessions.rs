@@ -42,6 +42,7 @@ pub enum Refusal {
     AlreadyIn,
     NotIn,
     Full,
+    NoSuchInvitation,
     Invalid,
 }
 
@@ -219,6 +220,12 @@ impl Sessions {
         found
     }
 
+    /// The match or campaign that `player` is in, for their friends. Not a party: it is no place to play.
+    pub fn playing_in(&self, player: Uuid) -> Option<u32> {
+        let theirs = self.all.iter().filter(|(_, s)| s.has(player) && s.properties.get(&MODE) != Some(&PARTY));
+        theirs.map(|(id, _)| *id).max()
+    }
+
     pub fn len(&self) -> usize {
         self.all.len()
     }
@@ -296,6 +303,10 @@ mod tests {
         let party = s.create(HOST, &[p(MAX_PUBLIC, 4), p(MODE, PARTY)]).unwrap();
         assert_eq!(s.search(OTHER, &[p(MODE, 0)]), [outpost], "any match, but not somebody's party");
         assert_eq!(s.search(OTHER, &[p(MODE, PARTY)]), [party]);
+        s.add(party, HOST, &[HOST], &[]).unwrap();
+        assert_eq!(s.playing_in(HOST), None, "only in the party");
+        s.add(outpost, HOST, &[HOST], &[]).unwrap();
+        assert_eq!(s.playing_in(HOST), Some(outpost));
         assert!(s.search(OTHER, &[p(MODE, 7)]).is_empty());
     }
 }

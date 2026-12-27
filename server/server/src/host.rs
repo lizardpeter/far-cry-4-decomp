@@ -28,6 +28,8 @@ const MOST_FAILURES: u32 = 8;
 const PENALTY: Duration = Duration::from_secs(60);
 const MOST_LOGINS_WAITING: usize = 64;
 const TICK: Duration = Duration::from_millis(20);
+/// How often the players are told what is new about each other.
+const FRIENDS: Duration = Duration::from_secs(1);
 
 pub struct Settings {
     /// The word both sides put in the checksum. It keeps other programs' packets out, not people.
@@ -130,6 +132,7 @@ impl Host {
     pub fn run(&mut self, stop: &AtomicBool) -> io::Result<()> {
         let mut buffer = vec![0; 1 << 16]; // any datagram fits: on Windows a cut one is an error
         let mut next_tick = Instant::now();
+        let mut next_friends = Instant::now();
         while !stop.load(Ordering::Relaxed) {
             match self.socket.recv_from(&mut buffer) {
                 Ok((n, from)) => {
@@ -163,6 +166,11 @@ impl Host {
                 next_tick = now + TICK;
                 self.tick(now);
             }
+            if now >= next_friends {
+                next_friends = now + FRIENDS;
+                self.services.update_friends();
+            }
+            self.send_notices(now);
         }
         Ok(())
     }
@@ -229,6 +237,9 @@ impl Host {
     fn message(&mut self, message: &[u8], peer: Peer, now: Instant) {
         let Some(connection) = self.connections.get_mut(&peer) else { return };
         let who = connection.who;
+        if who.is_some() && call::is_answer(message) {
+            return; // to a notice, which needs none
+        }
         match self.services.handle(message, who, peer.0) {
             None => self.close(peer),
             Some(Outcome::Answer(answer)) => {
@@ -302,6 +313,15 @@ impl Host {
         println!("{} logged in from {}", account.name, done.peer.0);
         self.answer(done.peer, &services::logged_in(done.id, &account), now);
         self.services.players.insert(account.id, Player { account, connection, urls: vec![], game_address: None });
+    }
+
+    fn send_notices(&mut self, now: Instant) {
+        for (to, message) in self.services.take_notices() {
+            let peer = self.connections.iter().find(|(_, c)| c.who == Some(to)).map(|(p, _)| *p);
+            if let Some(peer) = peer {
+                self.answer(peer, &message, now);
+            }
+        }
     }
 
     fn answer(&mut self, peer: Peer, message: &[u8], now: Instant) {
