@@ -2,6 +2,7 @@
 #include "code/engine/input/actionvalue.h"
 #include "code/engineservices/timer/timer.h"
 #include "code/game/weapons/mountedweapon.h"
+#include "input/moments.h"
 #include "input/raw_input.h"
 #include "input/sensitivity.h"
 #include "input/shot_view.h"
@@ -16,6 +17,7 @@ FC4_ORIGINAL(void, OriginalProcessLook,
 FC4_ORIGINAL(void, OriginalUpdateLook, "?UpdateLook@CPawnInputListener@@AEAAXM@Z", CPawnInputListener* self, float deltaTime);
 FC4_ORIGINAL(void, OriginalUpdateCameraOffset, "?UpdateCameraOffset@CPawnInputListener@@AEAAXM@Z", CPawnInputListener* self,
              float deltaTime);
+FC4_ORIGINAL(void, OriginalUpdateSpeed, "?UpdateSpeed@CPawnInputListener@@AEAAXM@Z", CPawnInputListener* self, float deltaTime);
 FC4_ORIGINAL(void, OriginalResetInputs, "?ResetInputs@CPawnInputListener@@AEAAXXZ", CPawnInputListener* self);
 
 // What the mouse has moved and no frame has turned the view by yet, and what rounding the angles left over.
@@ -178,8 +180,8 @@ void CPawnInputListener::UpdateLook(float deltaTime) {
 }
 
 // P0102. In the frame of the trigger's press, before the look is processed or after.
+static unsigned int s_trigger = 0;  // the key or button that shoots, once a press has shown it
 void NoteTriggerPress() {
-    static unsigned int s_trigger = 0;  // the key or button that shoots, once a press has shown it
     unsigned int primary = GetSystemMetrics(23 /* SM_SWAPBUTTON */) ? RawInput::BUTTON_RIGHT : RawInput::BUTTON_LEFT;
     unsigned int wanted = s_trigger ? s_trigger : primary;
     RawInput::Event event, press = {};
@@ -194,6 +196,19 @@ void NoteTriggerPress() {
     if (presses == 1)
         s_trigger = press.code;
     g_press = {CTimer::GetInstance()->GetFrameCounter(), presses != 0, press.x, press.y};
+}
+
+// P0160
+bool GetTriggerShare(bool isDown, float& share) {
+    RawInput::Event event;
+    bool isKnown = false;
+    for (long long i = RawInput::GetFirstEventOfFrame(); RawInput::GetEvent(i, event); ++i) {
+        if (event.code != s_trigger || event.isDown != isDown || !s_trigger)
+            continue;
+        share = GetShareOfFrame(event.time);
+        isKnown = true;
+    }
+    return isKnown;
 }
 
 // P0102
@@ -241,4 +256,77 @@ void CPawnInputListener::UpdateCameraOffset(float deltaTime) {
 void CPawnInputListener::ResetInputs() {
     OriginalResetInputs(this);
     g_mouse.Forget();
+}
+
+// The speed that the player wants. The game has the frame's mean, the next frame starts from what it came to at the end.
+static struct {
+    CPawnInputListener* listener;
+    ndVec_tpl<float, 3> mean, end;
+} g_speed;
+
+static bool IsSame(const ndVec_tpl<float, 3>& a, const ndVec_tpl<float, 3>& b) { return a.x == b.x && a.y == b.y && a.z == b.z; }
+
+// P0158 (B0256). 180C3E5D0
+// The original takes the keys that are down at the frame's end for all of it, and the speed that it has come to by the end
+// too. So a tap moves the player further the longer the frames are, as does every start, and every stop less far. Here the
+// frame is gone through in pieces, each with the keys of its own time and at most 1 ms long while the speed changes, and the pawn moves by the
+// mean speed, which takes it where it would be at any frame rate.
+void CPawnInputListener::UpdateSpeed(float deltaTime) {
+    constexpr float LONGEST_PIECE = 1.0f / 1000.0f, SLIVER = 5e-5f;
+    ndVec_tpl<float, 3>& speed = m_pawn->GetDesiredData().m_worldSpeed;
+    if (g_speed.listener == this && IsSame(speed, g_speed.mean))
+        speed = g_speed.end;  // nobody else has set it since
+    const float upDown = m_moveUpDown, leftRight = m_moveLeftRight;
+    // Only if what the controller sent is what the pawn is to do: scripts and menus can take it away.
+    const bool hasMoments = g_moveInput.count && g_moveInput.frame == CTimer::GetInstance()->GetFrameCounter() &&
+                            g_moveInput.sent[0] == upDown && g_moveInput.sent[1] == leftRight;
+    const unsigned int count = hasMoments ? g_moveInput.count : 1;
+    double x = 0.0, y = 0.0, z = 0.0;  // metres
+    bool isMoving = false;
+    for (unsigned int i = 0; i < count; ++i) {
+        float start = 0.0f, end = 1.0f;
+        if (hasMoments) {
+            start = g_moveInput.moments[i].share;
+            end = i + 1 < count ? g_moveInput.moments[i + 1].share : 1.0f;
+            if (end <= start && deltaTime > 0.0f)
+                continue;
+            m_moveUpDown = g_moveInput.moments[i].axis[0];
+            m_moveLeftRight = g_moveInput.moments[i].axis[1];
+        }
+        bool isStarted = false;
+        float left = (end - start) * deltaTime;
+        const float longest = left / (float)((int)(left / LONGEST_PIECE) + 1) + 1e-7f;
+        do {
+            const ndVec_tpl<float, 3> before = speed;
+            float piece = left < longest ? left : longest;
+            // From rest the original speeds up as fast as it slows down, for one update.
+            if ((before.x == 0.0f || before.y == 0.0f) && !isStarted && piece > SLIVER)
+                piece = SLIVER;
+            isStarted = true;
+            OriginalUpdateSpeed(this, piece);
+            if (IsSame(before, speed) && left > piece) {  // so it stays; the timers still have to go on
+                OriginalUpdateSpeed(this, left - piece);
+                piece = left;
+            }
+            // Between two speeds it changes evenly, but a sprint has its speed at once.
+            const bool isAtOnce = m_pawn->GetSkills().m_internBool[1] & CPawnSkills::INTERN_SPRINTING;
+            const ndVec_tpl<float, 3>& from = isAtOnce ? speed : before;
+            x += 0.5 * ((double)from.x + speed.x) * piece;
+            y += 0.5 * ((double)from.y + speed.y) * piece;
+            z += 0.5 * ((double)from.z + speed.z) * piece;
+            isMoving |= m_movementInputReceived;
+            left -= piece;
+        } while (left > 0.0f);
+    }
+    m_moveUpDown = upDown;
+    m_moveLeftRight = leftRight;
+    g_speed.listener = this;
+    g_speed.end = speed;
+    if (deltaTime > 0.0f && !IsSame(speed, {(float)(x / deltaTime), (float)(y / deltaTime), (float)(z / deltaTime)})) {
+        speed.x = (float)(x / deltaTime);
+        speed.y = (float)(y / deltaTime);
+        speed.z = (float)(z / deltaTime);
+        m_movementInputReceived = isMoving;
+    }
+    g_speed.mean = speed;
 }

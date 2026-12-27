@@ -72,6 +72,7 @@ class CGOStateMachineTrack;
 class CGOStateMachineDriver {
 public:
     void Signal(CStringID signal);
+    void Update(float dtFrame);
 
     char unk_00[0x18];
     CGOStateMachineTrack** m_tracks;  // a vector

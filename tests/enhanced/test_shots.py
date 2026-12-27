@@ -1,4 +1,5 @@
-"""P0102: a shot goes where the mouse had turned the view by the moment of the press. P0103: a press waits for the weapon."""
+"""P0102: a shot goes where the mouse had turned the view by the moment of the press. P0103: a press waits for the weapon.
+P0160: a burst is timed from the press to the release."""
 import math
 import random
 import struct
@@ -468,6 +469,99 @@ def together(call, done=[]):  # the four functions only work together, so one ch
         done.append(True)
 
 
+# --- P0160
+DRIVER_UPDATE, SIGNAL = "?Update@CGOStateMachineDriver@@QEAAXM@Z", "?Signal@CGOStateMachineDriver@@QEAAXVCStringID@@@Z"
+
+
+class Automatic(Gun):
+    """The same with an automatic weapon and the trigger's button as the raw input thread reports it, under the driver"""
+
+    def __init__(self, m, rate, fps, enhanced=True, jitter=0.0, seed=1):
+        super().__init__(m, rate, fps, enhanced, mode=1)
+        for va in (m.vas[SIGNAL][0], m.by_original.get(m.vas[SIGNAL][0])):
+            m.fakes.pop(va, None)
+        self.w.u8(self.driver, 1)
+        self.w.u64(self.driver + 0x28, self.context)
+        self.w.write(m.vas["s_timerVar"][0], struct.pack("<qqd", 0, 0, 1 / CLOCK))
+        self.rng, self.jitter, self.time, self.button, self.frames = random.Random(seed), jitter, 0.0, 0, []
+
+    def ours(self, name, *args):
+        return self.m.call(self.m.recon.exports[name], args, "u64")
+
+    def step(self, events):
+        m, w = self.m, self.w
+        dt = f32(self.rng.uniform(1 - self.jitter, 1 + self.jitter) / self.fps)
+        start, self.time, self.n = self.time, self.time + dt, self.n + 1
+        self.now = self.start + self.time
+        seen = self.button
+        for t, down in events:
+            if start < t <= self.time:
+                self.ours("?Process@RawInput@@YAXPEBURAWINPUT@@I_J_N@Z", w.alloc(moved(buttons=LEFT if down else 2 * LEFT)), 1, round(t * CLOCK), 1)
+                self.button = down
+                seen = seen or down  # a click shows for a frame (RawInput::Switch)
+        self.ours("?SetGameMotion@RawInput@@YAXAEBUGameMotion@1@@Z", w.alloc(struct.pack("<3qB7x", 0, 0, 0, 1)))
+        w.write(m.recon.exports["s_frameEnd"], struct.pack("<d", self.time))
+        w.write(m.recon.exports["s_frameLength"], struct.pack("<d", dt))
+        timer = m.u64(w.va("?ms_instance@CTimer@@1PEAV1@EA"))
+        w.u32(timer + 8, self.n)
+        w.write(timer + 0x38, struct.pack("<ddd", self.now, self.now, dt))
+        if m.u64(self.track + 0x28) == self.idle:
+            self.first = True
+        m.calls = []
+        value = self.button or (seen if any(d for t, d in events if start < t <= self.time) else 0)
+        m.call(self.at(TRIGGER), [self.impl, self.pawn, ("f", float(value))], "void")
+        m.call(self.at(DRIVER_UPDATE), [self.driver, ("f", dt)], "void")
+        w.f32(self.impl + 0x250, struct.unpack("<f", m.read(self.impl + 0x250, 4))[0] + dt)
+        self.frames.append((start, self.time))
+
+
+def burst(m, rate, fps, events, seconds, **how):
+    g = Automatic(m, rate, fps, **how)
+    while g.time < seconds:
+        g.step(events)
+    return g
+
+
+def bursts(call):
+    m, rng, wrong = call.machine, random.Random(4), 0
+    for fps in FPS:
+        for rate in (600, 857):
+            for _ in range(8):
+                press = rng.uniform(0.1, 0.14)
+                release = press + rng.uniform(0.004, 0.45)
+                left = (release - press) * rate / 60 % 1
+                if min(left, 1 - left) < 0.05:  # the state lets go at 99% of the cycle
+                    continue
+                want = [press + n * 60 / rate for n in range(int((release - press) * rate / 60) + 1)]
+                events = [(press, 1), (release, 0)]
+                g = burst(m, rate, fps, events, 0.75, jitter=0.1)
+                assert len(g.shots) == len(want), f"{rate} a minute at {fps} fps, {press} to {release}: {len(g.shots)} shots instead of {len(want)}"
+                for shot_, due in zip(g.shots, want):
+                    start, end = next(f for f in g.frames if abs(f[1] - shot_) < 2e-6)
+                    assert start - 1e-4 < due <= end + 1e-4, f"{rate} at {fps} fps: the shot due at {due} comes in the frame from {start} to {end}"
+                wrong += len(burst(m, rate, fps, events, 0.75, jitter=0.1, enhanced=False).shots) != len(want)
+        # two bursts, the second soon after the first
+        g = burst(m, 600, fps, [(0.101, 1), (0.247, 0), (0.371, 1), (0.583, 0)], 0.75)
+        assert len(g.shots) == 5, f"{fps} fps: {g.shots}"
+    # all of it in one long frame
+    for fps, press, release, want in ((2, 0.55, 0.86, 4), (4, 0.51, 0.72, 3), (2, 0.55, 0.60, 1)):
+        g = burst(m, 600, fps, [(press, 1), (release, 0)], 1.6)
+        assert len(g.shots) == want, f"{fps} fps, {press} to {release}: {g.shots}"
+    assert wrong > 3, "the original should depend on the frames"
+    # paused in the frame of the release: the states don't move on, and the weapon is told in the next
+    g = burst(m, 600, 60, [(0.101, 1)], 0.2)
+    g.at = lambda name: m.vas[TRACK][0] + 0x1000000 if name == DRIVER_UPDATE else m.recon.exports[name]
+    call_ = m.call
+    m.call = lambda va, args, ret: None if va == m.vas[TRACK][0] + 0x1000000 else call_(va, args, ret)
+    try:
+        g.step([(g.time + 0.005, 0)])
+        assert m.read(g.impl + 0x24B, 1) == b"\1"
+        g.step([])
+        assert m.read(g.impl + 0x24B, 1) == b"\0", "the trigger stays down"
+    finally:
+        del m.call
+
+
 faithful = {}
 for c in weapon.CASES:
     faithful.setdefault(c["name"], c)
@@ -481,4 +575,5 @@ CASES = [
     {"name": TRIGGER, "ret": "void", "fakes": weapon.FAKES, "imports": {"GetSystemMetrics": lambda r: 0}, "check": together, "same": faithful[TRIGGER]["inputs"]},
     {"name": BUSY, "ret": "void", "fakes": weapon.FAKES, "check": together, "same": faithful[BUSY]["inputs"]},
     {"name": DURATION, "ret": "float", "check": together}, {"name": TRACK, "ret": "void", "check": together},
+    {"name": DRIVER_UPDATE, "ret": "void", "check": bursts},
     {"name": PROJECTILE, "ret": "void", "fakes": FAKES, "imports": IMPORTS, "check": projectile}]

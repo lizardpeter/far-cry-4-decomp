@@ -11,6 +11,12 @@ FC4_ORIGINAL(void, OriginalUpdateTrigger, "?UpdateTrigger@SWeaponImpl@CWeapon@@Q
 TriggerState g_trigger;
 constexpr float LONGEST_WAIT = 1.0f;  // seconds from the press
 
+// P0160. The rest of a frame in which the trigger was let go: CGOStateMachineDriver::Update calls it at that time.
+void ReleaseTrigger() {
+    g_trigger.releaseShare = TriggerState::NEVER;
+    OriginalUpdateTrigger(g_trigger.weapon->m_pImpl, g_trigger.user, 0.0f);
+}
+
 // P0103 (B0215). 180D27DA0
 // With a weapon that isn't automatic, a press while the last shot's cycle still runs is kept: the trigger stays down for the
 // game until the shot has come. The original forgets the press if it is over before the weapon is ready.
@@ -22,6 +28,8 @@ void CWeapon::SWeaponImpl::UpdateTrigger(CPawn* user, float triggerValue) {
     g_trigger.weapon = m_weapon;
     g_trigger.driver = user->GetStateMachineDriver();
     g_trigger.frame = timer->GetFrameCounter();
+    g_trigger.user = user;
+    g_trigger.pressShare = g_trigger.releaseShare = TriggerState::NEVER;
 
     bool isDown = triggerValue > m_commonWeaponProperties->m_fireTriggerPressThreshold;
     if (g_trigger.isWaiting && m_triggerReleaseRequired) {  // the shot has come
@@ -50,8 +58,20 @@ void CWeapon::SWeaponImpl::UpdateTrigger(CPawn* user, float triggerValue) {
         triggerValue = 1.0f;
     }
 
-    bool wasPressed = m_triggerPressed;
+    bool wasPressed = m_triggerPressed, isAutomatic = !m_weapon->IsSingleShot() && !isByHand;
+    g_trigger.isAutomatic = isAutomatic;
+    float share;
+    if (isAutomatic && wasPressed && !m_triggerReleaseRequired && triggerValue <= 0.0f && GetTriggerShare(false, share)) {
+        g_trigger.releaseShare = share;  // P0160: until then it is held
+        triggerValue = 1.0f;
+    }
     OriginalUpdateTrigger(this, user, triggerValue);
-    if (!wasPressed && m_triggerPressed)
+    if (!wasPressed && m_triggerPressed) {
         NoteTriggerPress();  // P0102
+        if (isAutomatic && GetTriggerShare(true, share)) {
+            g_trigger.pressShare = share;
+            if (GetTriggerShare(false, share) && share > g_trigger.pressShare)
+                g_trigger.releaseShare = share;  // all of it in one frame
+        }
+    }
 }

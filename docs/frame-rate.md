@@ -43,7 +43,7 @@ There is no other limit in the game: the loading screen's thread draws once a fl
 
 "Tested" means one second, or less where noted, at 30, 60, 144, 480 and 1000 fps gives the same result, and the original
 doesn't. Tests: `tests/enhanced/test_frame_clock.py`, `test_frame_physics.py`, `test_frame_rate.py`, `test_core.py`,
-`test_input.py`.
+`test_input.py`, `test_moments.py`, `test_shots.py`.
 
 | What | Address | Fixed | Tested |
 |---|---|---|---|
@@ -70,11 +70,28 @@ doesn't. Tests: `tests/enhanced/test_frame_clock.py`, `test_frame_physics.py`, `
 | Takedown turning; third-person look; swimming; elephant; AI driver's hands | 1813D2640, 1813C9E80, 180B4F1E0, 1813C7D70, 180884200, 1817BFA20 | no | in the bug list |
 | Straps and tails | 1804ED060 | no | in the bug list |
 | Characters and objects moved to the physics by `min(k dt, 1)` | 180608AF0, 18065F8B0 | no: small, and smaller with every frame more | |
+| Keys of whole frames, speeding up and slowing down | `UpdateSpeed` 180C3E5D0 | P0158 | yes, on the way walked: [input.md](input.md) |
+| Steering a jump | 1804240B0 | P0159 | yes; the height was right |
 | Rate of fire | `CGOStateMachineTrack::Update` 1800B3860 | right | Shots fall on frames, but the remainder is kept: [weapons.md](weapons.md) |
+| Shots of a press, from the press to the release | [weapons.md](weapons.md) | P0160 | yes |
 | Spread of a burst, repair tool | [weapons.md](weapons.md) | P0100, P0101 | |
 
 Where the original moves by a constant share each frame, the enhanced build takes the consoles' 30 fps as the rate that
 share was meant for (`enhanced/framepacing/framerate.h`); `CTimer` starts with a frame time of 1/30 s too.
+
+## A jump (P0159)
+
+`CHkPhysCharacterStateInAir::update` 1804240B0 moves the speed 5% (`m_gain`) of the way to the wanted one in each step, and
+leaves 75% of the speed of what the character jumped off. The share now belongs to the step's length, so that the way lost to it is
+that of 1/60 s steps. A jump of 1 m, begun at 4 m/s straight on and steered to the side, goes this far:
+
+| Steps a second | 60 | 144 | 240 | 400 |
+|---|---|---|---|---|
+| Height, original and P0159 | 1.00 | 1.00 | 1.00 | 1.00 |
+| To the side, original | 2.42 m | 3.08 | 3.22 | 3.25 |
+| P0159 | 2.42 | 2.42 | 2.42 | 2.42 |
+
+On the ground the share is 95% a step, which loses less than 1 ms of the way at any rate. That is left.
 
 ## Physics: why not a fixed step
 

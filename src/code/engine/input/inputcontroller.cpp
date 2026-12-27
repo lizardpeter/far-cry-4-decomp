@@ -2,7 +2,6 @@
 #include "code/engine/input/inputcontroller.h"
 
 extern "C" float powf(float x, float y);
-FC4_CRT float sqrtf(float x);
 
 class CTimer {
 public:
@@ -78,42 +77,6 @@ private:
     alignas(16) char m_storage[CAPACITY * sizeof(CActionValue)];
 };
 }  // namespace
-
-// Inlined in the PC build, where the result is wanted too: the length of (x, y), 0 inside a dead zone. The dead zone is
-// round, then square: an axis can't pass what it has beyond its own.
-__forceinline float CInputController::SHIDSignalMap::NormalizeInputs(const float deadZone, const float outerDeadZone,
-                                                                    const float axisDeadZone, float& x, float& y) {
-    float rawX = x, rawY = y;
-    float magnitude = sqrtf(rawY * rawY + rawX * rawX);
-    if (magnitude <= 0.0f) {
-        x = 0.0f;
-        y = 0.0f;
-    } else if (outerDeadZone > 0.0f) {
-        float inverse = 1.0f / magnitude;
-        float share = Clamp01((magnitude - deadZone) / (outerDeadZone - deadZone));
-        x = share * (inverse * rawX);
-        y = share * (inverse * rawY);
-    }
-    float length = sqrtf(y * y + x * x);
-    float limitX = __builtin_fabsf(rawX) - axisDeadZone;
-    if (limitX <= 0.0f)
-        limitX = 0.0f;
-    float range = 1.0f / (outerDeadZone - axisDeadZone);
-    limitX *= range;
-    float limitY = __builtin_fabsf(rawY) - axisDeadZone;
-    if (limitY <= 0.0f)
-        limitY = 0.0f;
-    limitY *= range;
-    x = Sign(rawX) * (limitX >= __builtin_fabsf(x) ? __builtin_fabsf(x) : limitX);
-    y = Sign(rawY) * (limitY >= __builtin_fabsf(y) ? __builtin_fabsf(y) : limitY);
-    float limited = sqrtf(y * y + x * x);
-    if (limited <= 0.0f)
-        return 0.0f;
-    float inverse = 1.0f / limited;
-    x = x * inverse * length;
-    y = y * inverse * length;
-    return length;
-}
 
 // 18079E6D0  inputcontroller.cpp:2212
 void CInputController::Update(CInputUpdateContext*, unsigned int terminalIsActive) {

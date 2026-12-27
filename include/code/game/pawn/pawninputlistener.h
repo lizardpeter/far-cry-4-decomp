@@ -81,7 +81,9 @@ public:
     bool m_blockLookRight;
     bool m_blockLookUpDown;
     bool m_followEnemy;
-    char unk_ED[0x104 - 0xED];
+    char unk_ED[0xFC - 0xED];
+    float m_moveUpDown;  // our names
+    float m_moveLeftRight;
     float m_lookUpDown;
     float m_lookLeftRight;
     bool m_sprintLocked;
@@ -106,6 +108,7 @@ FC4_OFFSET(CPawnInputListener, m_focusFireFlickPressed, 0x4C);
 FC4_OFFSET(CPawnInputListener, m_focusFireTarget, 0x90);
 FC4_OFFSET(CPawnInputListener, m_LookIsMouseInput, 0xE8);
 FC4_OFFSET(CPawnInputListener, m_followEnemy, 0xEC);
+FC4_OFFSET(CPawnInputListener, m_moveUpDown, 0xFC);
 FC4_OFFSET(CPawnInputListener, m_lookUpDown, 0x104);
 FC4_OFFSET(CPawnInputListener, m_sprintTime, 0x110);
 FC4_OFFSET(CPawnInputListener, m_lookPOVEnabled, 0x12C);

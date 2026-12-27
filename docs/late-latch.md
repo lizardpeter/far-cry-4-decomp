@@ -1,8 +1,7 @@
 # The late latch
 
 P0050 to P0053, on by default (`late_latch` in `fc4_enhanced.ini`). The renderer turns the player's view by the mouse
-movement that arrived since the simulation read the mouse. Tested in the emulator only, not in the game, and **without
-effect until the input is connected** (below). What a view is made of is in [camera.md](camera.md), the threads in
+movement that arrived since the simulation read the mouse. The input comes from `enhanced/latch/latch_input.cpp` (below). What a view is made of is in [camera.md](camera.md), the threads in
 [frame-loop.md](frame-loop.md).
 
 ## Where the time goes

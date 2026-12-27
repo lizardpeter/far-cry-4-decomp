@@ -61,11 +61,13 @@ No shipped weapon fires in bursts (`iBurstLength` is 0 in all), and the modifier
 
 - **Going to the sights** is linear in time and ends with the first frame past the weapon's time: right. Sway is P0033 and
   P0034 (docs/frame-rate.md).
-- **First shot**: in the frame of the press at any frame rate. A press and release between two frames is P0020's.
+- **First shot**: in the frame that sees the press at any frame rate. A press and release between two frames is P0020's.
 - **P0100.** The original lets the spread go back from the frame after its peak: 33 ms after a shot at 30 fps, 10 ms at 500.
   The enhanced build waits for 33 ms at any rate. At 30 fps it calls the original. This makes long bursts at a high frame
   rate stray more than in the original on PC, and as on the consoles. 144 isn't a multiple of 30, so a shot there can come
   a few ms early or late, which is the 0.03 degrees left.
+- **P0160.** The shots of a burst come at the weapon's intervals from the press, each in the frame that its time falls in, and those
+  due before the release all come (B0258). See below.
 - **P0101.** The repair tool's timers keep what a frame ran over.
 - **Semi-automatic** is P0103, below.
 - **Roll**: over within 30 ms, so the consoles never showed it. It doesn't move the aim.
@@ -115,5 +117,24 @@ In the original the press is lost if it is over before the last shot's state is,
   first frame after its time, and the rate is the designers' on average, never more. As in the original's own rule, the state
   lets go at 99% of its time; the next shot makes up for that.
 
-Automatic fire is as before, shot for shot. A shotgun or rifle that is worked by hand between shots was only tested as far as the
+Automatic fire isn't touched by this. A shotgun or rifle that is worked by hand between shots was only tested as far as the
 trigger: how long the press waits.
+
+## From the press to the release: P0160
+
+The original learns of the trigger once a frame. It times a burst from the frame that sees the press, and stops with the frame
+that sees the release, leaving out a shot that was due earlier in that frame. So how many shots a press gives depends on where the
+frames fall. Of 40 presses of 4 to 450 ms with an automatic weapon at 600 rounds a minute, this many give another number of
+shots than the time held asks for (one, and one more for each full 100 ms):
+
+| fps | 30 | 60 | 144 |
+| --- | --- | --- | --- |
+| Original | 5 | 3 | 0 |
+| P0160 | 0 | 0 | 0 |
+
+`CGOStateMachineDriver::Update` 1800B5CB0 runs the player's states up to the moment of the press or release, then the rest of the
+frame. `SWeaponImpl::UpdateTrigger` holds the trigger until then. In a frame longer than 1/30 s it runs them in shorter pieces,
+since a state follows itself only once in an update: the original gives one shot a frame however long it is.
+
+Only the player's automatic weapons, and only for a key or button: a pad's trigger has no times. The shots of one frame go where that
+frame's view does. Other weapons shoot once a press, so P0103 is all they need.
