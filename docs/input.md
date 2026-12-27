@@ -128,6 +128,33 @@ and the same object is set up again when Windows reports the device.
 split over frames; frames without game time keep them for the next (P0010, [sensitivity.md](sensitivity.md)). What
 arrives after a frame took its counts turns only its matrices ([late-latch.md](late-latch.md)).
 
+## When a key counts: P0158
+
+A frame simulates the time from the clock's last reading to this one, and the input is read right after the clock. So what is new
+to the frame happened within just that time. The original takes the keys that are down at its end for all of it, and moves the pawn
+by the speed that it has come to by the end (B0256). How far a tap goes then depends on the frame rate and on where it
+falls between two frames. Centimetres walked for a key held 80 ms, at any of 31 times between two frames; 4 m/s, speeding up at
+25 m/s² and slowing down at 30, as the campaign's player does:
+
+| fps | 30 | 60 | 144 | 240 |
+|---|---|---|---|---|
+| Original | 12.2 to 26.1 | 11.3 to 17.2 | 13.9 to 16.4 | 14.7 to 16.2 |
+| P0158 | 14.7 | 14.7 | 14.7 | 14.7 |
+
+- **Shares.** `GetShareOfFrame` (`enhanced/input/moments.h`) says which part of the frame's time an event's counter time is.
+- **Keys.** `DirectInputKeyboard` keeps this frame's key events. `CInputController` asks the controls of the signal `move` once
+  more for the keys as they were after each, so bindings, dead zones and curves count as usual.
+- **Speed.** `CPawnInputListener::UpdateSpeed` 180C3E5D0 goes through the frame in pieces, each with its own keys, of 1 ms at most
+  while the speed changes. The work is the original's in each. The pawn gets the frame's mean speed, the next frame starts from
+  the true one. If a script has taken the movement away, or something else has set the speed, that counts as before.
+- **Left at whole frames:** the start of a sprint, a jump, a crouch or a lean, which begin with the frame that sees the key;
+  sticks, which have no times of their own; movement bound to a mouse button; swimming, climbing by hand and vehicles beyond what
+  `UpdateSpeed` does for them.
+
+The trigger of an automatic weapon has the same: P0160, [weapons.md](weapons.md).
+
+## Tests
+
 **Tested.** In the emulator, the thread's own code on made-up `RAWINPUT` runs, and the devices and the driver on top of it
 (`tests/enhanced/test_raw_input.py`). `tests/enhanced/native/raw_input_test.cpp` runs the thread on Windows itself: 16,500
 movements from `SendInput` at up to 8,000 a second with a second consumer reading, single counts with their latency, 320 keys,

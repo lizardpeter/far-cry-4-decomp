@@ -124,6 +124,8 @@ class Game:
         self.window = window(w)
         state["foreground"] = self.window
         cursor(w, 300, 300)
+        self.timer = w.alloc(bytes(0xB0))
+        w.u64(w.va("?ms_instance@CTimer@@1PEAV1@EA"), self.timer)
         w.u64(w.m.recon.exports["g_log"], 0x70)  # as if the log file were open
         if registered:
             self.thread((MOUSE,), (KEYBOARD,))
@@ -179,6 +181,7 @@ class Game:
 
     def frame(self):
         """DirectInputDevice::Update: the state of the new frame"""
+        self.w.u32(self.timer + 8, struct.unpack("<I", self.w.read(self.timer + 8, 4))[0] + 1)
         size = 20 if self.kind == "Mouse" else 256
         i = struct.unpack("<I", self.w.read(self.obj + 0x830, 4))[0] ^ 1
         assert self.method("UpdateDeviceState", "EEAAJK@Z", [i], "u32") == 0

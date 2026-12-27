@@ -4,7 +4,11 @@
 
 class CPawn;
 
-void NoteTriggerPress();  // the trigger has gone down in this frame
+void NoteTriggerPress();
+
+// P0160. When in this frame the key or button that shoots went down or up. False if it isn't known: a stick's trigger, or a
+// click that was over before the last frame saw it.
+bool GetTriggerShare(bool isDown, float& share);  // the trigger has gone down in this frame
 
 // From the camera of the last frame, which the original shoots along, to the view that the shot is for. In the frame of a
 // press that is where the mouse was at the press; for later shots it is the view after this frame's look. False if this

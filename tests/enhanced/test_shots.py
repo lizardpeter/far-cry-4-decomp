@@ -1,4 +1,5 @@
-"""P0102: a shot goes where the mouse had turned the view by the moment of the press. P0103: a press waits for the weapon."""
+"""P0102: a shot goes where the mouse had turned the view by the moment of the press. P0103: a press waits for the weapon. P0161: a shot takes its time, not whole frames.
+P0160: a burst is timed from the press to the release."""
 import math
 import random
 import struct
@@ -271,12 +272,13 @@ def projectile(call):
 
 # --- P0103
 TRIGGER, BUSY = "?UpdateTrigger@SWeaponImpl@CWeapon@@QEAAXPEAVCPawn@@M@Z", "?UpdateBusyTime@CEquipmentBase@@QEAAXXZ"
+CYCLE = "?Update@CGOStateEquipment@@UEAAXPEAVIGOStateContext@@M@Z"
 DURATION = "?GetDuration@CGOStateEquipment@@AEBAMPEAVCEquipmentBase@@PEAVCPawn@@@Z"
 TRACK = "?Update@CGOStateMachineTrack@@QEAAXPEAVIGOStateContext@@PEAUSGOStateActivationContext@@M@Z"
 READY = "?IsReadyToUse@CEquipmentBase@@IEAA_NM@Z"
 START, STOP, FIRE, NEVER = 0x121ADE93, 0x45009466, 0x66068F29, 0xFFFFFFFF
 FPS = (30, 60, 144, 240, 500)
-TRY, BEGIN, SHOOT, NOTHING, DRIVER, INFO = (0x5FF5A0 + 2 * i for i in range(6))  # stand-ins: test_game_shot's room for answers
+TRY, BEGIN, SHOOT, NOTHING, DRIVER, INFO, CLONE = (0x5FF5A0 + 2 * i for i in range(7))  # stand-ins: test_game_shot's room for answers
 f32 = shot.f32
 
 
@@ -314,7 +316,7 @@ class Gun(weapon.Scene):
         self.shots, self.pending, self.now, self.start, self.n = [], [], now, now, 0
 
         m.use(weapon.FAKES | {
-            TRY: self.try_, BEGIN: lambda r: int(self.first or not self.mode), SHOOT: self.shoot, NOTHING: lambda r: 0, 0x5FF1E2: lambda r: self.driver, INFO: lambda r: self.info,
+            TRY: self.try_, BEGIN: lambda r: int(self.first or not self.mode), SHOOT: self.shoot, NOTHING: lambda r: 0, CLONE: self.clone, 0x5FF1E2: lambda r: self.driver, INFO: lambda r: self.info,
             "?GetClassHierarchyInfo@CWeapon@@SAPEBUSHierarchyInfo@CDynamicType@@XZ": lambda r: self.info,
             "?GetClassHierarchyInfo@CGadget@@SAPEBUSHierarchyInfo@CDynamicType@@XZ": lambda r: self.info - 0x20,
             "?Signal@CGOStateMachineDriver@@QEAAXVCStringID@@@Z": lambda r: self.pending.append(struct.unpack("<I", r.read(r.arg(1), 4))[0])}, None,
@@ -329,13 +331,24 @@ class Gun(weapon.Scene):
         event = lambda fn, begin=0: w.alloc(struct.pack("<QI4xQ4B4x", w.alloc(struct.pack("<6Q", 0, 0, 0, fn, 0, NOTHING)), 1000, 0, 0, 0, begin, 0))  # noqa: E731
 
         def state(name, looping):
-            a = w.alloc(bytes(0x88))
+            a = w.alloc(bytes(0xD0))
             m.call(m.vas["??0CGOState@@IEAA@_N@Z"][0], [a, 0], "ptr")
             w.u32(a + 8, 1000)
             w.write(a + 0x78, struct.pack("<fI", 0.0 if looping else 60 / rate, name))
             w.u8(a + 0x80, looping)
             return a
         self.idle, self.firing = state(1, 1), state(2, 0)
+        vtable = bytearray(m.read(m.u64(self.firing), 0x90))
+        struct.pack_into("<Q", vtable, 0x28, at(CYCLE))
+        base = m.vas["?Activate@CGOState@@UEAAXPEAVIGOStateContext@@PEAUSGOStateActivationContext@@@Z"][0]
+        slot = vtable.index(struct.pack("<Q", base))
+        pause = w.alloc(b"\x48\x83\xEC\x28\x48\xB8" + struct.pack("<Q", base) + b"\x48\x89\x4C\x24\x20\xFF\xD0\x48\x8B\x44\x24\x20" +
+                        b"\xC6\x80\x81\x00\x00\x00\x01\x48\x83\xC4\x28\xC3")  # as CGOStateAnim::Activate does last
+        m.mu.ctl_remove_cache(pause, pause + 64)
+        struct.pack_into("<Q", vtable, slot, pause)
+        struct.pack_into("<Q", vtable, 0x10, CLONE)
+        w.u64(self.firing, w.alloc(bytes(vtable)))
+        w.f32(self.firing + 0xB8, 9.0)  # so long it waits for its animation
         link = lambda signal, lo, hi, to=0, does=0: struct.pack("<ffiIIffIQQiB3x", 0, 0, -1, 0, signal, lo, hi, 0, to, does, 0, 0)  # noqa: E731
         w.write(self.idle + 0x18, w.vector([link(START, 0, 1, 0, event(ask)), link(FIRE, 0, 1, self.firing)]))
         w.write(self.firing + 0x18, w.vector([link(NEVER, 0, 0, self.firing), link(NEVER, 0, 0, 0, event(shoot, 1)), link(STOP, .99, 1, self.idle)]))
@@ -347,6 +360,13 @@ class Gun(weapon.Scene):
         w.write(self.track + 0x48, w.vector([struct.pack("<IIB3x", START, STOP, 0)]))  # LatchingSignal
         self.driver = w.alloc(bytes(0x18) + struct.pack("<QQ", w.alloc(struct.pack("<Q", self.track)), 1))
         self.context, self.first, self.queued = w.alloc(bytes(0x40)), True, []
+
+    def clone(self, r):  # of FireBullets, for each shot: 180A864D0
+        state = bytearray(r.read(r.arg(0), 0xD0))
+        struct.pack_into("<I", state, 8, 1000)  # it is never freed
+        struct.pack_into("<fi", state, 0x40, 0.0, 0)
+        r.write(r.arg(1), struct.pack("<Q", self.w.alloc(bytes(state))))
+        return r.arg(1)
 
     def push(self, signal):  # while the track runs
         m, at = self.m, self.track + 0x38
@@ -387,6 +407,7 @@ class Gun(weapon.Scene):
             m.call(m.vas["?Signal@CGOStateMachineTrack@@QEAAXAEBVCStringID@@@Z"][0], [self.track, struct.pack("<I", signal)], "void")
         m.call(self.at(TRACK), [self.track, self.context, self.context, ("f", dt)], "void")
         w.f32(self.impl + 0x250, struct.unpack("<f", m.read(self.impl + 0x250, 4))[0] + dt)
+        w.u8(m.u64(self.track + 0x28) + 0x81, 0)  # the animation has started
 
 
 def played(m, rate, fps, seconds, down, enhanced=True, **how):
@@ -437,10 +458,13 @@ def semi(call):
         assert abs(shots[0] - 0.1) < 1.01 / fps, "a shot should come with its press"
         # held: one shot
         assert len(played(m, 380, fps, 0.6, lambda t: True)) == 1, "one shot for one press"
-        # automatic: as it was
-        for down in (lambda t: True, lambda t: t * 5 % 1 < 0.15):
-            shots, original = (played(m, 600, fps, 1.0, down, enhanced=e, mode=1) for e in (True, False))
-            assert shots == original and len(shots) >= 5, f"automatic at {fps} fps: {shots}, the original {original}"
+        # automatic, held: at its rate, which the original only has when the cycle is a number of frames
+        for rate in (600, 857):
+            shots, original = (played(m, rate, fps, 1.0, lambda t: True, enhanced=e, mode=1) for e in (True, False))
+            on_time(shots, rate, fps, f"{rate} a minute, automatic")
+            assert len(original) <= len(shots), f"{rate} at {fps} fps: {shots}, the original {original}"
+            if (fps, rate) == (30, 857):
+                assert len(original) < 0.75 * len(shots), f"the original should lose the rest of each frame: {original}"
     # the press isn't kept for a weapon that can't shoot in time
     assert len(played(m, 380, 144, 0.6, lambda t: t < 0.04 or 0.09 < t < 0.135, ammo=0)) == 1
     # one that is worked by hand between two shots: until the shot has come, but no longer than a second
@@ -468,6 +492,100 @@ def together(call, done=[]):  # the four functions only work together, so one ch
         done.append(True)
 
 
+# --- P0160
+DRIVER_UPDATE, SIGNAL = "?Update@CGOStateMachineDriver@@QEAAXM@Z", "?Signal@CGOStateMachineDriver@@QEAAXVCStringID@@@Z"
+
+
+class Automatic(Gun):
+    """The same with an automatic weapon and the trigger's button as the raw input thread reports it, under the driver"""
+
+    def __init__(self, m, rate, fps, enhanced=True, jitter=0.0, seed=1):
+        super().__init__(m, rate, fps, enhanced, mode=1)
+        for va in (m.vas[SIGNAL][0], m.by_original.get(m.vas[SIGNAL][0])):
+            m.fakes.pop(va, None)
+        self.w.u8(self.driver, 1)
+        self.w.u64(self.driver + 0x28, self.context)
+        self.w.write(m.vas["s_timerVar"][0], struct.pack("<qqd", 0, 0, 1 / CLOCK))
+        self.rng, self.jitter, self.time, self.button, self.frames = random.Random(seed), jitter, 0.0, 0, []
+
+    def ours(self, name, *args):
+        return self.m.call(self.m.recon.exports[name], args, "u64")
+
+    def step(self, events):
+        m, w = self.m, self.w
+        dt = f32(self.rng.uniform(1 - self.jitter, 1 + self.jitter) / self.fps)
+        start, self.time, self.n = self.time, self.time + dt, self.n + 1
+        self.now = self.start + self.time
+        seen = self.button
+        for t, down in events:
+            if start < t <= self.time:
+                self.ours("?Process@RawInput@@YAXPEBURAWINPUT@@I_J_N@Z", w.alloc(moved(buttons=LEFT if down else 2 * LEFT)), 1, round(t * CLOCK), 1)
+                self.button = down
+                seen = seen or down  # a click shows for a frame (RawInput::Switch)
+        self.ours("?SetGameMotion@RawInput@@YAXAEBUGameMotion@1@@Z", w.alloc(struct.pack("<3qB7x", 0, 0, 0, 1)))
+        w.write(m.recon.exports["s_frameEnd"], struct.pack("<d", self.time))
+        w.write(m.recon.exports["s_frameLength"], struct.pack("<d", dt))
+        timer = m.u64(w.va("?ms_instance@CTimer@@1PEAV1@EA"))
+        w.u32(timer + 8, self.n)
+        w.write(timer + 0x38, struct.pack("<ddd", self.now, self.now, dt))
+        if m.u64(self.track + 0x28) == self.idle:
+            self.first = True
+        m.calls = []
+        value = self.button or (seen if any(d for t, d in events if start < t <= self.time) else 0)
+        m.call(self.at(TRIGGER), [self.impl, self.pawn, ("f", float(value))], "void")
+        m.call(self.at(DRIVER_UPDATE), [self.driver, ("f", dt)], "void")
+        w.f32(self.impl + 0x250, struct.unpack("<f", m.read(self.impl + 0x250, 4))[0] + dt)
+        w.u8(m.u64(self.track + 0x28) + 0x81, 0)  # the animation has started
+        self.frames.append((start, self.time))
+
+
+def burst(m, rate, fps, events, seconds, **how):
+    g = Automatic(m, rate, fps, **how)
+    while g.time < seconds:
+        g.step(events)
+    return g
+
+
+def bursts(call):
+    m, rng, wrong = call.machine, random.Random(4), 0
+    for fps in FPS:
+        for rate in (600, 857):
+            for _ in range(8):
+                press = rng.uniform(0.1, 0.14)
+                release = press + rng.uniform(0.004, 0.45)
+                left = (release - press) * rate / 60 % 1
+                if min(left, 1 - left) < 0.05:  # the state lets go at 99% of the cycle
+                    continue
+                want = [press + n * 60 / rate for n in range(int((release - press) * rate / 60) + 1)]
+                events = [(press, 1), (release, 0)]
+                g = burst(m, rate, fps, events, 0.75, jitter=0.1)
+                assert len(g.shots) == len(want), f"{rate} a minute at {fps} fps, {press} to {release}: {len(g.shots)} shots instead of {len(want)}"
+                for shot_, due in zip(g.shots, want):
+                    start, end = next(f for f in g.frames if abs(f[1] - shot_) < 2e-6)
+                    assert start - 1e-4 < due <= end + 1e-4, f"{rate} at {fps} fps: the shot due at {due} comes in the frame from {start} to {end}"
+                wrong += len(burst(m, rate, fps, events, 0.75, jitter=0.1, enhanced=False).shots) != len(want)
+        # two bursts, the second soon after the first
+        g = burst(m, 600, fps, [(0.101, 1), (0.247, 0), (0.371, 1), (0.583, 0)], 0.75)
+        assert len(g.shots) == 5, f"{fps} fps: {g.shots}"
+    # all of it in one long frame
+    for fps, press, release, want in ((2, 0.55, 0.86, 4), (4, 0.51, 0.72, 3), (2, 0.55, 0.60, 1)):
+        g = burst(m, 600, fps, [(press, 1), (release, 0)], 1.6)
+        assert len(g.shots) == want, f"{fps} fps, {press} to {release}: {g.shots}"
+    assert wrong > 3, "the original should depend on the frames"
+    # paused in the frame of the release: the states don't move on, and the weapon is told in the next
+    g = burst(m, 600, 60, [(0.101, 1)], 0.2)
+    g.at = lambda name: m.vas[TRACK][0] + 0x1000000 if name == DRIVER_UPDATE else m.recon.exports[name]
+    call_ = m.call
+    m.call = lambda va, args, ret: None if va == m.vas[TRACK][0] + 0x1000000 else call_(va, args, ret)
+    try:
+        g.step([(g.time + 0.005, 0)])
+        assert m.read(g.impl + 0x24B, 1) == b"\1"
+        g.step([])
+        assert m.read(g.impl + 0x24B, 1) == b"\0", "the trigger stays down"
+    finally:
+        del m.call
+
+
 faithful = {}
 for c in weapon.CASES:
     faithful.setdefault(c["name"], c)
@@ -480,5 +598,6 @@ CASES = [
     {"name": SETUP, "ret": "void", "fakes": FAKES, "imports": IMPORTS, "check": exact},
     {"name": TRIGGER, "ret": "void", "fakes": weapon.FAKES, "imports": {"GetSystemMetrics": lambda r: 0}, "check": together, "same": faithful[TRIGGER]["inputs"]},
     {"name": BUSY, "ret": "void", "fakes": weapon.FAKES, "check": together, "same": faithful[BUSY]["inputs"]},
-    {"name": DURATION, "ret": "float", "check": together}, {"name": TRACK, "ret": "void", "check": together},
+    {"name": DURATION, "ret": "float", "check": together}, {"name": CYCLE, "ret": "void", "check": together}, {"name": TRACK, "ret": "void", "check": together},
+    {"name": DRIVER_UPDATE, "ret": "void", "check": bursts},
     {"name": PROJECTILE, "ret": "void", "fakes": FAKES, "imports": IMPORTS, "check": projectile}]

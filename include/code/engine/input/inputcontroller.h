@@ -4,6 +4,8 @@
 #include "code/engine/input/curvehandle.h"
 #include "code/engineservices/input/hid/hidinputmapper.h"
 
+FC4_CRT float sqrtf(float x);
+
 class IInputCommand {
 public:
     virtual ~IInputCommand();
@@ -102,3 +104,40 @@ FC4_SIZE(CInputController::SHIDSignalBloc, 0x20);
 FC4_OFFSET(CInputController, m_mouseAcceleration, 0x13C);
 FC4_OFFSET(CInputController, m_processUiInputs, 0x148);
 FC4_OFFSET(CInputController, m_HIDSignalBloc, 0x1B8);
+
+// Inlined in the PC build, where the result is wanted too: the length of (x, y), 0 inside a dead zone. The dead zone is
+// round, then square: an axis can't pass what it has beyond its own.
+__forceinline float CInputController::SHIDSignalMap::NormalizeInputs(const float deadZone, const float outerDeadZone,
+                                                                    const float axisDeadZone, float& x, float& y) {
+    float rawX = x, rawY = y;
+    float magnitude = sqrtf(rawY * rawY + rawX * rawX);
+    if (magnitude <= 0.0f) {
+        x = 0.0f;
+        y = 0.0f;
+    } else if (outerDeadZone > 0.0f) {
+        float inverse = 1.0f / magnitude;
+        float share = (magnitude - deadZone) / (outerDeadZone - deadZone);
+        share = share <= 0.0f ? 0.0f : share > 1.0f ? 1.0f : share;
+        x = share * (inverse * rawX);
+        y = share * (inverse * rawY);
+    }
+    float length = sqrtf(y * y + x * x);
+    float limitX = __builtin_fabsf(rawX) - axisDeadZone;
+    if (limitX <= 0.0f)
+        limitX = 0.0f;
+    float range = 1.0f / (outerDeadZone - axisDeadZone);
+    limitX *= range;
+    float limitY = __builtin_fabsf(rawY) - axisDeadZone;
+    if (limitY <= 0.0f)
+        limitY = 0.0f;
+    limitY *= range;
+    x = (rawX < 0.0f ? -1.0f : 1.0f) * (limitX >= __builtin_fabsf(x) ? __builtin_fabsf(x) : limitX);
+    y = (rawY < 0.0f ? -1.0f : 1.0f) * (limitY >= __builtin_fabsf(y) ? __builtin_fabsf(y) : limitY);
+    float limited = sqrtf(y * y + x * x);
+    if (limited <= 0.0f)
+        return 0.0f;
+    float inverse = 1.0f / limited;
+    x = x * inverse * length;
+    y = y * inverse * length;
+    return length;
+}

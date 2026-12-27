@@ -1,6 +1,7 @@
 #include "code/engineservices/timer/timer.h"
 #include "dev/commands.h"
 #include "framepacing/framepacer.h"
+#include "input/moments.h"
 #include "runtime/enhanced.h"
 
 struct STimerVar {  // as in timer_native.cpp
@@ -13,7 +14,16 @@ FC4_EXTERN_STATIC(STimerVar, s_timerVar);
 static const double kMaxCatchup = 10.0;
 
 // Seconds since CTimer::Init. m_pfnUpdate returns the same as a float.
-static double GetCounterTime() { return (double)(PerformanceTicks() - s_timerVar.m_timerStart) * s_timerVar.m_secsPerTick; }
+static double ToCounterTime(long long ticks) { return (double)(ticks - s_timerVar.m_timerStart) * s_timerVar.m_secsPerTick; }
+static double GetCounterTime() { return ToCounterTime(PerformanceTicks()); }
+
+static double s_frameEnd, s_frameLength;  // of the time that this frame stands for: a counter time and seconds
+
+// P0158
+float GetShareOfFrame(long long ticks) {
+    double share = s_frameLength > 0.0 ? 1.0 - (s_frameEnd - ToCounterTime(ticks)) / s_frameLength : 1.0;
+    return share <= 0.0 ? 0.0f : share >= 1.0 ? 1.0f : (float)share;
+}
 
 // P0030 (B0005, B0006, B0104). 1800E4370
 // The frame time is the difference of two readings of the 64-bit counter: as exact after days as after a second, where
@@ -50,6 +60,8 @@ void CTimer::Update() {
         }
     }
     m_LastTime = currentTime;
+    s_frameEnd = currentTime + m_BaseTime;
+    s_frameLength = realDeltaTime;
 
     m_FrameTimeNoSlowmo = deltaTime;
     m_FrameTime = m_slowmoFactor * deltaTime;
