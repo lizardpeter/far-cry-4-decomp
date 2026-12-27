@@ -3,7 +3,7 @@
 use fc4_server::accounts::Accounts;
 use fc4_server::host::{Host, Settings};
 use fc4_server::services::{Outcome, Player, Services};
-use rdv::call::{request, result};
+use rdv::call::{request, result, success, Request};
 use rdv::cipher;
 use rdv::endpoint::Endpoint;
 use rdv::packet::{Kind, Packet, ACK, NEED_ACK, RELIABLE};
@@ -48,6 +48,8 @@ struct Client {
     seed: u32,
     endpoint: Endpoint,
     calls: u32,
+    /// what the server has said of its own accord: about whom, and the text
+    notices: Vec<(Uuid, String)>,
 }
 
 fn packet(kind: Kind, signature: u32, connection_signature: u32, session: u8) -> Packet {
@@ -84,7 +86,7 @@ impl Client {
             source: 0x31, destination: 0x3f, session: connected.session,
             ..packet(Kind::Connect, 42, syn.connection_signature, 0)
         };
-        Client { socket, server, seed, endpoint: Endpoint::accept(&other_side, 3, Instant::now()), calls: 0 }
+        Client { socket, server, seed, endpoint: Endpoint::accept(&other_side, 3, Instant::now()), calls: 0, notices: vec![] }
     }
 
     /// The results of a call, or its error.
@@ -95,20 +97,7 @@ impl Client {
         self.endpoint.send(&message, Instant::now(), &mut out);
         let end = Instant::now() + Duration::from_secs(20);
         while Instant::now() < end {
-            for p in out.drain(..) {
-                self.socket.send_to(&p.encode(self.seed), self.server).unwrap();
-            }
-            let (mut buffer, mut messages) = ([0; 2048], vec![]);
-            if let Ok((n, _)) = self.socket.recv_from(&mut buffer) {
-                for p in Packet::decode_all(&buffer[..n], self.seed) {
-                    self.endpoint.receive(p, Instant::now(), &mut messages, &mut out);
-                }
-            }
-            self.endpoint.tick(Instant::now(), &mut out);
-            if let Some(m) = messages.first() {
-                for p in out.drain(..) {
-                    self.socket.send_to(&p.encode(self.seed), self.server).unwrap();
-                }
+            if let Some(m) = self.exchange(&mut out).first() {
                 let mut r = Reader::new(&m[4..]);
                 assert_eq!((r.string().unwrap().as_str(), r.u8().unwrap()), (protocol, 0));
                 let good = r.u8().unwrap() == 1;
@@ -123,6 +112,41 @@ impl Client {
             }
         }
         panic!("no answer to {method}");
+    }
+
+    /// Sends what is due and receives once. Notices are answered, as the game does, and kept; the rest is returned.
+    fn exchange(&mut self, out: &mut Vec<Packet>) -> Vec<Vec<u8>> {
+        let (mut buffer, mut messages) = ([0; 2048], vec![]);
+        let send = |out: &mut Vec<Packet>| {
+            for p in out.drain(..) {
+                self.socket.send_to(&p.encode(self.seed), self.server).unwrap();
+            }
+        };
+        send(out);
+        if let Ok((n, _)) = self.socket.recv_from(&mut buffer) {
+            for p in Packet::decode_all(&buffer[..n], self.seed) {
+                self.endpoint.receive(p, Instant::now(), &mut messages, out);
+            }
+        }
+        self.endpoint.tick(Instant::now(), out);
+        messages.retain(|m| {
+            let Ok(mut notice) = Request::parse(m) else { return true };
+            assert_eq!(notice.method, "NotificationProtocol::ProcessNotificationEvent_V1");
+            self.notices.push((notice.arguments.uuid().unwrap(), notice.arguments.string().unwrap()));
+            self.endpoint.send(&success(&notice.protocol, &notice.method, notice.id, &[]), Instant::now(), out);
+            false
+        });
+        send(out);
+        messages
+    }
+
+    /// Waits for a notice about `who` in which there is `text`.
+    fn told(&mut self, who: Uuid, text: &str) {
+        let end = Instant::now() + Duration::from_secs(20);
+        while !self.notices.iter().any(|(about, t)| *about == who && t.contains(text)) {
+            assert!(Instant::now() < end, "never told {text:?}, only {:?}", self.notices);
+            assert!(self.exchange(&mut vec![]).is_empty());
+        }
     }
 
     fn login(&mut self, name: &str, password: &str) -> Result<Uuid, u32> {
@@ -170,6 +194,32 @@ fn a_login_and_a_private_match() {
     assert_eq!(again.login("Ajay", "correct horse"), Ok(ajay));
     let left = again.call(SESSIONS, "GetSession_V1", Writer::new().u32(1).u32(id)).unwrap();
     assert_eq!(left[8..24], amita.0);
+}
+
+#[test]
+fn friends_and_an_invitation() {
+    let server = server(false);
+    let (mut host, mut guest) = (Client::connect(server.address), Client::connect(server.address));
+    let ajay = host.login("Ajay", "correct horse").unwrap();
+    let amita = guest.login("Amita", "battery staple").unwrap();
+    host.told(amita, "friend 0 Amita");
+    guest.told(ajay, "friend 0 Ajay");
+    let made = host.call(SESSIONS, "CreateSession_V1", Writer::new().u32(1).u32(1).u32(4).u32(2)).unwrap();
+    let id = u32::from_le_bytes(made[4..].try_into().unwrap());
+    host.call(SESSIONS, "AddParticipants_V1", Writer::new().u32(1).u32(id).u32(0).u32(1).uuid(&ajay)).unwrap();
+    guest.told(ajay, &format!("friend {id} Ajay"));
+    let to_amita = Writer::new().u32(1).u32(id).u32(1).uuid(&amita).string("come").clone();
+    host.call(SESSIONS, "SendInvitation_V1", &to_amita).unwrap();
+    guest.told(ajay, &format!(r#""minortype":5,"param2":{id}"#));
+    let of_ajay = Writer::new().u32(1).u32(id).uuid(&ajay).string("").u64(0).clone();
+    guest.call(SESSIONS, "AcceptInvitation_V1", &of_ajay).unwrap();
+    host.told(amita, r#""minortype":7"#);
+    guest.call(SESSIONS, "AddParticipants_V1", Writer::new().u32(1).u32(id).u32(0).u32(1).uuid(&amita)).unwrap();
+    // the answers to all those notices have not ended either connection
+    drop(guest);
+    let mut again = Client::connect(server.address);
+    again.login("Amita", "battery staple").unwrap();
+    host.told(amita, "friend 0 Amita");
 }
 
 #[test]

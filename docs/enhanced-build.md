@@ -18,7 +18,7 @@ game, currently the prototype. With any other `FC64.dll` it replaces nothing and
 is mapped and relocated, before any of its code. It forwards the four XInput functions to the system's DLL, checks that
 this is the right `FC64.dll` (time stamp, size, the first 16 bytes of every function it will replace), and writes a jump
 at the start of each. If any check fails, it replaces nothing. The Uplay and Steam ownership checks are patched out
-(`P0003`–`P0005`): `VerifyUplayDll` is a no-op, `CSteamClient::IsSteamVersion` is false, and the 35 `UPLAY_*` import
+(`P0003`–`P0005`): `VerifyUplayDll` is a no-op, `CSteamClient::IsSteamVersion` is false, and 33 of the 35 `UPLAY_*` import
 thunks go to in-process stubs, so no client and no `distribution.steam` is needed and the shipped Uplay loader is never
 called.
 
@@ -87,6 +87,7 @@ doesn't read half of it.
 | `skip` | ends the film or cutscene that plays, with its events, so that the mission goes on. A film that is still loading is ended at its first frame |
 | `lua <code>` | runs it in the game's script system. What it returns, a number or a string, is logged |
 | `coop` | in a campaign started online: `coop allow`, then `coop open`, lets a second player in; `coop join` looks for an open campaign, and `coop find` does so from the main menu; `coop close`, `coop cancel`. Alone it shows the state |
+| `invite <name>` | invites a player of the server to the match or campaign, as "Invite To Game" on the page of friends does ([online.md](online.md#friends-and-invitations)) |
 | `maxdt <seconds>` | the longest a frame may count, 0.1 in the game. With 2, a cutscene keeps to real time at half a frame a second |
 
 The scripts' functions are the game's own, about a thousand: `CAPI_Pawn`, `CAPI_Player`, `CAPI_Entity` and many without a table. Ids are strings.

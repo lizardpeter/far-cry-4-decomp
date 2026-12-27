@@ -39,7 +39,7 @@ def steam_version(call):
 CASES.append({"name": "?IsSteamVersion@CSteamClient@@SA_NXZ", "ret": "bool", "check": steam_version,
               "fakes": {0x180C4C670: lambda r: True}})  # ?IsFileExists@@YA_NPEBG@Z
 
-# ---- P0005: the 35 UPLAY_* import thunks. Return kind, value and sample arguments of each replacement.
+# ---- P0005: 33 of the 35 UPLAY_* import thunks; the friends and events are in test_friends.py. Return kind, value and sample arguments of each replacement.
 UPLAY = [
     ("UPLAY_Quit", "void", None, ()),
     ("UPLAY_Update", "void", None, ()),
@@ -47,8 +47,6 @@ UPLAY = [
     ("UPLAY_USER_ClearGameSession", "void", None, ()),
     ("UPLAY_OVERLAY_Show", "u32", 0, (5, 0)),
     ("UPLAY_USER_IsOwned", "bool", True, (0x30,)),
-    ("UPLAY_FRIENDS_GetFriendList", "u32", 1, (0xFF, 0)),
-    ("UPLAY_GetNextEvent", "bool", False, (b"\0" * 64,)),
     ("UPLAY_GetLastError", "void", None, (b"previous error",)),
     ("UPLAY_FRIENDS_Init", "u32", 0, (0,)),
     ("UPLAY_PARTY_Init", "u32", 0, (3,)),

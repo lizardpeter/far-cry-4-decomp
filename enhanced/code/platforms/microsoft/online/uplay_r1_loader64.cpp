@@ -5,6 +5,7 @@
 // succeeds, which is what RunGame -> InitializeUplayAndSteam -> COnlineServicesManagerImp_UplayPC::InitializeUplay
 // waits for; a fixed user is reported as connected and owning everything; every other call reports nothing or does
 // nothing, so the overlay, friends, party and achievements stay unavailable. Saves are files: files/saves.cpp.
+// The list of friends and the events are in online/friends.cpp.
 
 extern "C" {
 
@@ -18,10 +19,6 @@ int UPLAY_Startup(unsigned long productId, unsigned long options, const void* ga
 void UPLAY_Update() {}
 void UPLAY_Quit() {}
 void UPLAY_Release() {}
-bool UPLAY_GetNextEvent(void* event) {
-    (void)event;
-    return false;  // nothing queued
-}
 void UPLAY_GetLastError(char* error) {
     if (error)
         error[0] = 0;
@@ -40,18 +37,11 @@ void UPLAY_USER_SetGameSession(unsigned long long session) { (void)session; }
 void UPLAY_USER_ClearGameSession() {}
 
 // ---- overlay / friends / party
-// What the two calls below fill in. The game reads it whatever they return, and nothing else ever sets it.
+// What the call for the party's members fills in. The game reads it whatever they return, and nothing else ever sets it.
 struct UplayList {
     unsigned int count;
     void** entries;
 };
-static int NoEntries(UplayList* list) {
-    if (list) {
-        list->count = 0;
-        list->entries = nullptr;
-    }
-    return 1;  // success: an empty list
-}
 int UPLAY_OVERLAY_Show(unsigned long page, void* callback) {
     (void)page;
     (void)callback;
@@ -60,10 +50,6 @@ int UPLAY_OVERLAY_Show(unsigned long page, void* callback) {
 int UPLAY_FRIENDS_Init(unsigned long flags) {
     (void)flags;
     return 0;
-}
-int UPLAY_FRIENDS_GetFriendList(unsigned long maxCount, UplayList* list) {
-    (void)maxCount;
-    return NoEntries(list);
 }
 int UPLAY_PARTY_Init(unsigned long flags) {
     (void)flags;
@@ -74,7 +60,9 @@ int UPLAY_PARTY_InvitePartyToGame(void* arg) {
     return 0;
 }
 int UPLAY_PARTY_GetFullMemberList(UplayList* list) {
-    return NoEntries(list);
+    if (list)
+        *list = {0, nullptr};
+    return 1;  // success: an empty list
 }
 int UPLAY_PARTY_SetUserData(void* arg) {
     (void)arg;
