@@ -51,6 +51,7 @@ private:
                                float deltaTime);
     void UpdateCameraOffset(float deltaTime);
     void UpdateDelayedJump(float deltaTime);
+    void ProcessJump();
     bool UpdateVehicle();
     void UpdateSpeed(float deltaTime);
     void UpdateReviveSpam();
@@ -95,7 +96,10 @@ public:
     bool m_lookPOVEnabled;
     char unk_12D[0x140 - 0x12D];
     float m_lastEnemyPosition[3];
-    char unk_14C[0x178 - 0x14C];
+    char unk_14C[0x158 - 0x14C];
+    bool m_sprintToggled;  // our names: asked for by a press, or for as long as a key is held
+    bool m_sprintHeld;
+    char unk_15A[0x178 - 0x15A];
     TEntityHandle<CEntity> m_lastEnemyEntity;
     char unk_180[8];
     CPawn* m_pawn;
@@ -112,6 +116,7 @@ FC4_OFFSET(CPawnInputListener, m_moveUpDown, 0xFC);
 FC4_OFFSET(CPawnInputListener, m_lookUpDown, 0x104);
 FC4_OFFSET(CPawnInputListener, m_sprintTime, 0x110);
 FC4_OFFSET(CPawnInputListener, m_lookPOVEnabled, 0x12C);
+FC4_OFFSET(CPawnInputListener, m_sprintToggled, 0x158);
 FC4_OFFSET(CPawnInputListener, m_lastEnemyEntity, 0x178);
 FC4_OFFSET(CPawnInputListener, m_pawn, 0x188);
 FC4_OFFSET(CPawnInputListener, m_gamerProfileConfig, 0x190);

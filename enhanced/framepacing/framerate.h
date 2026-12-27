@@ -6,6 +6,9 @@
 
 FC4_CRT double exp(double x);
 
+// How many thirtieths of a second of game time end within this frame: for what the original counts in frames (timer.cpp).
+extern int g_thirtiethsOfFrame;
+
 // `share` has to be a constant: the logarithm is taken by the compiler.
 __forceinline float ShareForFrame(double share, float deltaTime) {
     return (float)(1.0 - exp(30.0 * __builtin_log(1.0 - share) * deltaTime));

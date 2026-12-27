@@ -391,6 +391,9 @@ class Gun(weapon.Scene):
             self.push(STOP)
         return 0
 
+    def pull(self, value):
+        self.m.call(self.at(TRIGGER), [self.impl, self.pawn, ("f", value)], "void")
+
     def frame(self, value):
         m, w = self.m, self.w
         dt = f32(1 / self.fps)
@@ -402,7 +405,7 @@ class Gun(weapon.Scene):
         if m.u64(self.track + 0x28) == self.idle:
             self.first = True
         m.calls, self.pending = [], []
-        m.call(self.at(TRIGGER), [self.impl, self.pawn, ("f", value)], "void")
+        self.pull(value)
         for signal in self.pending:
             m.call(m.vas["?Signal@CGOStateMachineTrack@@QEAAXAEBVCStringID@@@Z"][0], [self.track, struct.pack("<I", signal)], "void")
         m.call(self.at(TRACK), [self.track, self.context, self.context, ("f", dt)], "void")
@@ -586,6 +589,62 @@ def bursts(call):
         del m.call
 
 
+# --- P0163
+STATE_BEGINS = "?Activate@CGOState@@UEAAXPEAVIGOStateContext@@PEAUSGOStateActivationContext@@@Z"
+STATE_RUNS = "?Update@CGOState@@UEAAXPEAVIGOStateContext@@M@Z"
+
+
+class Enemy(Gun):
+    """An automatic weapon of the AI: nobody updates a trigger, its shooting asks the state machine itself"""
+
+    def pull(self, value):
+        self.pending.append(START)
+
+
+def enemy(call):  # P0161
+    m = call.machine
+    for rate in (600, 857):
+        for enhanced in (True, False):
+            counts = {}
+            for fps in FPS:
+                g = Enemy(m, rate, fps, enhanced, mode=1)
+                m.write(m.recon.exports["?g_trigger@@3UTriggerState@@A"], bytes(56))
+                for _ in range(round(2.5 * fps)):
+                    g.frame(0.0)
+                counts[fps] = (len(g.shots) - 1) / (g.shots[-1] - g.shots[0]) * 60
+            if enhanced:
+                assert all(abs(c - rate) < 0.012 * rate for c in counts.values()), f"an enemy's weapon of {rate}: {counts}"
+            else:
+                assert min(counts.values()) < 0.97 * rate, f"the original should depend on the frame rate: {counts}"
+
+
+def lost_time(call):
+    """A state of half a second whose animation starts after its first update, or after some more"""
+    m = call.machine
+
+    def run(fps, enhanced, waits=1, begins=True):
+        m.reset()
+        w = World(m)
+        at = lambda name: m.recon.exports[name] if enhanced else m.vas[name][0]  # noqa: E731
+        va = w.alloc(b"\xCD" * 0xD0)  # the game's heap isn't cleared
+        m.call(m.vas["??0CGOState@@IEAA@_N@Z"][0], [va, 0], "ptr")
+        w.f32(va + 0x78, 0.5)
+        if begins:
+            m.call(at(STATE_BEGINS), [va, 0, 0], "void")
+        n = 0
+        while struct.unpack("<I", m.read(va + 0x44, 4))[0] == 0:
+            w.u8(va + 0x81, n < waits)
+            m.call(at(STATE_RUNS), [va, 0, ("f", f32(1 / fps))], "void")
+            n += 1
+        return n
+    for fps in FPS:
+        whole = fps // 2
+        assert run(fps, True) in (whole, whole + 1) and run(fps, True) == run(fps, True, waits=0), f"{fps} fps: {run(fps, True)} frames"
+        assert run(fps, False) == run(fps, False, waits=0) + 1, "the original loses the frame"
+        assert run(fps, True, waits=3) == run(fps, True, waits=0) + 3, "a longer wait is one"
+        assert run(fps, True, begins=False) == run(fps, False), "a state that never began"
+
+
 faithful = {}
 for c in weapon.CASES:
     faithful.setdefault(c["name"], c)
@@ -598,6 +657,7 @@ CASES = [
     {"name": SETUP, "ret": "void", "fakes": FAKES, "imports": IMPORTS, "check": exact},
     {"name": TRIGGER, "ret": "void", "fakes": weapon.FAKES, "imports": {"GetSystemMetrics": lambda r: 0}, "check": together, "same": faithful[TRIGGER]["inputs"]},
     {"name": BUSY, "ret": "void", "fakes": weapon.FAKES, "check": together, "same": faithful[BUSY]["inputs"]},
-    {"name": DURATION, "ret": "float", "check": together}, {"name": CYCLE, "ret": "void", "check": together}, {"name": TRACK, "ret": "void", "check": together},
+    {"name": DURATION, "ret": "float", "check": together}, {"name": CYCLE, "ret": "void", "check": together}, {"name": CYCLE, "ret": "void", "check": enemy}, {"name": TRACK, "ret": "void", "check": together},
     {"name": DRIVER_UPDATE, "ret": "void", "check": bursts},
-    {"name": PROJECTILE, "ret": "void", "fakes": FAKES, "imports": IMPORTS, "check": projectile}]
+    {"name": PROJECTILE, "ret": "void", "fakes": FAKES, "imports": IMPORTS, "check": projectile},
+    {"name": STATE_BEGINS, "ret": "void", "check": lost_time}, {"name": STATE_RUNS, "ret": "void", "check": lost_time}]

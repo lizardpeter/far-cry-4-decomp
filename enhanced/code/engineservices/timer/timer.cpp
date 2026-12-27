@@ -1,6 +1,7 @@
 #include "code/engineservices/timer/timer.h"
 #include "dev/commands.h"
 #include "framepacing/framepacer.h"
+#include "framepacing/framerate.h"
 #include "input/moments.h"
 #include "runtime/enhanced.h"
 
@@ -17,6 +18,7 @@ static const double kMaxCatchup = 10.0;
 static double ToCounterTime(long long ticks) { return (double)(ticks - s_timerVar.m_timerStart) * s_timerVar.m_secsPerTick; }
 static double GetCounterTime() { return ToCounterTime(PerformanceTicks()); }
 
+int g_thirtiethsOfFrame;
 static double s_frameEnd, s_frameLength;  // of the time that this frame stands for: a counter time and seconds
 
 // P0158
@@ -67,8 +69,13 @@ void CTimer::Update() {
     m_FrameTime = m_slowmoFactor * deltaTime;
     m_realFrameTime = m_slowmoFactor * realDeltaTime;
     m_CurrentTime += m_FrameTime;
+    static double s_thirtieths;  // since the last one that ended
+    g_thirtiethsOfFrame = 0;
     if (!m_gamePaused && !m_gamePausedByCheat) {
         ++m_ulFrameGameCounter;
+        s_thirtieths += m_FrameTime * 30.0;
+        g_thirtiethsOfFrame = (int)(s_thirtieths + 1e-4);  // a frame at 30 fps is one, however it is rounded
+        s_thirtieths -= g_thirtiethsOfFrame;
         m_CurrentTimeNoPauseTime += m_FrameTime;
         m_CurrentTimeNoPauseNoSlowmo += m_FrameTimeNoSlowmo;
         m_syncedGameTime += m_realFrameTime;

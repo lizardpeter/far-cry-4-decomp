@@ -71,9 +71,11 @@ No shipped weapon fires in bursts (`iBurstLength` is 0 in all), and the modifier
   a few ms early or late, which is the 0.03 degrees left.
 - **P0161.** Every state with an animation is paused from `CGOStateAnim::Activate` 180A76C10 until the animation has started
   (`OnMoveStateStart` 180A72380). FireBullets is such a state and is entered anew for each shot, so in the original a shot lasts whole
-  frames: a weapon of 857 rounds a minute fires 600 at 30 fps and 720 at 60. The enhanced build doesn't pause it for the player's
-  weapon. The AI's weapons, and the weapons of other players as their own game fires them, are left. In the consoles' 30 fps
-  a fast weapon was as slow as that, so on PC such weapons are now a little faster than anyone has played them.
+  frames: a weapon of 857 rounds a minute fires 600 at 30 fps and 720 at 60. The enhanced build doesn't pause it, for the
+  player's weapons and the AI's alike. In the consoles' 30 fps
+  a fast weapon was as slow as that, so on PC such weapons, and enemies who have them, are now a little faster than anyone has played them.
+- **P0163.** Other states with an animation, such as those of a reload, still wait for it, but the time of the frame that they
+  began in is given back when they go on. A wait of more than one update is for something else and stays.
 - **P0160.** The shots of a burst come at the weapon's intervals from the press, each in the frame that its time falls in, and those
   due before the release all come (B0258). See below.
 - **P0101.** The repair tool's timers keep what a frame ran over.
@@ -144,5 +146,5 @@ shots than the time held asks for (one, and one more for each full 100 ms):
 frame. `SWeaponImpl::UpdateTrigger` holds the trigger until then. In a frame longer than 1/30 s it runs them in shorter pieces,
 since a state follows itself only once in an update: the original gives one shot a frame however long it is.
 
-Only the player's automatic weapons, and only for a key or button: a pad's trigger has no times. The shots of one frame go where that
+Only the player's automatic weapons; keys, mouse buttons and, by P0164 ([input.md](input.md)), a pad's trigger. The shots of one frame go where that
 frame's view does. Other weapons shoot once a press, so P0103 is all they need.

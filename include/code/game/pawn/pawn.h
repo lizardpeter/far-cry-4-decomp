@@ -81,6 +81,7 @@ public:
 
 class CPawn : public CGameObject, public CBonusPlanOwner {
 public:
+    void UpdateMovement(const ndVec_tpl<float, 3>& speed, const ndAngle<float>& yaw, bool, bool);
     __forceinline CGOStateMachineDriver* GetStateMachineDriver() {  // our name
         return CallVirtual<CGOStateMachineDriver*>(this, 0x100);
     }

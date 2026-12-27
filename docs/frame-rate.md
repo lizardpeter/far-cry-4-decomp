@@ -43,7 +43,7 @@ There is no other limit in the game: the loading screen's thread draws once a fl
 
 "Tested" means one second, or less where noted, at 30, 60, 144, 480 and 1000 fps gives the same result, and the original
 doesn't. Tests: `tests/enhanced/test_frame_clock.py`, `test_frame_physics.py`, `test_frame_rate.py`, `test_core.py`,
-`test_input.py`, `test_moments.py`, `test_shots.py`.
+`test_input.py`, `test_moments.py`, `test_shots.py`, `test_body_motion.py` (30 to 400 fps).
 
 | What | Address | Fixed | Tested |
 |---|---|---|---|
@@ -65,14 +65,18 @@ doesn't. Tests: `tests/enhanced/test_frame_clock.py`, `test_frame_physics.py`, `
 | Camera shake, offsets fading out, look-at, FOV noise | 180874E60, 180871670, 180865890, 180861DC0 | not needed | read: linear in time, or a curve over time |
 | AI's regeneration, recoil of the arms | 180EA5940, 180D1B740 | not needed | read: linear in time. The player's own regeneration (`CFCXCountersComponentPlayer`) hasn't been read |
 | `CriticalDamp`, `SmoothCD`, `AngleCriticalDamp` | 1814B6BB0, 18087F920, 180B24BD0 | not needed | read: their polynomial is within 0.1% of the exponential while a frame is shorter than the time constant |
-| Mouse acceleration, a power of the counts per frame | 18079E6D0 | no (B0014) | |
-| Hold and click counted in whole frames | 18079E6D0 | no (B0017) | |
-| Takedown turning; third-person look; swimming; elephant; AI driver's hands | 1813D2640, 1813C9E80, 180B4F1E0, 1813C7D70, 180884200, 1817BFA20 | no | in the bug list |
-| Straps and tails | 1804ED060 | no | in the bug list |
-| Characters and objects moved to the physics by `min(k dt, 1)` | 180608AF0, 18065F8B0 | no: small, and smaller with every frame more | |
+| Mouse acceleration, a power of the counts per frame | 18079E6D0 | P0006: gone | |
+| A key held for 0.4 s or clicked within 0.35 s | 18079E6D0 | no: known to a frame. What B0017 is about, slow motion, is P0006's | |
+| Frames longer than 0.1 s | 1800E4370 | no (B0102) | under 10 fps the game runs slower than time |
+| Takedown turning; players seen from outside; swimming; elephant; AI driver's hands | 1813D2640, 1813C9E80, 180B4F1E0, 1813C7D70, 180884200, 1817BFA20 | P0165 | yes |
+| Straps and tails | 1804ED060 | P0165 | yes, the acceleration they follow |
+| How long a woken entity stays awake: 30 updates | 1806FCA20 | P0166 | yes: a second |
+| Characters and objects moved to the physics by `min(k dt, 1)` | 180608AF0, 18065F8B0 | no (B0166): at 30 fps up to a sixth faster than at a high rate | |
 | Keys of whole frames, speeding up and slowing down | `UpdateSpeed` 180C3E5D0 | P0158 | yes, on the way walked: [input.md](input.md) |
 | Steering a jump | 1804240B0 | P0159 | yes; the height was right |
-| Rate of fire | `CGOStateMachineTrack::Update` 1800B3860 | P0161 | yes. The remainder of a frame is kept, but not by a state that waits for its animation, as a shot does: [weapons.md](weapons.md) |
+| Jump and sprint from the frame of their key | [input.md](input.md) | P0162 | yes: height and way |
+| States with an animation, such as the parts of a reload | `CGOState::Update` 18009AB60 | P0163 | yes: [weapons.md](weapons.md) |
+| Rate of fire, the player's and the AI's | `CGOStateMachineTrack::Update` 1800B3860 | P0161 | yes. The remainder of a frame is kept, but not by a state that waits for its animation, as a shot does: [weapons.md](weapons.md) |
 | Shots of a press, from the press to the release | [weapons.md](weapons.md) | P0160 | yes |
 | Spread of a burst, repair tool | [weapons.md](weapons.md) | P0100, P0101 | |
 

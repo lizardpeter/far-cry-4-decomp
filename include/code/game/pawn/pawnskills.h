@@ -6,7 +6,7 @@
 class CPawnSkills {
 public:
     // The original's bits have no names we know.
-    enum { INTERN_CAMERA_OFFSET_FORCED = 1, INTERN_UNDER_WATER = 8, INTERN_SPRINTING = 1 /* of the second byte; our name */ };
+    enum { INTERN_CAMERA_OFFSET_FORCED = 1, INTERN_UNDER_WATER = 8, INTERN_JUMPS = 0x80 /* our name */, INTERN_SPRINTING = 1 /* of the second byte; our name */ };
 
     void BlendToFOV_DEPRECATED(CPawnFOV& baseFOV, CPawnFOV& zoomFOV, float currentFOV, float targetFOV, float time, float percent);
     void BlendAndRestoreFOV_DEPRECATED(CPawnFOV& baseFOV, CPawnFOV& zoomFOV, float currentFOV, float time);

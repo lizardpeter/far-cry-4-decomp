@@ -2,6 +2,7 @@
 #include "code/engine/input/actionvalue.h"
 #include "code/engineservices/timer/timer.h"
 #include "code/game/weapons/mountedweapon.h"
+#include "input/jump_time.h"
 #include "input/moments.h"
 #include "input/raw_input.h"
 #include "input/sensitivity.h"
@@ -18,6 +19,7 @@ FC4_ORIGINAL(void, OriginalUpdateLook, "?UpdateLook@CPawnInputListener@@AEAAXM@Z
 FC4_ORIGINAL(void, OriginalUpdateCameraOffset, "?UpdateCameraOffset@CPawnInputListener@@AEAAXM@Z", CPawnInputListener* self,
              float deltaTime);
 FC4_ORIGINAL(void, OriginalUpdateSpeed, "?UpdateSpeed@CPawnInputListener@@AEAAXM@Z", CPawnInputListener* self, float deltaTime);
+FC4_ORIGINAL(void, OriginalProcessJump, "?ProcessJump@CPawnInputListener@@AEAAXXZ", CPawnInputListener* self);
 FC4_ORIGINAL(void, OriginalResetInputs, "?ResetInputs@CPawnInputListener@@AEAAXXZ", CPawnInputListener* self);
 
 // What the mouse has moved and no frame has turned the view by yet, and what rounding the angles left over.
@@ -200,6 +202,9 @@ void NoteTriggerPress() {
 
 // P0160
 bool GetTriggerShare(bool isDown, float& share) {
+    constexpr unsigned int SHOOTING_TRIGGER = 0xA56E9BB9;  // the signal
+    if (GetSignalShare(SHOOTING_TRIGGER, isDown ? SIGNAL_DOWN : SIGNAL_UP, share))
+        return true;
     RawInput::Event event;
     bool isKnown = false;
     for (long long i = RawInput::GetFirstEventOfFrame(); RawInput::GetEvent(i, event); ++i) {
@@ -262,7 +267,14 @@ void CPawnInputListener::ResetInputs() {
 static struct {
     CPawnInputListener* listener;
     ndVec_tpl<float, 3> mean, end;
+    bool sprintToggled, sprintHeld, isSprinting;  // at the end of the last frame
 } g_speed;
+constexpr unsigned int SPRINT = 0xEF8055B7, SPRINT_HELD = 0x72158628, SPRINT_ENDS = 0x705E01C7;  // signals
+constexpr unsigned int JUMP = 0xA7B30616;
+
+static bool IsSprinting(CPawn* pawn) { return pawn->GetSkills().m_internBool[1] & CPawnSkills::INTERN_SPRINTING; }
+
+static bool IsNear(float a, float b) { return __builtin_fabsf(a - b) < 1e-3f; }  // a stick, worked out twice
 
 static bool IsSame(const ndVec_tpl<float, 3>& a, const ndVec_tpl<float, 3>& b) { return a.x == b.x && a.y == b.y && a.z == b.z; }
 
@@ -279,10 +291,26 @@ void CPawnInputListener::UpdateSpeed(float deltaTime) {
     const float upDown = m_moveUpDown, leftRight = m_moveLeftRight;
     // Only if what the controller sent is what the pawn is to do: scripts and menus can take it away.
     const bool hasMoments = g_moveInput.count && g_moveInput.frame == CTimer::GetInstance()->GetFrameCounter() &&
-                            g_moveInput.sent[0] == upDown && g_moveInput.sent[1] == leftRight;
+                            IsNear(g_moveInput.sent[0], upDown) && IsNear(g_moveInput.sent[1], leftRight);
     const unsigned int count = hasMoments ? g_moveInput.count : 1;
     double x = 0.0, y = 0.0, z = 0.0;  // metres
     bool isMoving = false;
+    float sprinted = 0.0f;  // seconds, the last piece
+    bool startedSprint = false;
+
+    // P0162. A sprint that a key started or ended in this frame: until then it is as it was.
+    const bool isLast = g_speed.listener == this, isSprinting = IsSprinting(m_pawn);
+    const bool sprintToggled = m_sprintToggled, sprintHeld = m_sprintHeld;
+    float changeShare = 0.0f;
+    const bool isStart = isLast && ((sprintToggled && !g_speed.sprintToggled) || (sprintHeld && !g_speed.sprintHeld)) &&
+                         (GetSignalShare(SPRINT_HELD, SIGNAL_SENT, changeShare) || GetSignalShare(SPRINT, SIGNAL_SENT, changeShare));
+    const bool isEnd = isLast && g_speed.isSprinting && !isSprinting && !isStart &&
+                       GetSignalShare(SPRINT_ENDS, SIGNAL_SENT, changeShare);
+    float toChange = isStart || isEnd ? changeShare * deltaTime : 0.0f;  // seconds
+    if (isStart) {
+        m_sprintToggled = g_speed.sprintToggled;
+        m_sprintHeld = g_speed.sprintHeld;
+    }
     for (unsigned int i = 0; i < count; ++i) {
         float start = 0.0f, end = 1.0f;
         if (hasMoments) {
@@ -299,17 +327,38 @@ void CPawnInputListener::UpdateSpeed(float deltaTime) {
         do {
             const ndVec_tpl<float, 3> before = speed;
             float piece = left < longest ? left : longest;
+            if (toChange > 0.0f && toChange < piece)
+                piece = toChange;
+            toChange -= piece;
+            if (isEnd && toChange >= 0.0f && piece > 0.0f) {  // still at the sprint's speed
+                x += (double)speed.x * piece;
+                y += (double)speed.y * piece;
+                z += (double)speed.z * piece;
+                left -= piece;
+                continue;
+            }
+            if (isStart && toChange < 0.0f) {
+                m_sprintToggled = sprintToggled;
+                m_sprintHeld = sprintHeld;
+            }
             // From rest the original speeds up as fast as it slows down, for one update.
             if ((before.x == 0.0f || before.y == 0.0f) && !isStarted && piece > SLIVER)
-                piece = SLIVER;
+                toChange += piece - SLIVER, piece = SLIVER;
             isStarted = true;
+            // The caller counts how long a sprint has lasted, once a frame, and the original ends one that is faster than a
+            // walk and has lasted no time. One that began in this frame has lasted for the pieces since.
+            if (IsSprinting(m_pawn) && (startedSprint || m_sprintTime == 0.0f)) {
+                m_sprintTime += sprinted;
+                startedSprint = true;
+            }
             OriginalUpdateSpeed(this, piece);
-            if (IsSame(before, speed) && left > piece) {  // so it stays; the timers still have to go on
+            sprinted = piece;
+            if (IsSame(before, speed) && left > piece && !(toChange >= 0.0f && isStart)) {  // so it stays; the timers still have to go on
                 OriginalUpdateSpeed(this, left - piece);
                 piece = left;
             }
             // Between two speeds it changes evenly, but a sprint has its speed at once.
-            const bool isAtOnce = m_pawn->GetSkills().m_internBool[1] & CPawnSkills::INTERN_SPRINTING;
+            const bool isAtOnce = IsSprinting(m_pawn);
             const ndVec_tpl<float, 3>& from = isAtOnce ? speed : before;
             x += 0.5 * ((double)from.x + speed.x) * piece;
             y += 0.5 * ((double)from.y + speed.y) * piece;
@@ -320,6 +369,13 @@ void CPawnInputListener::UpdateSpeed(float deltaTime) {
     }
     m_moveUpDown = upDown;
     m_moveLeftRight = leftRight;
+    if (isStart) {
+        m_sprintToggled |= sprintToggled && toChange >= 0.0f;
+        m_sprintHeld |= sprintHeld && toChange >= 0.0f;
+    }
+    g_speed.sprintToggled = m_sprintToggled;
+    g_speed.sprintHeld = m_sprintHeld;
+    g_speed.isSprinting = IsSprinting(m_pawn);
     g_speed.listener = this;
     g_speed.end = speed;
     if (deltaTime > 0.0f && !IsSame(speed, {(float)(x / deltaTime), (float)(y / deltaTime), (float)(z / deltaTime)})) {
@@ -329,4 +385,16 @@ void CPawnInputListener::UpdateSpeed(float deltaTime) {
         m_movementInputReceived = isMoving;
     }
     g_speed.mean = speed;
+}
+
+// P0162. 180C3A980  A jump begins when the key goes down, not with the frame: see enhanced/input/jump_time.h.
+void CPawnInputListener::ProcessJump() {
+    const auto isJumping = [this] { return (m_pawn->GetSkills().m_internBool[0] & CPawnSkills::INTERN_JUMPS) != 0; };
+    const bool wasJumping = isJumping();
+    OriginalProcessJump(this);
+    float share;
+    if (!wasJumping && isJumping() && GetSignalShare(JUMP, SIGNAL_SENT, share)) {
+        const CTimer* timer = CTimer::GetInstance();
+        g_jumpTime = {m_pawn, timer->GetFrameCounter(), share * timer->GetFrameGameTime()};
+    }
 }
