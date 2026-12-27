@@ -72,7 +72,7 @@ doesn't. Tests: `tests/enhanced/test_frame_clock.py`, `test_frame_physics.py`, `
 | Characters and objects moved to the physics by `min(k dt, 1)` | 180608AF0, 18065F8B0 | no: small, and smaller with every frame more | |
 | Keys of whole frames, speeding up and slowing down | `UpdateSpeed` 180C3E5D0 | P0158 | yes, on the way walked: [input.md](input.md) |
 | Steering a jump | 1804240B0 | P0159 | yes; the height was right |
-| Rate of fire | `CGOStateMachineTrack::Update` 1800B3860 | right | Shots fall on frames, but the remainder is kept: [weapons.md](weapons.md) |
+| Rate of fire | `CGOStateMachineTrack::Update` 1800B3860 | P0161 | yes. The remainder of a frame is kept, but not by a state that waits for its animation, as a shot does: [weapons.md](weapons.md) |
 | Shots of a press, from the press to the release | [weapons.md](weapons.md) | P0160 | yes |
 | Spread of a burst, repair tool | [weapons.md](weapons.md) | P0100, P0101 | |
 

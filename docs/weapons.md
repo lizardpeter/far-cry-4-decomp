@@ -1,7 +1,8 @@
 # Weapons: from the trigger to the hit
 
 Addresses are of `pc_proto`. Everything measured here was measured in the emulator, on the original's code with stand-ins
-around it. Nothing has been tried in play.
+around it. In play only P0161 was
+looked at: in a match under Wine, with frames of 40 ms, a rifle of 600 rounds a minute shot after 2 and 3 frames in turn.
 
 ## How a shot comes about
 
@@ -19,7 +20,7 @@ All of steps 1 to 5 happen in the frame that sees the press; the hit follows a f
    FireBullets, out of a sprint after 0.325 s.
 3. **Rate of fire.** FireBullets lasts `60 / GetUseRate` seconds (180A8CB80, 180D0E560) and follows itself while the
    trigger is held. `CGOStateMachineTrack::Update` 1800B3860 splits a frame at a state's end and gives the rest to the next
-   state, so no time is lost. `stopshooting` counts at the end of the cycle.
+   state. But that one is paused until its animation has started, later in the frame, so the rest is lost (B0260, P0161). `stopshooting` counts at the end of the cycle.
 4. **Shot.** Each round of the state calls `FireAmmunition` 180A82370, `SWeaponImpl::Shoot` 180D26A00 (sets the recoil,
    `GetRecoilIntensity` 180D266C0, and `m_timeSinceLastShoot` to 0) and `CWeaponFireBulletStrategy::UseImpl` 180D766C0
    (ammunition; the spread to go to).
@@ -44,8 +45,10 @@ No shipped weapon fires in bursts (`iBurstLength` is 0 in all), and the modifier
 
 | What | 30 | 60 | 144 | 240 | 500 fps | |
 | --- | --- | --- | --- | --- | --- | --- |
-| Full auto, 600 rpm, held 2 s | 600 | 600 | 599 | 600 | 599 | right |
-| Full auto, 857 rpm, held 2 s | 854 | 854 | 855 | 856 | 856 | right |
+| Full auto, 600 rpm, held 2.5 s | 600 | 600 | 576 | 600 | 588 | P0161 |
+| with P0161 | 600 | 600 | 600 | 600 | 600 | |
+| Full auto, 857 rpm, held 2.5 s | 600 | 720 | 785 | 847 | 833 | P0161 |
+| with P0161 | 851 | 851 | 857 | 856 | 856 | |
 | Semi-automatic, 380 rpm, each press before the weapon is ready | 300 | 327 | 360 | 369 | 375 | P0103 |
 | with P0103 | 378 | 380 | 380 | 380 | 380 | |
 | 9 clicks a second with it, shots in 3 s | 14 | 14 | 14 | 18 | 19 | P0103 |
@@ -66,6 +69,11 @@ No shipped weapon fires in bursts (`iBurstLength` is 0 in all), and the modifier
   The enhanced build waits for 33 ms at any rate. At 30 fps it calls the original. This makes long bursts at a high frame
   rate stray more than in the original on PC, and as on the consoles. 144 isn't a multiple of 30, so a shot there can come
   a few ms early or late, which is the 0.03 degrees left.
+- **P0161.** Every state with an animation is paused from `CGOStateAnim::Activate` 180A76C10 until the animation has started
+  (`OnMoveStateStart` 180A72380). FireBullets is such a state and is entered anew for each shot, so in the original a shot lasts whole
+  frames: a weapon of 857 rounds a minute fires 600 at 30 fps and 720 at 60. The enhanced build doesn't pause it for the player's
+  weapon. The AI's weapons, and the weapons of other players as their own game fires them, are left. In the consoles' 30 fps
+  a fast weapon was as slow as that, so on PC such weapons are now a little faster than anyone has played them.
 - **P0160.** The shots of a burst come at the weapon's intervals from the press, each in the frame that its time falls in, and those
   due before the release all come (B0258). See below.
 - **P0101.** The repair tool's timers keep what a frame ran over.
@@ -129,7 +137,7 @@ shots than the time held asks for (one, and one more for each full 100 ms):
 
 | fps | 30 | 60 | 144 |
 | --- | --- | --- | --- |
-| Original | 5 | 3 | 0 |
+| Original | 5 | 3 | 4 |
 | P0160 | 0 | 0 | 0 |
 
 `CGOStateMachineDriver::Update` 1800B5CB0 runs the player's states up to the moment of the press or release, then the rest of the

@@ -5,7 +5,16 @@
 class CEquipmentBase;
 class CPawn;
 
-class CGOStateEquipment : public CGOState {
+// A state with an animation. It is paused from its start until the animation has started.
+class CGOStateAnim : public CGOState {
+public:
+    void Update(IGOStateContext* context, float dtFrame) override;
+};
+
+class CGOStateEquipment : public CGOStateAnim {
+public:
+    void Update(IGOStateContext* context, float dtFrame) override;
+
 private:
     float GetDuration(CEquipmentBase* equipment, CPawn* pawn) const;
 
