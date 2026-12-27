@@ -391,6 +391,9 @@ class Gun(weapon.Scene):
             self.push(STOP)
         return 0
 
+    def pull(self, value):
+        self.m.call(self.at(TRIGGER), [self.impl, self.pawn, ("f", value)], "void")
+
     def frame(self, value):
         m, w = self.m, self.w
         dt = f32(1 / self.fps)
@@ -402,7 +405,7 @@ class Gun(weapon.Scene):
         if m.u64(self.track + 0x28) == self.idle:
             self.first = True
         m.calls, self.pending = [], []
-        m.call(self.at(TRIGGER), [self.impl, self.pawn, ("f", value)], "void")
+        self.pull(value)
         for signal in self.pending:
             m.call(m.vas["?Signal@CGOStateMachineTrack@@QEAAXAEBVCStringID@@@Z"][0], [self.track, struct.pack("<I", signal)], "void")
         m.call(self.at(TRACK), [self.track, self.context, self.context, ("f", dt)], "void")
@@ -591,6 +594,30 @@ STATE_BEGINS = "?Activate@CGOState@@UEAAXPEAVIGOStateContext@@PEAUSGOStateActiva
 STATE_RUNS = "?Update@CGOState@@UEAAXPEAVIGOStateContext@@M@Z"
 
 
+class Enemy(Gun):
+    """An automatic weapon of the AI: nobody updates a trigger, its shooting asks the state machine itself"""
+
+    def pull(self, value):
+        self.pending.append(START)
+
+
+def enemy(call):  # P0161
+    m = call.machine
+    for rate in (600, 857):
+        for enhanced in (True, False):
+            counts = {}
+            for fps in FPS:
+                g = Enemy(m, rate, fps, enhanced, mode=1)
+                m.write(m.recon.exports["?g_trigger@@3UTriggerState@@A"], bytes(56))
+                for _ in range(round(2.5 * fps)):
+                    g.frame(0.0)
+                counts[fps] = (len(g.shots) - 1) / (g.shots[-1] - g.shots[0]) * 60
+            if enhanced:
+                assert all(abs(c - rate) < 0.012 * rate for c in counts.values()), f"an enemy's weapon of {rate}: {counts}"
+            else:
+                assert min(counts.values()) < 0.97 * rate, f"the original should depend on the frame rate: {counts}"
+
+
 def lost_time(call):
     """A state of half a second whose animation starts after its first update, or after some more"""
     m = call.machine
@@ -630,7 +657,7 @@ CASES = [
     {"name": SETUP, "ret": "void", "fakes": FAKES, "imports": IMPORTS, "check": exact},
     {"name": TRIGGER, "ret": "void", "fakes": weapon.FAKES, "imports": {"GetSystemMetrics": lambda r: 0}, "check": together, "same": faithful[TRIGGER]["inputs"]},
     {"name": BUSY, "ret": "void", "fakes": weapon.FAKES, "check": together, "same": faithful[BUSY]["inputs"]},
-    {"name": DURATION, "ret": "float", "check": together}, {"name": CYCLE, "ret": "void", "check": together}, {"name": TRACK, "ret": "void", "check": together},
+    {"name": DURATION, "ret": "float", "check": together}, {"name": CYCLE, "ret": "void", "check": together}, {"name": CYCLE, "ret": "void", "check": enemy}, {"name": TRACK, "ret": "void", "check": together},
     {"name": DRIVER_UPDATE, "ret": "void", "check": bursts},
     {"name": PROJECTILE, "ret": "void", "fakes": FAKES, "imports": IMPORTS, "check": projectile},
     {"name": STATE_BEGINS, "ret": "void", "check": lost_time}, {"name": STATE_RUNS, "ret": "void", "check": lost_time}]
