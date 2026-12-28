@@ -1,6 +1,7 @@
 #include "code/graphicsdatabase/base/sceneobjectmanager.h"
 #include "latch/late_latch.h"
 #include "runtime/enhanced.h"
+#include "tick/tick.h"
 
 FC4_ORIGINAL(void, OriginalSynchronize, "?Synchronize@CSceneObjectManager@@QEAAXXZ", CSceneObjectManager* self);
 
@@ -9,4 +10,5 @@ FC4_ORIGINAL(void, OriginalSynchronize, "?Synchronize@CSceneObjectManager@@QEAAX
 void CSceneObjectManager::Synchronize() {
     OriginalSynchronize(this);
     LateLatchHandOver();
+    Ticks::HandOver();
 }

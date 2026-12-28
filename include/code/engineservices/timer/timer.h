@@ -33,6 +33,8 @@ public:
     void LockFrameRate(uint32 virtualFrameRate, uint32 realFrameRate);
     void UnlockFrameRate();
 
+    int TakeDueTicks(double tick, float& rest);  // the enhanced build's: enhanced/tick/tick.h
+
 protected:
     CTimer();
     virtual ~CTimer() {;}  // keep the vtable store

@@ -13,6 +13,11 @@ void LateLatchNote(const CSceneCamera& camera, const ndVec_tpl<float, 3>& pitchA
 // Engine thread, while the render thread is idle: what was noted belongs to the frame that is handed over now.
 void LateLatchHandOver();
 
+// With ticks (enhanced/tick) the notes are the ticks'. A frame shows the camera between the last two of them, and so with a part of the
+// counts that the last one took: the rest and what came since is turned here. Engine thread.
+void LateLatchEndTick();
+void LateLatchForget();
+
 // Render thread. False if `camera` isn't the noted one or nothing moved; otherwise its turned direction and up. The first
 // call in a frame decides for all of it.
 bool LateLatchTurn(const CSceneCamera& camera, ndVec_tpl<float, 3>& front, ndVec_tpl<float, 3>& up);

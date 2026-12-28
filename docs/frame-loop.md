@@ -115,5 +115,6 @@ The clock, the frame limiter and the physics step are done: [frame-rate.md](fram
 | Reflex markers | Simulation start: step 1. Input sample: `CInput::Update`. Simulation end: before `SAR_Prepare`. Render submit start and end: the start of `RenderAllActiveViewport` and its call of `Flip`. Present start and end: around `Present` in 18018F100. The frame number is taken in step 1 and travels with the synchronized scene, because the two threads are a frame apart |
 | Waitable swap chain | In place of the event query in `OnBeginFrame`. `WaitForGpuSynchEvent` then has nothing to wait for |
 | Physics | Done (P0032): steps of exactly the frame time |
+| Fixed tick | Done (P0167, P0168): steps 2 to 10 run 120 times a second, 1, 11 and 12 once a frame: [fixed-tick.md](fixed-tick.md) |
 
 Defects found on the way are rows in `records/bugs.tsv`.

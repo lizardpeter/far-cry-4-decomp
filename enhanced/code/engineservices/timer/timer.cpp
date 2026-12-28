@@ -3,7 +3,9 @@
 #include "framepacing/framepacer.h"
 #include "framepacing/framerate.h"
 #include "input/moments.h"
+#include "input/raw_input.h"
 #include "runtime/enhanced.h"
+#include "tick/tick.h"
 
 struct STimerVar {  // as in timer_native.cpp
     long long m_timerCurrent;
@@ -32,8 +34,13 @@ float GetShareOfFrame(long long ticks) {
 // the original's float clock had steps of 1 ms after 4 hours and slept while it stood still. The frame begins here, at
 // the pacer's time (P0031), and the input is read next. Clamp, catch-up and slow motion are the original's. Left out:
 // the branch for a locked frame rate, which can't run in this build, and the snap to 60 Hz steps, which has no tolerance.
+//
+// P0167. A tick stands for a time of the same length each, which ends at m_LastTime, behind the clock or at it. The input is
+// seen up to there. Its frame has waited already (CXGame::Run).
 void CTimer::Update() {
-    WaitForFrameStart();
+    const double tick = Ticks::IsRunning() ? Ticks::GetLength() : 0.0;
+    if (tick == 0.0)
+        WaitForFrameStart();
     RunDevCommands();
 
     ++m_ulFrameCounter;
@@ -44,13 +51,15 @@ void CTimer::Update() {
         unlocked = true;
     }
 
-    double currentTime = GetCounterTime() - m_BaseTime;
-    while (currentTime <= m_LastTime)  // not one tick later yet
+    double currentTime = tick > 0.0 ? m_LastTime + tick : GetCounterTime() - m_BaseTime;
+    while (currentTime <= m_LastTime)  // not one count later yet
         currentTime = GetCounterTime() - m_BaseTime;
 
     const double realDeltaTime = currentTime - m_LastTime;
     double deltaTime = realDeltaTime < m_maxDeltaTime ? realDeltaTime : m_maxDeltaTime;
-    if (m_enableCatchupAccumulation) {
+    if (tick > 0.0) {
+        deltaTime = tick;  // exactly
+    } else if (m_enableCatchupAccumulation) {
         if (!unlocked && deltaTime == m_maxDeltaTime) {
             const double accumulated = realDeltaTime - m_maxDeltaTime + m_catchUpAccumulator;
             m_catchUpAccumulator = accumulated < kMaxCatchup ? accumulated : kMaxCatchup;
@@ -64,6 +73,8 @@ void CTimer::Update() {
     m_LastTime = currentTime;
     s_frameEnd = currentTime + m_BaseTime;
     s_frameLength = realDeltaTime;
+    RawInput::SeeUntil(tick > 0.0 ? s_timerVar.m_timerStart + (long long)(s_frameEnd / s_timerVar.m_secsPerTick)
+                                  : RawInput::EVERYTHING);
 
     m_FrameTimeNoSlowmo = deltaTime;
     m_FrameTime = m_slowmoFactor * deltaTime;
@@ -81,6 +92,30 @@ void CTimer::Update() {
         m_syncedGameTime += m_realFrameTime;
         m_playTime += m_FrameTime;
     }
+}
+
+// P0167. How many ticks have ended since the last one, and in `rest` how far the next has come, 0 to 1. Time that is too much for one
+// frame is left out, as the clamp does, so that the game slows down rather than fall further and further behind; or, with
+// catch-up on (cinematics), kept for the next frames.
+int CTimer::TakeDueTicks(double tick, float& rest) {
+    const double now = GetCounterTime() - m_BaseTime;
+    double behind = now - m_LastTime;
+    const double most = m_maxDeltaTime > tick ? m_maxDeltaTime : tick;
+    const double kept = m_enableCatchupAccumulation ? most + kMaxCatchup : most;
+    if (behind > kept) {
+        m_LastTime = now - kept;
+        behind = kept;
+    }
+    behind = behind > 0.0 ? behind : 0.0;
+    int due = (int)(behind / tick + 1e-6);
+    const int longest = (int)(most / tick + 1e-6);
+    if (due > longest) {
+        rest = 1.0f;
+        return longest;
+    }
+    const double left = behind / tick - due;
+    rest = left > 0.0 ? (float)left : 0.0f;
+    return due;
 }
 
 // The two that set where the next frame counts from read the same clock. 1800E4680
