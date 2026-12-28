@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [enhanced/**, include/**, src/**, tests/**, records/patches.tsv, tools/build_enhanced.py, tools/live_src.py, tools/build_recon.py, tools/init_locals.py, tools/external.py, target.toml, .github/workflows/enhanced.yml]
+    paths: [enhanced/**, server/**, include/**, src/**, tests/**, records/patches.tsv, tools/build_enhanced.py, tools/live_src.py, tools/build_recon.py, tools/init_locals.py, tools/external.py, target.toml, .github/workflows/enhanced.yml]
 
 jobs:
   build:
@@ -18,6 +18,7 @@ jobs:
           sparse-checkout: |
             /enhanced
             /include
+            /server
             /src
             /tests
             /tools
@@ -32,6 +33,9 @@ jobs:
       - run: python3 tools/build_enhanced.py
       - run: python3 tests/enhanced/run.py
       - run: python3 tools/build_enhanced.py --with-src
+      - run: rustup toolchain install stable --profile minimal && (cd server && cargo +stable build --locked)
+      - run: python3 tests/online/run.py
+      - run: python3 tests/untrusted/run.py
       - run: python3 tests/audio/run.py
       - run: python3 tests/video/run.py
       - run: python3 tests/enhanced/native/model.py

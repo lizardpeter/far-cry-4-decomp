@@ -6,6 +6,7 @@
 
 pub mod accounts;
 pub mod host;
+pub mod seal;
 pub mod services;
 pub mod sessions;
 pub mod social;

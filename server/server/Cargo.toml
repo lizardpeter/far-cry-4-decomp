@@ -10,4 +10,5 @@ publish.workspace = true
 argon2 = "0.5"
 getrandom = "0.2"
 rdv = { path = "../rdv" }
+snow = { version = "0.10", default-features = false, features = ["std", "default-resolver", "use-curve25519", "use-chacha20poly1305", "use-blake2", "use-getrandom"] }
 rusqlite = { version = "0.32", features = ["bundled"] }

@@ -1,0 +1,1 @@
+/* pngpriv.h includes it and needs nothing of it here. */

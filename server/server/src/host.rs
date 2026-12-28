@@ -2,6 +2,7 @@
 //! each takes tens of milliseconds.
 
 use crate::accounts::{Account, Accounts, Error};
+use crate::seal::{self, Seals, Taken};
 use crate::services::{self, Outcome, Player, Services};
 use crate::tunnel::{self, Tunnel};
 use rdv::call::{self, Request};
@@ -32,15 +33,18 @@ const TICK: Duration = Duration::from_millis(20);
 const FRIENDS: Duration = Duration::from_secs(1);
 
 pub struct Settings {
-    /// The word both sides put in the checksum. It keeps other programs' packets out, not people.
+    /// The word both sides put in the checksum. It keeps other communities' games out, not people.
     pub access_key: String,
     /// An unknown name makes a new account at its first login.
     pub new_accounts: bool,
     /// Print the calls of logged in players. A login isn't one, so no password is printed.
     pub log_calls: bool,
+    /// whose public half the players have in their settings
+    pub private_key: seal::Key,
 }
 
-type Peer = (SocketAddr, u8);
+/// A sealed session, and the port of the library in it.
+type Peer = (seal::Id, u8);
 
 struct Connection {
     endpoint: Endpoint,
@@ -69,6 +73,7 @@ struct Checked {
 pub struct Host {
     socket: UdpSocket,
     seed: u32,
+    seals: Seals,
     /// the secret of the connection signatures, new at every start
     secret: RandomState,
     connections: HashMap<Peer, Connection>,
@@ -116,6 +121,7 @@ impl Host {
         Ok(Host {
             socket,
             seed: cipher::seed(&settings.access_key),
+            seals: Seals::new(settings.private_key),
             secret: RandomState::new(),
             connections: HashMap::new(),
             services: Services::default(),
@@ -144,8 +150,16 @@ impl Host {
                         }
                         continue;
                     }
-                    for packet in Packet::decode_all(&buffer[..n], self.seed) {
-                        self.receive(packet, from, now);
+                    match self.seals.take(&buffer[..n], from, now) {
+                        Taken::Nothing => {}
+                        Taken::Answer(answer) => {
+                            let _ = self.socket.send_to(&answer, from);
+                        }
+                        Taken::Data(id, data) => {
+                            for packet in Packet::decode_all(&data, self.seed) {
+                                self.receive(packet, id, now);
+                            }
+                        }
                     }
                 }
                 // on Windows a peer that is gone shows as an error of the next receive
@@ -175,19 +189,25 @@ impl Host {
         Ok(())
     }
 
-    fn send(&self, to: SocketAddr, packets: &[Packet]) {
+    fn send(&mut self, to: seal::Id, packets: &[Packet]) {
         for packet in packets {
             // a packet that can't be sent is as good as lost, and comes again
-            let _ = self.socket.send_to(&packet.encode(self.seed), to);
+            if let Some((address, sealed)) = self.seals.protect(to, &packet.encode(self.seed)) {
+                let _ = self.socket.send_to(&sealed, address);
+            }
         }
     }
 
-    /// What a client must put in its packets: known only to who receives at that address, and nothing to remember.
+    fn address(&self, peer: Peer) -> SocketAddr {
+        self.seals.address(peer.0).unwrap_or_else(|| (std::net::Ipv4Addr::UNSPECIFIED, 0).into())
+    }
+
+    /// What a client must put in its packets.
     fn signature(&self, peer: Peer) -> u32 {
         self.secret.hash_one(peer) as u32
     }
 
-    fn receive(&mut self, packet: Packet, from: SocketAddr, now: Instant) {
+    fn receive(&mut self, packet: Packet, from: seal::Id, now: Instant) {
         if packet.source >> 4 != RENDEZVOUS || packet.destination >> 4 != RENDEZVOUS {
             return;
         }
@@ -218,12 +238,14 @@ impl Host {
         }
         if let Some(old) = self.connections.get(&peer) {
             if old.endpoint.client_session == packet.session {
-                self.send(peer.0, &[old.endpoint.accepted(&packet)]);
+                let again = old.endpoint.accepted(&packet);
+                self.send(peer.0, &[again]);
                 return;
             }
             self.close(peer);
         }
-        let from_there = self.connections.keys().filter(|(a, _)| a.ip() == peer.0.ip()).count();
+        let ip = self.address(peer).ip();
+        let from_there = self.connections.keys().filter(|p| self.address(**p).ip() == ip).count();
         if self.connections.len() >= MOST_CONNECTIONS || from_there >= MOST_FROM_ONE_ADDRESS {
             return;
         }
@@ -235,12 +257,13 @@ impl Host {
     }
 
     fn message(&mut self, message: &[u8], peer: Peer, now: Instant) {
+        let address = self.address(peer);
         let Some(connection) = self.connections.get_mut(&peer) else { return };
         let who = connection.who;
         if who.is_some() && call::is_answer(message) {
             return; // to a notice, which needs none
         }
-        match self.services.handle(message, who, peer.0) {
+        match self.services.handle(message, who, address) {
             None => self.close(peer),
             Some(Outcome::Answer(answer)) => {
                 if self.log_calls {
@@ -261,7 +284,7 @@ impl Host {
                 let job = Check { peer, number: connection.number, id, name, password };
                 let blocked = self
                     .failures
-                    .get(&peer.0.ip())
+                    .get(&address.ip())
                     .is_some_and(|(n, last)| *n >= MOST_FAILURES && now.duration_since(*last) < PENALTY);
                 let sent = !waiting
                     && !blocked
@@ -281,7 +304,7 @@ impl Host {
 
     fn finish_login(&mut self, done: Checked) {
         let now = Instant::now();
-        let address = done.peer.0.ip();
+        let address = self.address(done.peer).ip();
         match &done.account {
             Some(_) => {
                 self.failures.remove(&address);
@@ -310,7 +333,7 @@ impl Host {
             connection.who = Some(account.id);
         }
         let connection = (done.number as u32).max(1);
-        println!("{} logged in from {}", account.name, done.peer.0);
+        println!("{} logged in from {}", account.name, self.address(done.peer));
         self.answer(done.peer, &services::logged_in(done.id, &account), now);
         self.services.players.insert(account.id, Player { account, connection, urls: vec![], game_address: None });
     }
@@ -346,6 +369,12 @@ impl Host {
                 self.close(peer);
             }
             self.drop_if_closed(peer);
+        }
+        for gone in self.seals.tick(now) {
+            let over: Vec<Peer> = self.connections.keys().filter(|p| p.0 == gone).copied().collect();
+            for peer in over {
+                self.close(peer);
+            }
         }
         self.tunnel.tick(now);
         self.failures.retain(|_, (_, last)| now.duration_since(*last) < PENALTY);

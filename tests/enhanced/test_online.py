@@ -4,12 +4,13 @@ Without one (no file, or no address, or something in it that can't be used) ever
 tests/online plays the whole of it, with the original client and the server's process."""
 import struct
 
-SERVER = {("server", "address"): "192.0.2.7", ("server", "port"): "21007", ("server", "access_key"): "some-key",
+SERVER = {("server", "address"): "192.0.2.7", ("server", "port"): "21007", ("server", "access_key"): "some-key", ("server", "key"): "0123456789abcdefABCDEF" + "5" * 42,
           ("player", "name"): "Ajay", ("player", "password"): "correct horse"}
 UNCHECKED = [SERVER | {("patches", p): "1"} for p in ("P0003", "P0004", "P0005")]  # no Uplay or Steam: no online play
 UNUSABLE = [{}, *UNCHECKED, {("player", "name"): "Ajay"}, SERVER | {("server", "port"): "0"}, SERVER | {("server", "port"): "65536"},
             SERVER | {("server", "address"): "x" * 200}, SERVER | {("player", "name"): ""}, SERVER | {("player", "name"): "Ajay\u00e9"},
-            SERVER | {("player", "password"): "x" * 129}, SERVER | {("server", "access_key"): "x" * 64}]
+            SERVER | {("player", "password"): "x" * 129}, SERVER | {("server", "access_key"): "x" * 64},
+            *(SERVER | {("server", "key"): k} for k in ("", "5" * 63, "5" * 65, "5" * 66, "g" + "5" * 63, "5" * 31 + " " + "5" * 32))]
 ini = {}  # what the file has
 
 

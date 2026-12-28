@@ -5,8 +5,8 @@ use crate::packet::{Kind, Packet, ACK, NEED_ACK, RELIABLE};
 use std::collections::{BTreeMap, VecDeque};
 use std::time::{Duration, Instant};
 
-/// The client's `GetMTU`: 1000 less the header, and less the compression's byte.
-const FRAGMENT: usize = 962;
+/// The client receives at most 1000 bytes, of which our packets need 18 and their sealing 33 (`server/src/seal.rs`).
+const FRAGMENT: usize = 940;
 /// The client's window is 8 (`StreamSettings`).
 const WINDOW: usize = 8;
 const MAX_TRIES: u32 = 12;

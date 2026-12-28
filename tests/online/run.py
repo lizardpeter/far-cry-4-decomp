@@ -3,7 +3,7 @@
 
     (cd server && cargo build) && python3 tools/build_enhanced.py && python3 tests/online/run.py
 
-The client is the original's machine code with patches P0090 to P0092, in the emulator, with real UDP sockets on
+The client is the original's machine code with patches P0090 to P0092 and P0174, in the emulator, with real UDP sockets on
 127.0.0.1. Nothing of the game above CRendezVousClientImpl runs, no player connects to another, and this isn't the game
 on Windows: see docs/online.md for what that leaves untested."""
 import argparse
@@ -32,6 +32,7 @@ class Server:
             subprocess.run([*command, "add-account", name], input=password.encode() + b"\n", check=True, capture_output=True)
         self.process = subprocess.Popen([*command, "--bind", "127.0.0.1:0"], stdout=subprocess.PIPE, text=True)
         self.port = int(self.process.stdout.readline().rsplit(":", 1)[1])
+        self.key = self.process.stdout.readline().strip().removeprefix("key=")
 
     def __enter__(self):
         return self
@@ -41,24 +42,25 @@ class Server:
         self.process.wait()
 
 
-def client(port, name, password=None, key="the-key-of-this-test"):
-    c = GameClient(online={("server", "address"): "127.0.0.1", ("server", "port"): str(port), ("server", "access_key"): key,
+def client(server, name, password=None, key="the-key-of-this-test", server_key=None):
+    c = GameClient(online={("server", "address"): "127.0.0.1", ("server", "port"): str(server.port), ("server", "access_key"): key,
+                           ("server", "key"): server_key or server.key,
                            ("player", "name"): name, ("player", "password"): password or PLAYERS[name]})
     c.start()
     c.services(0x3FFF)  # what the game asks for
     return c
 
 
-def refused(port):
-    c = client(port, "Ajay", "wrong")
+def refused(server):
+    c = client(server, "Ajay", "wrong")
     assert c.login() == (FAILURE, INVALID_PASSWORD), "a wrong password"
     assert not c.connected()
-    c = client(port, "Nobody", "correct horse")
+    c = client(server, "Nobody", "correct horse")
     assert c.login() == (FAILURE, INVALID_PASSWORD), "an unknown name"
 
 
-def private_match(port):
-    host, guest = client(port, "Ajay"), client(port, "Amita")
+def private_match(server):
+    host, guest = client(server, "Ajay"), client(server, "Amita")
     assert host.login() == DONE and guest.login() == DONE and host.connected() and guest.connected()
     a, b = host.player(), guest.player()
     assert a != b and any(a) and any(b)
@@ -90,23 +92,63 @@ def private_match(port):
     assert guest.get_session(session)[0] == (FAILURE, NO_SUCH_SESSION)
 
     for c in (host, guest):  # what the client sent went to our server only
-        assert {to for way, to, _ in c.packets if way == "out"} == {("127.0.0.1", port)}
+        assert {to for way, to, _ in c.packets if way == "out"} == {("127.0.0.1", server.port)}
 
 
-def another_key(port):
-    c = client(port, "Ajay", key="another")
+def another_key(server):
+    c = client(server, "Ajay", key="another")
     try:
         assert c.login(timeout=4)[0] != SUCCESS, "a client with another access key must not get in"
     except CallFailed:
         pass  # no answer at all, which is what the server does
 
 
+def sealed(server):
+    """The game's end is C++ with Monocypher, the server's is Rust with snow: that they understand each other is the test of both."""
+    c = client(server, "Ajay")
+    assert c.login() == DONE and c.connected()
+    assert len(c.packets) > 8
+    for way, _, data in c.packets:
+        assert data[:4] == b"FC4S" and data[4] in ((1, 3) if way == "out" else (2, 3)), "not sealed"
+    # nor by who undoes the library's own encryption, as anybody can
+    for _, _, data in c.packets:
+        for start in range(len(data)):
+            plain = rc4(data[start:])
+            assert b"Ajay" not in plain and b"correct" not in plain
+
+
+def rc4(data, key=b"CD&ML"):
+    s, j = list(range(256)), 0
+    for i in range(256):
+        j = (j + s[i] + key[i % 5]) % 256
+        s[i], s[j] = s[j], s[i]
+    out, i, j = bytearray(), 0, 0
+    for b in data:
+        i = (i + 1) % 256
+        j = (j + s[i]) % 256
+        s[i], s[j] = s[j], s[i]
+        out.append(b ^ s[(s[i] + s[j]) % 256])
+    return bytes(out)
+
+
+def another_server(server):
+    """Whoever answers at the address without the server's key gets the hello and nothing else."""
+    c = client(server, "Ajay", server_key="09" + "00" * 31)
+    try:
+        assert c.login(timeout=4)[0] != SUCCESS
+    except CallFailed:
+        pass
+    # what may come in is for the client before, whose port this one can get
+    sent = [data[:5] for way, _, data in c.packets if way == "out"]
+    assert sent and set(sent) == {b"FC4S\x01"}, sent
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.parse_args()
     with tempfile.TemporaryDirectory() as folder, Server(Path(folder)) as server:
-        for test in (refused, private_match, another_key):
-            test(server.port)
+        for test in (refused, private_match, another_key, sealed, another_server):
+            test(server)
             print(f"ok    {test.__name__}", flush=True)
         assert server.process.poll() is None, "the server is gone"
 

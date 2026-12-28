@@ -25,6 +25,19 @@ template <int N> static bool Read(char (&out)[N], const wchar_t* section, const 
     return true;
 }
 
+static bool ReadKey(unsigned char (&key)[32], const wchar_t* path) {
+    char text[66] = {};
+    if (!Read(text, L"server", L"key", L"", path) || text[63] == 0 || text[64])
+        return false;
+    for (int i = 0; i < 64; ++i) {
+        int c = text[i], letter = (c | 0x20) - 'a';
+        if ((c < '0' || c > '9') && (letter < 0 || letter > 5))
+            return false;
+        key[i / 2] = (unsigned char)(key[i / 2] << 4 | (letter >= 0 ? letter + 10 : c - '0'));
+    }
+    return true;
+}
+
 static bool Load() {
     wchar_t path[1040];
     wchar_t* end = path;
@@ -47,6 +60,10 @@ static bool Load() {
         || !Read(g_online.name, L"player", L"name", L"", path) || !g_online.name[0]
         || !Read(g_online.password, L"player", L"password", L"", path)) {
         EnhancedLog("online: fc4_online.ini has an address, but its port, access_key, name or password can't be used");
+        return false;
+    }
+    if (!ReadKey(g_online.server_key, path)) {
+        EnhancedLog("online: off, because fc4_online.ini has no key under [server]. Whoever runs the server has it: fc4-server prints it");
         return false;
     }
     g_online.port = (unsigned short)port;

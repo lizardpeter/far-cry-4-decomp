@@ -1,5 +1,6 @@
 use fc4_server::accounts::Accounts;
 use fc4_server::host::{Host, Settings};
+use fc4_server::seal;
 use std::error::Error;
 use std::net::{SocketAddr, UdpSocket};
 use std::path::PathBuf;
@@ -17,8 +18,12 @@ A game server for people who have Far Cry 4, with its own accounts. It is not Ub
     --new-accounts          a login with an unknown name makes an account of it
     --log-calls             print each call of a logged in player, the result code of its answer and its arguments
 
-Passwords are stored hashed, but they reach the server with the protection the game's protocol has, which is none
-against somebody who can read the traffic. Tell players to use a password they use nowhere else.";
+Each player's Saved/fc4_online.ini needs the address, the key that is printed at the start, and a name and password. The key is no
+secret, but it must reach the players as it is: whoever can change it can pass for this server. It is made at the first start
+and kept in the accounts' file, so keep that file private and don't lose it.
+
+All between a game and the server is encrypted, the password too, and passwords are stored hashed. What the games send each other is
+not encrypted.";
 
 struct Options {
     bind: SocketAddr,
@@ -72,8 +77,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         _ => return Err("see --help".into()),
     }
     let socket = UdpSocket::bind(o.bind)?;
+    let (private_key, public_key) = accounts.server_key()?;
     println!("listening on {}", socket.local_addr()?);
-    let settings = Settings { access_key: o.access_key, new_accounts: o.new_accounts, log_calls: o.log_calls };
+    println!("key={}", seal::hex(&public_key));
+    let settings = Settings { access_key: o.access_key, new_accounts: o.new_accounts, log_calls: o.log_calls, private_key };
     Host::new(socket, accounts, settings)?.run(&AtomicBool::new(false))?;
     Ok(())
 }
