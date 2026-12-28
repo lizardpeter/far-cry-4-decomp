@@ -1,5 +1,6 @@
 //! Accounts, in SQLite. Passwords are kept as Argon2id hashes only.
 
+use crate::seal::{self, Key};
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::Argon2;
 use rdv::wire::Uuid;
@@ -96,9 +97,24 @@ impl Accounts {
                  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
                  password TEXT NOT NULL,
                  created INTEGER NOT NULL DEFAULT (unixepoch())
+             ) STRICT;
+             CREATE TABLE IF NOT EXISTS server_key (
+                 only INTEGER PRIMARY KEY CHECK (only = 1),
+                 private BLOB NOT NULL CHECK (length(private) = 32),
+                 public BLOB NOT NULL CHECK (length(public) = 32)
              ) STRICT;",
         )?;
         Ok(Accounts { db, decoy: hash("no such account")? })
+    }
+
+    /// The server's private and public key: made at the first start and kept, because the players have the public one in their settings.
+    pub fn server_key(&self) -> Result<(Key, Key), Error> {
+        let (private, public) = seal::new_key().map_err(|e| Error::Other(e.to_string()))?;
+        self.db.execute(
+            "INSERT INTO server_key (only, private, public) VALUES (1, ?1, ?2) ON CONFLICT DO NOTHING",
+            params![private, public],
+        )?;
+        Ok(self.db.query_row("SELECT private, public FROM server_key", [], |r| Ok((r.get(0)?, r.get(1)?)))?)
     }
 
     pub fn create(&self, name: &str, password: &str) -> Result<Account, Error> {
@@ -134,6 +150,14 @@ impl Accounts {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_key_stays() {
+        let a = Accounts::in_memory().unwrap();
+        let key = a.server_key().unwrap();
+        assert_eq!(a.server_key().unwrap(), key);
+        assert_ne!(key.0, key.1);
+    }
 
     #[test]
     fn create_and_verify() {

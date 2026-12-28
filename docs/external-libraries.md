@@ -45,6 +45,10 @@ was reached, not all the function has.
 
 ## Confirmed by comparison
 
+**In the enhanced build** these are not the last word: other people's texts and pictures go through a JSON parser of our own (P0172,
+`enhanced/external/cJSON`) and libpng 1.6.59 with zlib 1.3.2 (P0173, `enhanced/external/libpng`, only its reading half). `tests/untrusted/run.py` gives both 424,000
+broken inputs under the address sanitizer; `tests/enhanced/test_untrusted.py` compares good ones with the originals. The game's own libpng still writes its screenshots.
+
 - **zlib 1.2.3 and 1.2.5**: all 93 functions, unchanged, and their tables. The second was built with every external name prefixed
   `quazal_`.
 - **libpng 1.2.15**: all 186 functions and the tables. Built with `PNG_NO_ASSEMBLER_CODE`: without it `png_struct` has three more members

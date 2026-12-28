@@ -1,0 +1,7 @@
+# The sealed connection to the server (docs/online.md). Licence: LICENCE.md (BSD, 2 clauses, or CC0).
+source = "https://monocypher.org"
+archive = "https://github.com/LoupVaillant/Monocypher/archive/refs/tags/4.0.3.tar.gz"
+archive_sha256 = "a7cbae546fbdc489bca632c3747e1ceb8ca3d4bd39e2706a0916f28ccd280e50"
+strip = "Monocypher-4.0.3/"
+flags = ["-O2", "-I$HERE/src"]
+sources = ["src/monocypher.c"]

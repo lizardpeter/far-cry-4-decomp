@@ -1,0 +1,8 @@
+# The pictures in other players' custom maps (docs/enhanced-build.md). Licence: LICENSE (PNG Reference Library License). Only the reading half.
+source = "http://www.libpng.org/pub/png/libpng.html"
+archive = "https://github.com/pnggroup/libpng/archive/refs/tags/v1.6.59.tar.gz"
+archive_sha256 = "2540302a1844ad2b2b501977abecfa850f265f97b78f065a712ab4074a89f5b5"
+strip = "libpng-1.6.59/"
+ours = ["pnglibconf.h", "names.h", "windows.h"]
+flags = ["-O2", "-I$HERE", "-I$HERE/../zlib", "-include", "$HERE/names.h", "-DPNG_INTEL_SSE_OPT=0", "-DPNG_ABORT()=__builtin_trap()"]
+sources = ["png.c", "pngerror.c", "pngget.c", "pngmem.c", "pngread.c", "pngrio.c", "pngrtran.c", "pngrutil.c", "pngset.c", "pngtrans.c"]

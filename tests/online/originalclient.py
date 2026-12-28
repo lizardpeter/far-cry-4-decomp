@@ -7,6 +7,7 @@ Windows is modelled here: sockets are this process's non-blocking UDP sockets, t
 
 Only loopback addresses can be reached: anything else fails the call. No store, account or game service is started.
 """
+import os
 import random
 import socket
 import struct
@@ -23,7 +24,7 @@ from tables import read_tsv  # noqa: E402
 POOL, POOL_SIZE = 0x20000000, 0x10000000
 # Core::Core's threading switches; both off is the library's single-threaded mode
 USE_THREADS, WORKER_THREADS = 0x182C81DD3, 0x182C81DD2
-PATCHES = {"P0090", "P0091", "P0092"}
+PATCHES = {"P0090", "P0091", "P0092", "P0174"}
 WSA_IO_PENDING, WSAEWOULDBLOCK, WSA_WAIT_TIMEOUT = 997, 10035, 0x102
 
 
@@ -159,6 +160,8 @@ class OriginalClient:
             n, _, buf = struct.unpack("<IIQ", r.read(r.arg(1), 16))
             send(k.sockets[r.arg(0)], r.read(buf, n), r.read(r.arg(5), 16))
             r.write(r.arg(3), struct.pack("<I", n))
+            if r.arg(7):  # Windows says so by the event too, even if it was over at once
+                k.events[r.m.u64(r.arg(7) + 24)] = True
             return 0
 
         def wsarecvfrom(r):
@@ -350,6 +353,9 @@ class OriginalClient:
             "TlsAlloc": tls_alloc, "TlsSetValue": tls_set, "TlsGetValue": lambda r: k.tls.get(r.arg(0), 0),
             "TlsFree": lambda r: 1, "timeGetTime": ms, "GetTickCount": ms,
             "QueryPerformanceCounter": counter, "QueryPerformanceFrequency": frequency,
+            "AcquireSRWLockExclusive": cs, "ReleaseSRWLockExclusive": cs, "GetTickCount64": ms,
+            "SystemFunction036": lambda r: r.write(r.arg(0), os.urandom(r.arg(1) & 0xFFFFFFFF)) or 1,
+            "?_Swap_all@_Container_base0@std@@QEAAXAEAU12@@Z": lambda r: 0,  # empty outside of debug builds
             "GetSystemTime": system_time, "GetLocalTime": system_time, "Sleep": lambda r: 0,
             "_mbscmp": lambda r: order(r.cstr(0), r.cstr(1)), "_mbsicmp": lambda r: order(r.cstr(0).lower(), r.cstr(1).lower()),
             "_mbsnbcpy": strncpy, "strncpy": strncpy, "_mbsstr": MODELS["strstr"],

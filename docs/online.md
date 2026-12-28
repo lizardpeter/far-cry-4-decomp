@@ -99,8 +99,25 @@ Reconstructed in `src/external/technology-group/online/rendezvous/onlinecore` an
 | n | payload: compressed (one byte in front, 0 for "stored", else zlib), then RC4 |
 | 4 | sum of all 32-bit words before it, on top of the sum of the access key |
 
-The RC4 key is a constant of the library and starts again with each packet, so **it protects nothing**: who can read
-the traffic can read a password in it. The access key only keeps strangers' packets out.
+The RC4 key is a constant of the library and starts again with each packet, so **it protects nothing** by itself. That is why all of this goes
+in sealed datagrams, below. The access key only keeps other communities' games out.
+
+**Sealed** (P0174; `enhanced/online/seal.cpp`, `server/server/src/seal.rs`). `Noise_NK_25519_ChaChaPoly_BLAKE2b` of the Noise protocol framework, with
+Monocypher 4 in the game and the `snow` crate in the server; the prologue is `FC4S1`. The server has a key pair for good, and the players have its public half in
+`fc4_online.ini`. Each connection makes keys of its own, which are forgotten afterwards.
+
+| Message | After `FC4S` | |
+|---|---|---|
+| 1, hello, from the game | Noise's first message (48 bytes), 4 zeros | sent again every 250 ms while the library has something to send |
+| 2, answer | number of the session (32 bits), Noise's second message (48) | as long as the hello, so a forged sender gains nothing |
+| 3, data, both ways | number of the session, number of the datagram (64 bits), the library's datagram encrypted, 16 bytes of tag | 33 bytes more than without. Each number counts once, up to 64 late |
+
+- Who reads along sees that somebody plays, when, and how much is sent. No name, no password, no call.
+- Who changes, repeats or makes up datagrams gets nowhere: they are dropped. Who answers in the server's place can't without its private key.
+- The game takes at most 1000 bytes, so the server puts at most 940 in a packet.
+- A new connection of the library (Syn) gets a new session, so a server that was started again is no obstacle.
+- The hook is `rdv::Socket::Send` for what goes out and `UDPTransport::FillPacketQueueFromBuffer` for what came in. The server answers nothing that isn't sealed.
+- **Not sealed:** what the games send each other, directly or through the server (`FC4T`), voice included, and the messages that bring them together.
 
 **Connection.** Syn; its acknowledgement with the server's signature; Connect with that signature and the client's own; its
 acknowledgement; then Data. Window 8, up to 20 repeats, a ping after 10 s of silence, given up after 60 s. At most 963 bytes
@@ -254,17 +271,19 @@ UDP port 21000 must be reachable from outside: on a home computer the router has
 
 Accounts are in SQLite with Argon2id hashes; matches are only in memory. A message that isn't well formed
 ends the connection or is refused, lists and strings have limits, a client that reads no answers is dropped, and after eight
-wrong passwords an address waits a minute. Tell players to **use a password they use nowhere else**, because of the
-protection described above.
+wrong passwords an address waits a minute. The server prints its public key when it starts (`key=...`): give it to the players with the address, in a way
+that nobody can change it on. It is made at the first start and kept in the accounts' file; without that file every player needs the new one. Whoever runs a
+server could write the passwords down as they come, so players should still **use one they use nowhere else**.
 
 ## The game's side
 
-`enhanced/online/`, patches P0090 to P0096. `fc4_online.ini` in the game's `Saved` folder ([saved.md](saved.md)):
+`enhanced/online/`, patches P0090 to P0096 and P0174. `fc4_online.ini` in the game's `Saved` folder ([saved.md](saved.md)):
 
 ```
 [server]
 address=192.0.2.7
 port=21000
+key=<64 digits, from the server>
 access_key=fc4-community
 [player]
 name=Ajay
@@ -274,7 +293,7 @@ password=...
 It needs a copy that Uplay or Steam has checked: while P0003, P0004 or P0005 is on in `fc4_enhanced.ini`, online play is
 off, and the log says so.
 
-Without the file, or with anything in it that can't be used, every function does what the original does. With it the login
+Without the file, or with anything in it that can't be used (no key, for one, which the log says), every function does what the original does. With it the login
 leaves out ubiservices, RendezVous goes to that address, and the login is the library's own `Login_V2`. Friends'
 synchronisation is left out because it needs ubiservices. Whatever else needs ubiservices (news, files) finds
 no connection, and the menus get by without. The replaced Uplay loader has to answer the friends' and party's lists with an
@@ -308,7 +327,7 @@ overlay. The consoles' way is still in the library, and that is what our server 
 - `tests/differential/run.py --module rdv_wire`: the wire format in `src/` against the original.
 - `tests/enhanced/test_online.py`, `test_friends.py`: each patched function, with and without the file.
 - `tests/online/run.py`: two original clients in the emulator, with the patches, and the real server process: refused
-  logins, a private match from start to end, another access key. The menus, the playlists and the links between
+  logins, a private match from start to end, another access key, another server's key, and that nothing readable is sent. The menus, the playlists and the links between
   players are above what runs here; they were played, by hand.
 - `tests/online/nat.py`: the way from player to player, behind real address translation (needs root on Linux).
 - `cd server && cargo test`: rules, sockets, and nonsense for every parser.
@@ -323,7 +342,7 @@ a search. The addresses of the patched functions are the prototype's alone.
 
 1. Two PCs with Windows in two homes.
 2. Joining from inside a campaign of one's own.
-3. A login that shows nothing to who reads along (a proof instead of the password).
-4. Logging in again when the connection to the server is lost. (Twice in play a client was dropped after a minute of silence, which `fc4-server` now logs
+3. Sealing what the games send each other.
+4. Logging in again when the connection to the server is lost: B0264, the game has to be started again. (Twice in play a client was dropped after a minute of silence, which `fc4-server` now logs
    as `is gone: Silent`; a match of 33 minutes had none. Freezing the test machine for 70 s gives the same, and is the likely, unproven cause.)
 5. Stats and stored profiles, message of the day, leaderboards.
