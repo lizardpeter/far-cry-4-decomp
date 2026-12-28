@@ -103,3 +103,4 @@ P0167	181480740 CXGame::Run	feature	B0110	The game is updated a fixed number of 
 P0168	181480740 CXGame::Run	feature		Models, skeletons, cameras and the times of the shaders are drawn between their values at the last two ticks; the game keeps its own.	tests/enhanced/test_ticks.py
 P0169	180237AC0 LodTransition::BeginFrame, CPostFxMotionBlurRenderer::CreateParametersProvider_Apply (180295100)	feature		With ticks, models dissolve between their levels of detail, and motion blur counts, by the time between drawn frames, not by a tick.	tests/enhanced/test_ticks.py
 P0170	18028F280 CDuniaSimulationRenderData::GetVisibilityInfo	feature		With ticks, a tree is in view if one of the last two drawn frames showed it, not one of the last two updates.	tests/enhanced/test_ticks.py
+P0171	1809D12D0 CMissionManager::Cleanup	bugfix	B0263	When all missions are deleted, HackManager forgets the one it follows, and listens to the next manager.	tests/enhanced/test_missions.py

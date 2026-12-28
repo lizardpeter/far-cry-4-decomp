@@ -32,7 +32,7 @@ bool CXGame::Run(bool& bRelaunch) {
         step(Callback(&s_frame, &FrameSteps::Begin));
         step(Callback(GetInstance(), &CXGame::SimpleProcessMessages));
         finish();
-        for (int i = 0; i < s_frame.due; ++i) {
+        for (int i = 0; i < s_frame.due && (i == 0 || CheckResumeUpdate()); ++i) {
             if (s_frame.hasTicks)
                 step(Callback(&s_frame, &FrameSteps::BeginTick));
             step(Callback(GetInstance(), &CXGame::PreUpdateEngine));

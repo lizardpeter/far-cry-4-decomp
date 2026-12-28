@@ -414,11 +414,18 @@ def loop(call):
     names = {v[0]: n for n, v in m.vas.items() if "@CXGame@@" in n or "@CEngine@@" in n}
     game = {}
 
+    left = [0, 99]  # ticks of this frame that are still to come, and those until the game is to quit
+
     def resume(r):
+        if left[0]:
+            left[0] -= 1
+            left[1] -= 1
+            return int(left[1] > 0)
         if not frames:
             return 0
         due, has = frames.pop(0)
         m.write(m.recon.exports["s_frame"], struct.pack("<iB", due, has))
+        left[0] = max(due - 1, 0)
         return 1
 
     def step(r):
@@ -448,6 +455,12 @@ def loop(call):
     tick = f"BeginTick | {update} EndTick | done"
     want = " ".join([begin, update, "done", end, begin, "Show |", end, begin, tick, tick, tick, "Show |", end])
     assert got == want, f"{got}\n instead of\n{want}"
+    # told to quit in the second of five ticks: no third
+    steps.clear()
+    frames.append((5, 1))
+    left[:] = [0, 2]
+    m.call(m.recon.exports[RUN], [game, w.alloc(8)], "bool")
+    assert sum(x[0] == "BeginTick" for x in steps if x != "|" and x != "done") == 2, steps
 
 
 # --- what counts drawn frames
