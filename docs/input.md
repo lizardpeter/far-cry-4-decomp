@@ -5,7 +5,8 @@ build's. What happens to the angles afterwards is the camera's part: beautifier,
 
 ## The path
 
-Everything runs on the engine thread, once a frame.
+Everything runs on the engine thread, once a frame; with the fixed tick once a tick, which sees the input up to its own end
+([fixed-tick.md](fixed-tick.md)).
 
 | # | Address | Function | What it does to a mouse count |
 |---|---|---|---|

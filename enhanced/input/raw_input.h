@@ -31,6 +31,16 @@ struct GameMotion {
 GameMotion GetGameMotion();
 void SetGameMotion(const GameMotion& motion);  // for that function only; the game's thread
 
+// --- what the simulation has seen
+// A tick of a fixed length stands for a time of its own, and sees what had happened by the end of that and no more. Without
+// ticks everything that has come is seen. For the game's thread: CTimer::Update says up to when, then the devices ask.
+constexpr long long EVERYTHING = 0x7FFFFFFFFFFFFFFF;
+void SeeUntil(long long time);
+Motion GetSeenMotion();
+long long GetSeenWheel();
+long long GetSeenEventCount();
+unsigned int GetSeenChanges(unsigned int code);
+
 // Where the events start that came since SetGameMotion before the last one: a press that the simulation sees for the first
 // time in this frame is not older. The game's thread.
 long long GetFirstEventOfFrame();
@@ -56,7 +66,7 @@ struct Switch {
     }
 };
 
-void ReadKeyboard(Switch* history, unsigned char* keys); // all 256 scan codes
+void ReadKeyboard(Switch* history, unsigned char* keys);  // all 256 scan codes, as seen
 
 // Keys whose release was missed (on the lock screen, for one) are released. Call it when the game gets its focus back.
 void Resync();
@@ -72,4 +82,5 @@ struct Event {
 enum { WHEEL = CODE_COUNT, EVENT_CAPACITY = 1024 };
 long long GetEventCount();                    // since the start; the newest is number GetEventCount() - 1
 bool GetEvent(long long number, Event& out);  // false if it is one of the last EVENT_CAPACITY no more, or not there yet
+bool GetSeenEvent(long long number, Event& out);  // or not seen yet
 }  // namespace RawInput

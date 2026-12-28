@@ -49,11 +49,11 @@ bool DirectInputMouse::Acquire(HWND window, bool acquireMouse) {
     if (GetForegroundWindow() != GetMasterWindow(window) || !RawInput::Start(RawInput::MOUSE))
         return false;
     RawInput::Resync();
-    s_motion = RawInput::GetMotion();
-    s_wheel = RawInput::GetWheel();
+    s_motion = RawInput::GetSeenMotion();
+    s_wheel = RawInput::GetSeenWheel();
     s_wasWheelTurned = false;
     for (uint32 b = 0; b < sizeof(s_buttons) / sizeof(s_buttons[0]); ++b)
-        s_buttons[b].seen = RawInput::GetChanges(RawInput::BUTTON_LEFT + b);
+        s_buttons[b].seen = RawInput::GetSeenChanges(RawInput::BUTTON_LEFT + b);
     RawInput::SetGameMotion({s_motion, true});
     ForgetInputMoments();
     EnhancedReflexMarker(kReflexInputSample);
@@ -111,7 +111,7 @@ long DirectInputMouse::UpdateDeviceState(uint32 frame) {
     }
 
     NoteInputMoments();
-    RawInput::Motion motion = RawInput::GetMotion();
+    RawInput::Motion motion = RawInput::GetSeenMotion();
     state.lX = Take(s_motion.x, motion.x);
     state.lY = Take(s_motion.y, motion.y);
     s_motion.time = motion.time;
@@ -120,7 +120,7 @@ long DirectInputMouse::UpdateDeviceState(uint32 frame) {
 
     // Whole notches: fine wheels report parts of one, which no binding would react to. Between two turns the wheel rests
     // for a frame, so that a binding for a press gets each.
-    long long turn = RawInput::GetWheel() - s_wheel;
+    long long turn = RawInput::GetSeenWheel() - s_wheel;
     if (s_wasWheelTurned)
         turn = 0;
     state.lZ = static_cast<long>(turn / WHEEL_NOTCH * WHEEL_NOTCH);
@@ -130,7 +130,7 @@ long DirectInputMouse::UpdateDeviceState(uint32 frame) {
     // Bindings mean the primary button, wherever Windows' settings put it.
     uint32 swapped = GetSystemMetrics(SM_SWAPBUTTON) ? 1 : 0;
     for (uint32 b = 0; b < sizeof(s_buttons) / sizeof(s_buttons[0]); ++b)
-        if (s_buttons[b].Next(RawInput::GetChanges(RawInput::BUTTON_LEFT + b)))
+        if (s_buttons[b].Next(RawInput::GetSeenChanges(RawInput::BUTTON_LEFT + b)))
             state.rgbButtons[b < 2 ? b ^ swapped : b] = 0x80;
     return 0;
 }

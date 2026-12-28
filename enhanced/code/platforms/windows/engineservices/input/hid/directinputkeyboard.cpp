@@ -37,7 +37,7 @@ bool DirectInputKeyboard::Acquire(HWND window, bool) {
         return false;
     RawInput::Resync();
     for (uint32 key = 0; key < 256; ++key)
-        s_keys[key].seen = RawInput::GetChanges(key);
+        s_keys[key].seen = RawInput::GetSeenChanges(key);
     ForgetInputMoments();
     s_window = window;
     m_isAcquired = true;

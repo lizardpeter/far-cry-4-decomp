@@ -11,6 +11,7 @@ movement that arrived since the simulation read the mouse. The input comes from 
 | Mouse read, `CInput::Update` 180099FD0 | engine | the counts "taken" |
 | Pawns, physics, animation; then the camera, `CCameraPawnComponent::Update` 180871E30 | engine | **P0050** notes the camera, the counts taken and the turn for a count |
 | Particles, sound, post effects; wait for the render thread's last frame, 18031D600 | engine | |
+| With the fixed tick, the camera is put between two ticks, and the counts it stands for with it ([fixed-tick.md](fixed-tick.md)) | engine | |
 | `CSceneObjectManager::Synchronize` 1801C2B00, render thread idle | engine | **P0051** hands the note over |
 | `RenderLooped_Threaded` 18030B4C0: wait for the GPU (1803EBC10), command queues, uploads | render | |
 | `CHighLevelViewInfo::Initialize` 1802A4C60 → `UpdateViewportPrivateData` 18029A720 → `InitializeControlCameraV2` 180292130 | render | **P0052** reads the counts again and turns the view |

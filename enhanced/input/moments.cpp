@@ -16,10 +16,10 @@ static _XINPUT_GAMEPAD s_shownPad;
 static bool s_isShowing;
 
 void ForgetInputMoments() {
-    s_past.nextEvent = RawInput::GetEventCount();
+    s_past.nextEvent = RawInput::GetSeenEventCount();
     s_past.count = 0;
     for (unsigned int code = 0; code < RawInput::CODE_COUNT; ++code)
-        s_past.isDown[code] = RawInput::GetChanges(code) & 1;
+        s_past.isDown[code] = RawInput::GetSeenChanges(code) & 1;
 }
 
 static void Apply(const InputMoment& moment, bool* isDown, _XINPUT_GAMEPAD& pad) {
@@ -47,7 +47,7 @@ void NoteInputMoments() {
         Apply(s_past.moments[i], s_past.isDown, s_past.pad);
     s_past.count = 0;
 
-    const long long events = RawInput::GetEventCount(), pads = PadThread::GetSampleCount();
+    const long long events = RawInput::GetSeenEventCount(), pads = PadThread::GetSampleCount();
     if (events - s_past.nextEvent >= RawInput::EVENT_CAPACITY)
         return ForgetInputMoments();
     if (pads - s_past.nextPad >= PadThread::SAMPLE_CAPACITY)

@@ -2,7 +2,8 @@
 
 What the enhanced build does so that the game runs at any frame rate, exactly timed, and plays the same at each. The
 order of a frame and its threads are in [frame-loop.md](frame-loop.md). The numbers here are from the emulator: the
-replaced functions run on made-up clocks, timers and objects. The game runs with all of it ([boot.md](boot.md)), but
+replaced functions run on made-up clocks, timers and objects. With the fixed tick ([fixed-tick.md](fixed-tick.md)), "frame" below means a tick
+wherever the game is updated. The game runs with all of it ([boot.md](boot.md)), but
 nothing has been measured there.
 
 ## Clock (P0030)
@@ -98,6 +99,9 @@ that of 1/60 s steps. A jump of 1 m, begun at 4 m/s straight on and steered to t
 On the ground the share is 95% a step, which loses less than 1 ms of the way at any rate. That is left.
 
 ## Physics: why not a fixed step
+
+This is about a step for the physics alone, and holds with `tick_rate=0`. The fixed tick is one for the whole game, and blends everything
+that moves: [fixed-tick.md](fixed-tick.md).
 
 A fixed 1/60 s step with interpolation would give the same solver steps at every frame rate. But only the vehicle the player
 drives is interpolated. Characters, the player's own among them, objects and ragdolls are drawn where the last step left

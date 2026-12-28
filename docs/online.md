@@ -170,7 +170,8 @@ completed by script and `coop allow` was used; that the menu's own entries work 
 - The search asks for the playlist -8 and the same version. From the main menu it asks for a session that is not in progress, which a campaign never is:
   our server leaves that property out for co-op. It also leaves out sessions the searcher is in, whose ping nobody answers (10 s lost).
 - A guest joining from a campaign of their own got "Cannot connect to the game session", twice, after the host had let them in; from the
-  main menu it works. The cause is **unknown**.
+  main menu it works. The cause is **unknown**. Another time that guest crashed: a mission of the campaign it left was still in use (B0263, P0171).
+  With that fixed it joined from there, the one time it was tried since.
 - Then the host restarts its world and both load it, in the steps of `CNetGameCtrlStateMachine`. The original can hang there (B0255, P0132).
 
 ## Between the players

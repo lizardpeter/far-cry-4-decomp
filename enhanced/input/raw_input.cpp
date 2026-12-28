@@ -87,6 +87,9 @@ static long long s_wheel;
 static unsigned int s_changes[CODE_COUNT];
 static Event s_events[EVENT_CAPACITY];
 static long long s_eventCount;
+enum { MOVE_CAPACITY = 4096 };  // half a second of 8,000 reports
+static Motion s_moves[MOVE_CAPACITY];  // s_motion's last values, by their number
+static long long s_moveCount;
 
 template <class T> static T Load(const T& from) { return __atomic_load_n(&from, __ATOMIC_ACQUIRE); }
 template <class T> static void Store(T& to, T value) { __atomic_store_n(&to, value, __ATOMIC_RELEASE); }
@@ -114,11 +117,75 @@ Motion GetMotion() { return LoadMotion(s_motion); }
 long long GetWheel() { return Load(s_wheel); }
 unsigned int GetChanges(unsigned int code) { return code < CODE_COUNT ? Load(s_changes[code]) : 0; }
 
-void ReadKeyboard(Switch* history, unsigned char* keys) {
-    AdvanceKeys(history, s_changes, keys);
+long long GetEventCount() { return Load(s_eventCount); }
+
+// --- up to a moment. All of it the game's thread's.
+static struct {
+    bool isLimited;
+    Motion motion;
+    long long moves, events, wheel;  // so many of each
+    unsigned int changes[CODE_COUNT];
+} s_seen;
+
+// All there is
+static void SeeEvents() {
+    do {
+        s_seen.events = GetEventCount();
+        s_seen.wheel = GetWheel();
+        for (unsigned int code = 0; code < CODE_COUNT; ++code)
+            s_seen.changes[code] = GetChanges(code);
+    } while (s_seen.events != GetEventCount());
+}
+static void SeeMotion() {
+    s_seen.moves = Load(s_moveCount);
+    s_seen.motion = GetMotion();
 }
 
-long long GetEventCount() { return Load(s_eventCount); }
+void SeeUntil(long long time) {
+    const bool wasLimited = s_seen.isLimited;
+    s_seen.isLimited = time != EVERYTHING;
+    if (!s_seen.isLimited)
+        return;
+    if (!wasLimited) {
+        SeeEvents();
+        SeeMotion();
+        return;
+    }
+    const long long moves = Load(s_moveCount);
+    if (moves - s_seen.moves >= MOVE_CAPACITY / 2) {
+        SeeMotion();
+    } else {
+        for (; s_seen.moves < moves; ++s_seen.moves) {
+            const Motion& next = s_moves[s_seen.moves % MOVE_CAPACITY];  // half the ring away from the writer
+            if (next.time > time)
+                break;
+            s_seen.motion = next;
+        }
+    }
+    const long long events = GetEventCount();
+    for (Event event; s_seen.events < events; ++s_seen.events) {
+        if (!GetEvent(s_seen.events, event))
+            return SeeEvents();
+        if (event.time > time)
+            break;
+        if (event.code == WHEEL)
+            s_seen.wheel += event.wheel;
+        else if ((s_seen.changes[event.code] & 1) != (event.isDown ? 1u : 0u))
+            ++s_seen.changes[event.code];
+    }
+}
+
+Motion GetSeenMotion() { return s_seen.isLimited ? s_seen.motion : GetMotion(); }
+long long GetSeenWheel() { return s_seen.isLimited ? s_seen.wheel : GetWheel(); }
+long long GetSeenEventCount() { return s_seen.isLimited ? s_seen.events : GetEventCount(); }
+unsigned int GetSeenChanges(unsigned int code) {
+    return !s_seen.isLimited ? GetChanges(code) : code < CODE_COUNT ? s_seen.changes[code] : 0;
+}
+bool GetSeenEvent(long long number, Event& out) { return number < GetSeenEventCount() && GetEvent(number, out); }
+
+void ReadKeyboard(Switch* history, unsigned char* keys) {
+    AdvanceKeys(history, s_seen.isLimited ? s_seen.changes : s_changes, keys);
+}
 
 GameMotion GetGameMotion() {
     bool isTaking = Load(s_isTaking);  // first: once it is set, `taken` is of the same turn
@@ -128,7 +195,7 @@ void SetGameMotion(const GameMotion& motion) {
     StoreMotion(s_taken, motion.taken);
     Store(s_isTaking, motion.isTaking);
     s_firstEvent = s_nextFirstEvent;
-    s_nextFirstEvent = GetEventCount();
+    s_nextFirstEvent = GetSeenEventCount();
 }
 long long GetFirstEventOfFrame() { return s_firstEvent; }
 
@@ -247,8 +314,12 @@ void Process(const RAWINPUT* input, unsigned int count, long long time, bool has
             Store(s_wheel, s_wheel + turn);
         }
     }
-    if (dx | dy)
-        StoreMotion(s_motion, {x0 + dx, y0 + dy, time});
+    if (dx | dy) {
+        const Motion motion = {x0 + dx, y0 + dy, time};
+        StoreMotion(s_motion, motion);
+        s_moves[s_moveCount % MOVE_CAPACITY] = motion;
+        Store(s_moveCount, s_moveCount + 1);
+    }
 }
 
 static long long Now() {

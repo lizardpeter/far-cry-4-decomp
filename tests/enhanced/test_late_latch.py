@@ -308,7 +308,7 @@ def note(call, offset=(0, 0, 0), players=True, first=True, enabled=True, look_at
             w.write(s.camera + 0xE0, w.vector([bytes(8)]))
         m.call(f.ours(UPDATE), [s.camera, ("f", 0.125), 0], "void")
         at = f.ours("s_noted")
-        return (m.u64(at), struct.unpack("<3f", m.read(at + 8, 12)), struct.unpack("<2q", m.read(at + 24, 16)),
+        return (m.u64(at), struct.unpack("<3f", m.read(at + 8, 12)), struct.unpack("<2d", m.read(at + 24, 16)),
                 struct.unpack("<6f", m.read(at + 40, 24)))
 
 

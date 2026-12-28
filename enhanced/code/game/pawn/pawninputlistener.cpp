@@ -188,7 +188,7 @@ void NoteTriggerPress() {
     unsigned int wanted = s_trigger ? s_trigger : primary;
     RawInput::Event event, press = {};
     unsigned int presses = 0;
-    for (long long i = RawInput::GetFirstEventOfFrame(); RawInput::GetEvent(i, event); ++i) {
+    for (long long i = RawInput::GetFirstEventOfFrame(); RawInput::GetSeenEvent(i, event); ++i) {
         if (!event.isDown || (presses && event.code == press.code))
             continue;
         ++presses;
@@ -207,7 +207,7 @@ bool GetTriggerShare(bool isDown, float& share) {
         return true;
     RawInput::Event event;
     bool isKnown = false;
-    for (long long i = RawInput::GetFirstEventOfFrame(); RawInput::GetEvent(i, event); ++i) {
+    for (long long i = RawInput::GetFirstEventOfFrame(); RawInput::GetSeenEvent(i, event); ++i) {
         if (event.code != s_trigger || event.isDown != isDown || !s_trigger)
             continue;
         share = GetShareOfFrame(event.time);
