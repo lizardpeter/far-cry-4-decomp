@@ -24,9 +24,12 @@ real Ubisoft server.
 | More than two players | **not tested** |
 | Players in different homes, behind routers, without a VPN or any setting | works (played: Outpost on Cash Crop, each game behind a router of its own, both with the same private address). Directly; through the server where the routers don't allow it, and when the direct way breaks during a round |
 | The game on Windows itself | **not tested**, only under Wine |
-| Logging in again after the connection to the server was lost | works (played) with P0176 and P0177, for both of two games: lost in the menu, three times in a row, once with the server away for minutes. PLAYED_IN_MATCH |
+| Logging in again after the connection to the server was lost | works (played) with P0176 and P0177, for both of two games: lost in the menu, three times in a row, once with the server away for minutes. Lost in a match: both leave it, get the message, and were logged in again 23 s later |
 | Co-op in the campaign | works (played): one invites, the other accepts on the start menu, both are in the same house and see each other move. No mission was played together. The invitation was sent with the command `invite`, and the guest's progress was faked, see [below](#friends-and-invitations) |
 | Stats, profile storage, news and message of the day, leaderboards, map sharing | not in the server: answered with "not implemented", which the match above got by with |
+
+With the players' packets sealed (played, once, on Outpost, each game behind a router of its own): lobby, both rounds up to the middle of the second, directly between the two. Of 13,577
+datagrams recorded on the way nothing was readable; the longest was 1395 bytes.
 
 The match was played with a build that differs from the repository's in two things: the rule that online play is off while
 P0003, P0004 or P0005 is on was lifted, and each copy had an account id of its own from the replaced Uplay loader. Neither
