@@ -24,7 +24,7 @@ real Ubisoft server.
 | More than two players | **not tested** |
 | Players in different homes, behind routers, without a VPN or any setting | works (played: Outpost on Cash Crop, each game behind a router of its own, both with the same private address). Directly; through the server where the routers don't allow it, and when the direct way breaks during a round |
 | The game on Windows itself | **not tested**, only under Wine |
-| Logging in again after the server was restarted | doesn't happen: the game has to be started again (played) |
+| Logging in again after the connection to the server was lost | works (played) with P0176 and P0177, for both of two games: lost in the menu, three times in a row, once with the server away for minutes. PLAYED_IN_MATCH |
 | Co-op in the campaign | works (played): one invites, the other accepts on the start menu, both are in the same house and see each other move. No mission was played together. The invitation was sent with the command `invite`, and the guest's progress was faked, see [below](#friends-and-invitations) |
 | Stats, profile storage, news and message of the day, leaderboards, map sharing | not in the server: answered with "not implemented", which the match above got by with |
 
@@ -356,7 +356,6 @@ a search. The addresses of the patched functions are the prototype's alone.
 
 1. Two PCs with Windows in two homes.
 2. Joining from inside a campaign of one's own.
-3. Sealing what the games send each other.
-4. Logging in again when the connection to the server is lost: B0264, the game has to be started again. (Twice in play a client was dropped after a minute of silence, which `fc4-server` now logs
-   as `is gone: Silent`; a match of 33 minutes had none. Freezing the test machine for 70 s gives the same, and is the likely, unproven cause.)
-5. Stats and stored profiles, message of the day, leaderboards.
+3. Staying in a match when the connection to the server is lost: the packets between the players go on, but the game leaves the match. (Twice in play a client was dropped after a minute of
+   silence, which `fc4-server` now logs as `is gone: Silent`; a match of 33 minutes had none. Freezing the test machine for 70 s gives the same, and is the likely, unproven cause.)
+4. Stats and stored profiles, message of the day, leaderboards.
