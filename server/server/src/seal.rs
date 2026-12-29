@@ -19,8 +19,9 @@ const TAG: usize = 16;
 /// What sealing adds to a datagram.
 pub const MORE: usize = HEAD + TAG;
 
-const MOST_SESSIONS: usize = 2048;
-const MOST_FROM_ONE_ADDRESS: usize = 64;
+/// A game has two: one for the calls, one for the way to the other players.
+const MOST_SESSIONS: usize = 4096;
+const MOST_FROM_ONE_ADDRESS: usize = 128;
 /// A session that nothing has come through yet, and one that has been silent. A connection is given up after 60 s of silence.
 const TIME_TO_START: Duration = Duration::from_secs(10);
 const SILENCE: Duration = Duration::from_secs(90);

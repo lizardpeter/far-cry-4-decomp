@@ -4,8 +4,12 @@
 // Every game has an address of its own making in 240.0.0.0/4, which no real network uses. The game knows only those. What
 // it sends to one goes straight to the other player's router as soon as a way is found, and until then, or if there is
 // none, through our server. The server tells two games where the other is; both send at once, which opens both routers.
+//
+// Nobody on the way can read or change any of it: what is said to the server goes through a Seal, and what goes to another
+// player through a PairSeal, which the server can't open either when it passes a packet on (seal.h).
 // The messages are described in docs/online.md, "From player to player"; server/server/src/tunnel.rs is the other end.
 #pragma once
+#include "online/seal.h"
 
 namespace fc4online {
 
@@ -24,13 +28,15 @@ struct Endpoint {  // host byte order
 };
 
 typedef void (*SendPacket)(void* context, Endpoint to, const void* data, int size);
+typedef bool (*RandomBytes)(void* out, int size);
 
 const int kLongest = 1500;  // of the game's packets; Storm's are shorter
 
 class Paths {
 public:
-    void Start(u32 own, u64 secret, SendPacket send, void* context);
-    void SetServer(Endpoint server) { m_server = server; m_nextHello = 0; }
+    /// False if there are no random bytes for the keys; then nothing is ever sent.
+    bool Start(u32 own, RandomBytes random, SendPacket send, void* context);
+    void SetServer(Endpoint server, const Key& key);
     void SetLocal(Endpoint local) { m_local = local; }
 
     u32 Own() const { return m_own; }
@@ -48,35 +54,58 @@ public:
     bool News(u32 now, u32* peer, bool* direct);
 
 private:
-    enum { kPeers = 32, kCandidates = 4 };
+    enum { kPeers = 64, kCandidates = 4, kHeld = 8 };
+    // An entry stays when the peer is gone, asleep: with the same keys again no number may come twice, neither sent nor taken.
     struct Peer {
         u32 address;  // 0: free
-        u64 key;      // 0: the server hasn't introduced us
+        bool known;   // the server has introduced us, so there are keys
+        bool heard;   // something came that only the peer can have sent
+        Key key;      // its public one
+        PairSeal seal;
+        u64 sent;     // the number of the next packet
         Endpoint candidates[kCandidates];
         int count;
         Endpoint path;                // where to send to
         bool hasPath;
-        Endpoint heard[kCandidates];  // where the peer's own packets may come from: it has shown the key from there
-        int heardNext;
         u32 confirmed;                // the last answer on `path`
         u32 introduced, used;         // when the server named it; when either side last sent
         u32 nextCall, nextProbe;
         u8 told;                      // for News: 0 nothing yet, 1 through the server, 2 direct
     };
 
+    struct Held {  // a packet to a player who hasn't been introduced yet
+        u32 peer;     // 0: free
+        u32 at;
+        u16 size;
+        u8 data[kLongest];
+    };
+
     Peer* Find(u32 address);
     Peer* Get(u32 address, u32 now);
+    void Wake(Peer& p, u32 now);
     bool Works(const Peer& p, u32 now) const;
     void AddCandidate(Peer& p, Endpoint e);
+    void NewSeal(u32 now);
+    void ToServer(const u8* data, int size);
+    void Hello(u32 now);
+    void FromServer(const u8* data, int size, u32 now);
     void Call(Peer& p, u32 now);
     void Probe(Peer& p, Endpoint to, u8 kind, u32 stamp);
+    void SendNow(Peer& p, const u8* data, int size, u32 now);
     void Out(Endpoint to, const void* data, int size) { m_send(m_context, to, data, size); }
 
     Peer m_peers[kPeers];
+    Held m_held[kHeld];
+    int m_heldNext;
     Endpoint m_server, m_local;
-    u32 m_own, m_nextHello, m_welcomed, m_started;
-    bool m_answers;  // the server has answered the hello
+    Seal m_seal;           // to the server
+    Key m_serverKey, m_private, m_public;
+    u64 m_mostSent;        // by entries that others have taken over
+    u32 m_own, m_nextHello, m_welcomed;
+    int m_unanswered;      // how many hellos in this seal
+    bool m_ready;          // there are keys
     u64 m_secret;
+    RandomBytes m_random;
     SendPacket m_send;
     void* m_context;
 };

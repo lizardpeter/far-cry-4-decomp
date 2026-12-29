@@ -83,6 +83,22 @@ bool Decrypt(const unsigned char* key, uint64 number, const unsigned char* more,
 }
 }  // namespace
 
+bool Window::IsNew(uint64 number) const {
+    const uint64 at = number + 1, behind = m_newest - at;
+    return at && (at > m_newest || (behind < 64 && !(m_seen >> behind & 1)));
+}
+
+void Window::Take(uint64 number) {
+    const uint64 at = number + 1;
+    if (at > m_newest) {
+        const uint64 ahead = at - m_newest;
+        m_seen = ahead < 64 ? m_seen << ahead | 1 : 1;
+        m_newest = at;
+    } else {
+        m_seen |= 1ull << (m_newest - at);
+    }
+}
+
 void Seal::Start(const Key& server, const Key& random) {
     crypto_wipe(this, sizeof(*this));
     Copy(m_ephemeral, random, 32);
@@ -160,25 +176,56 @@ int Seal::Take(unsigned char* data, int size) {
         return 0;
     uint64 number;
     Copy(&number, data + 9, 8);
-    // numbers start at 1 in here, so that m_newest 0 is "none yet"
-    const uint64 at = number + 1;
-    if (!at)
-        return 0;
-    const uint64 behind = m_newest - at;
-    if (at <= m_newest && (behind >= 64 || (m_window >> behind & 1)))
+    if (!m_window.IsNew(number))
         return 0;
     unsigned char plain[kLongestPlain];
     const int left = size - kSealedMore;
     if (!Decrypt(m_receive, number, nullptr, 0, data + 17, left + kTag, plain))
         return 0;
-    if (at > m_newest) {
-        const uint64 ahead = at - m_newest;
-        m_window = ahead < 64 ? m_window << ahead | 1 : 1;
-        m_newest = at;
-    } else {
-        m_window |= 1ull << behind;
-    }
+    m_window.Take(number);
     Copy(data, plain, left);
     return left;
+}
+
+void PublicKey(Key& out, const Key& secret) { crypto_x25519_public_key(out, secret); }
+
+bool PairSeal::Start(const Key& secret, const Key& own, unsigned int ownAddress, const Key& peer, unsigned int peerAddress) {
+    crypto_wipe(this, sizeof(*this));
+    unsigned char shared[32], keys[kHash], any = 0;
+    crypto_x25519(shared, secret, peer);
+    for (unsigned char byte : shared)
+        any |= byte;
+    const bool first = ownAddress < peerAddress;  // both have to name them in the same order
+    const char label[] = "FC4 player to player 1";
+    crypto_blake2b_ctx c;
+    crypto_blake2b_init(&c, kHash);
+    crypto_blake2b_update(&c, (const unsigned char*)label, sizeof(label));
+    crypto_blake2b_update(&c, shared, 32);
+    crypto_blake2b_update(&c, first ? own : peer, 32);
+    crypto_blake2b_update(&c, first ? peer : own, 32);
+    crypto_blake2b_update(&c, (const unsigned char*)(first ? &ownAddress : &peerAddress), 4);
+    crypto_blake2b_update(&c, (const unsigned char*)(first ? &peerAddress : &ownAddress), 4);
+    crypto_blake2b_final(&c, keys);
+    Copy(m_send, keys + (first ? 0 : 32), 32);
+    Copy(m_receive, keys + (first ? 32 : 0), 32);
+    crypto_wipe(shared, sizeof(shared));
+    crypto_wipe(keys, sizeof(keys));
+    return any != 0;
+}
+
+void PairSeal::Protect(unsigned char kind, uint64 number, const void* data, int size, unsigned char* out) const {
+    Copy(out, &number, 8);
+    Encrypt(m_send, number, &kind, 1, (const unsigned char*)data, size, out + 8);
+}
+
+int PairSeal::Take(unsigned char kind, const unsigned char* data, int size, unsigned char* out) {
+    if (size < kPairMore)
+        return -1;
+    uint64 number;
+    Copy(&number, data, 8);
+    if (!m_window.IsNew(number) || !Decrypt(m_receive, number, &kind, 1, data + 8, size - 8, out))
+        return -1;
+    m_window.Take(number);
+    return size - kPairMore;
 }
 }  // namespace fc4online

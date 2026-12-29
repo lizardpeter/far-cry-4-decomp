@@ -145,7 +145,7 @@ impl Host {
                     let now = Instant::now();
                     if buffer[..n].starts_with(tunnel::MAGIC) {
                         let player = |a| self.services.is_player(a);
-                        for (to, message) in self.tunnel.receive(&buffer[..n], from, player, now) {
+                        if let Some((to, message)) = self.tunnel.relay(&buffer[..n], from, player, now) {
                             let _ = self.socket.send_to(&message, to);
                         }
                         continue;
@@ -154,6 +154,14 @@ impl Host {
                         Taken::Nothing => {}
                         Taken::Answer(answer) => {
                             let _ = self.socket.send_to(&answer, from);
+                        }
+                        Taken::Data(id, data) if data.starts_with(tunnel::MAGIC) => {
+                            let player = |a| self.services.is_player(a);
+                            for (to, message) in self.tunnel.receive_sealed(&data, id, from, player, now) {
+                                if let Some((address, sealed)) = self.seals.protect(to, &message) {
+                                    let _ = self.socket.send_to(&sealed, address);
+                                }
+                            }
                         }
                         Taken::Data(id, data) => {
                             for packet in Packet::decode_all(&data, self.seed) {

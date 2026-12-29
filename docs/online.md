@@ -24,9 +24,12 @@ real Ubisoft server.
 | More than two players | **not tested** |
 | Players in different homes, behind routers, without a VPN or any setting | works (played: Outpost on Cash Crop, each game behind a router of its own, both with the same private address). Directly; through the server where the routers don't allow it, and when the direct way breaks during a round |
 | The game on Windows itself | **not tested**, only under Wine |
-| Logging in again after the server was restarted | doesn't happen: the game has to be started again (played) |
+| Logging in again after the connection to the server was lost | works (played) with P0176 and P0177, for both of two games: lost in the menu, three times in a row, once with the server away for minutes. Lost in a match: both leave it, get the message, and were logged in again 23 s later |
 | Co-op in the campaign | works (played): one invites, the other accepts on the start menu, both are in the same house and see each other move. No mission was played together. The invitation was sent with the command `invite`, and the guest's progress was faked, see [below](#friends-and-invitations) |
 | Stats, profile storage, news and message of the day, leaderboards, map sharing | not in the server: answered with "not implemented", which the match above got by with |
+
+With the players' packets sealed (played, once, on Outpost, each game behind a router of its own): lobby, both rounds up to the middle of the second, directly between the two. Of 13,577
+datagrams recorded on the way nothing was readable; the longest was 1395 bytes.
 
 The match was played with a build that differs from the repository's in two things: the rule that online play is off while
 P0003, P0004 or P0005 is on was lifted, and each copy had an account id of its own from the replaced Uplay loader. Neither
@@ -117,7 +120,7 @@ Monocypher 4 in the game and the `snow` crate in the server; the prologue is `FC
 - The game takes at most 1000 bytes, so the server puts at most 940 in a packet.
 - A new connection of the library (Syn) gets a new session, so a server that was started again is no obstacle.
 - The hook is `rdv::Socket::Send` for what goes out and `UDPTransport::FillPacketQueueFromBuffer` for what came in. The server answers nothing that isn't sealed.
-- **Not sealed:** what the games send each other, directly or through the server (`FC4T`), voice included, and the messages that bring them together.
+- What the games send each other is sealed with keys of their own: "From player to player".
 
 **Connection.** Syn; its acknowledgement with the server's signature; Connect with that signature and the client's own; its
 acknowledgement; then Data. Window 8, up to 20 repeats, a ping after 10 s of silence, given up after 60 s. At most 963 bytes
@@ -221,12 +224,14 @@ Below Storm, in `enhanced/online/paths.cpp` (P0095, P0096). Storm sees one addre
 game draws it at its start from 240.0.0.0/4, which no network uses, signs its packets with it and registers it at the server.
 What goes to such an address, or comes to Storm's main socket, passes through this layer, on the same UDP port 9000.
 
-1. The game says hello to our server every 10 seconds, which keeps its router open for the answers and shows the server where
-   it is seen.
-2. The first packet to a player goes through the server at once, so nothing waits. The game also asks to be introduced: the
-   server tells **both** where the other is, as seen from outside and in its own network, with a key for the two.
+1. The game makes a key pair at its start and never shows the secret half to anybody. It opens a sealed session with our
+   server (the messages `FC4S` above, one session more than the login's) and says hello through it every 10 seconds, with the public half. That keeps its
+   router open for the answers and shows the server where it is seen.
+2. To send to a player it asks to be introduced: the server tells **both** where the other is, as seen from outside and in
+   its own network, and each the other's public key, again sealed. The first packets wait for that answer, at most 8 of them for 2 seconds.
+   From then on they go through the server at once.
 3. Both probe all of these addresses, 5 times a second at first. What goes out opens the own router for the other's probes.
-   The first address that answers with the key is the way from then on.
+   The first address that answers is the way from then on.
 4. A probe a second keeps it open. After 4 seconds without an answer packets go through the server again, and the search goes on.
 
 | Home | Result (`tests/online/nat.py`, Linux' own address translation) |
@@ -235,23 +240,35 @@ What goes to such an address, or comes to Storm's main socket, passes through th
 | A router that uses another port for each destination ("strict", "symmetric", many mobile networks) and an open address | direct |
 | The same and an ordinary router, or two of them | through the server |
 | The server stops during the game | the direct ways stay |
+| The server is started again while it passes packets on | they go on after 9 s in the test; at most about 12 |
 
 Messages start with `FC4T` and a kind, in little endian. `own` and `peer` are game addresses, an endpoint is an address (4) and a port (2).
 
 | Kind | From, to | Then |
 |---|---|---|
-| 1 hello | game, server | own, secret (8), endpoint in its own network |
-| 2 call | game, server | own, secret, peer |
-| 3 relay | game, server | own, peer, sender's port, Storm's packet |
-| 4 welcome | server, game | own |
-| 5 peer | server, game | peer, key (8), endpoint seen, endpoint in its own network |
-| 6 relayed | server, game | peer, sender's port, Storm's packet |
-| 7, 8 probe and its answer | game, game | own, key, time (4) |
-| 9 data | game, game | sender's port, Storm's packet |
+| 1 hello | game, server; in the sealed session | own, secret (8), endpoint in its own network, public key (32) |
+| 2 call | game, server; in the sealed session | own, peer |
+| 3 relay | game, server | own, peer, **sealed**: sender's port, Storm's packet |
+| 4 welcome | server, game; in the sealed session | own |
+| 5 peer | server, game; in the sealed session | peer, endpoint seen, endpoint in its own network, public key |
+| 6 relayed | server, game | peer, **sealed** as it came with 3 |
+| 7, 8 probe and its answer | game, game | own, **sealed**: time (4) |
+| 9 data | game, game | own, **sealed**: sender's port, Storm's packet |
 
-The server (`server/server/src/tunnel.rs`) does this only for addresses that logged in players registered, at most 512 KB a second for each.
-An address belongs to who said hello first, by its secret. A game takes packets only from the server and from addresses that have shown the key. None of
-this is encrypted, and neither is Storm. IPv4 only.
+**Sealed** is the packet's number (8), the text in ChaCha20-Poly1305 and the tag (16); the kind is covered by the tag (3 and 6 count as 9). Two players' keys, one for each direction, come
+from X25519 of one's secret and the other's public key, then BLAKE2b over a label, that result, both public keys and both game addresses (`PairSeal` in
+`enhanced/online/seal.h`). A number is never used twice in a run of the game, also when a player goes and comes back, and is taken once, up to 64 late.
+
+- Who reads along, and who runs the server, sees which game addresses exchange packets, when and how long they are. Neither can read or change them: no voice, no position, no name.
+- A packet counts by who sealed it, not by where it comes from. What was changed, repeated or made up is dropped without an answer.
+- **The server is trusted with one thing:** that the public keys it hands out are the players'. Whoever has taken over the server could give out keys of his
+  own and sit in between. Players don't compare keys with each other.
+- Whoever has the game address of a player can't use it: the address belongs to who said hello first, by its secret, and only as long as somebody is logged in with it.
+- 24 bytes more than unsealed, 35 with the head and the port. Storm itself encrypts nothing.
+- Game and server have to be of the same version: older ones don't understand each other here, and then players don't find each other.
+
+The server (`server/server/src/tunnel.rs`) does all this only for addresses that logged in players registered, and passes on at most 512 KB a second for each. IPv4 only.
+`tests/online/players.py` has two games' ends and the real server talk to each other, and reads, changes, repeats and relabels what they send.
 
 **Other subjects.** Leaderboards and stats go to RendezVous. Friends and messages come from Uplay and ubiservices. News is
 ubiservices'. Shared maps are found and rated in UserStorage and fetched by HTTP; `DownloadCustomMapFromHostEnabled` says a host can
@@ -342,7 +359,6 @@ a search. The addresses of the patched functions are the prototype's alone.
 
 1. Two PCs with Windows in two homes.
 2. Joining from inside a campaign of one's own.
-3. Sealing what the games send each other.
-4. Logging in again when the connection to the server is lost: B0264, the game has to be started again. (Twice in play a client was dropped after a minute of silence, which `fc4-server` now logs
-   as `is gone: Silent`; a match of 33 minutes had none. Freezing the test machine for 70 s gives the same, and is the likely, unproven cause.)
-5. Stats and stored profiles, message of the day, leaderboards.
+3. Staying in a match when the connection to the server is lost: the packets between the players go on, but the game leaves the match. (Twice in play a client was dropped after a minute of
+   silence, which `fc4-server` now logs as `is gone: Silent`; a match of 33 minutes had none. Freezing the test machine for 70 s gives the same, and is the likely, unproven cause.)
+4. Stats and stored profiles, message of the day, leaderboards.
