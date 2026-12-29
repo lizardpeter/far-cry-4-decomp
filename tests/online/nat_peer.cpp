@@ -1,6 +1,6 @@
 // A game without the game: enhanced/online/paths.cpp over a Linux socket. Sends its peer 50 numbered packets a second and
 // prints what came from there. For nat.py.
-//     nat_peer <own number> <server> <seconds> <peer's number>...
+//     nat_peer <own number> <server> <the server's private key> <seconds> <peer's number>...
 #include "online/paths.h"
 #include <arpa/inet.h>
 #include <cstdio>
@@ -8,6 +8,7 @@
 #include <cstring>
 #include <ctime>
 #include <fcntl.h>
+#include <sys/random.h>
 #include <sys/socket.h>
 #include <unistd.h>
 using namespace fc4online;
@@ -33,7 +34,7 @@ static u32 Now() {
 int main(int argc, char** argv) {
     u32 own = kGameAddresses + atoi(argv[1]), start = Now(), next = start + 500;
     Endpoint server = {ntohl(inet_addr(argv[2])), 21000};
-    int peers = argc - 4;
+    int peers = argc - 5;
     g_socket = socket(AF_INET, SOCK_DGRAM, 0);
     sockaddr_in a = To({0, 9000});
     if (bind(g_socket, (sockaddr*)&a, sizeof a))
@@ -45,11 +46,16 @@ int main(int argc, char** argv) {
     connect(probe, (sockaddr*)&a, sizeof a);
     getsockname(probe, (sockaddr*)&a, &length);
     static Paths paths;
-    paths.Start(own, 1000 + own, Send, nullptr);
+    Key secret, key;
+    for (int i = 0; i < 32; ++i)
+        sscanf(argv[3] + 2 * i, "%2hhx", &secret[i]);
+    PublicKey(key, secret);
+    if (!paths.Start(own, [](void* out, int size) { return getrandom(out, size, 0) == size; }, Send, nullptr))
+        return 1;
     paths.SetLocal({ntohl(a.sin_addr.s_addr), 9000});
-    paths.SetServer(server);
+    paths.SetServer(server, key);
     u32 sent = 0, got[32] = {}, wrong = 0, last = 0, gap = 0;
-    while (Now() - start < (u32)atoi(argv[3]) * 1000) {
+    while (Now() - start < (u32)atoi(argv[4]) * 1000) {
         u32 now = Now();
         paths.Tick(now);
         if ((int)(now - next) >= 0) {
@@ -58,7 +64,7 @@ int main(int argc, char** argv) {
             u8 packet[1200];
             memset(packet, (int)own, sizeof packet);
             for (int i = 0; i < peers; ++i)
-                paths.Send(kGameAddresses + atoi(argv[4 + i]), packet, 300 + sent % 900, now);
+                paths.Send(kGameAddresses + atoi(argv[5 + i]), packet, 300 + sent % 900, now);
         }
         u8 packet[2048];
         a = {};
@@ -74,7 +80,7 @@ int main(int argc, char** argv) {
             continue;
         bool right = false;
         for (int i = 0; i < peers; ++i)
-            if (sender.address == kGameAddresses + atoi(argv[4 + i]) && packet[0] == (u8)sender.address && packet[n - 1] == packet[0]) {
+            if (sender.address == kGameAddresses + atoi(argv[5 + i]) && packet[0] == (u8)sender.address && packet[n - 1] == packet[0]) {
                 ++got[i];
                 right = true;
             }
@@ -85,7 +91,7 @@ int main(int argc, char** argv) {
     }
     for (int i = 0; i < peers; ++i) {
         Endpoint way = {};
-        bool direct = paths.Direct(kGameAddresses + atoi(argv[4 + i]), Now(), &way);
+        bool direct = paths.Direct(kGameAddresses + atoi(argv[5 + i]), Now(), &way);
         in_addr in = {htonl(way.address)};
         printf("%s sent %u got %u wrong %u gap %u %s:%u\n", direct ? "direct" : "server", sent, got[i], wrong, gap, inet_ntoa(in), way.port);
     }

@@ -14,7 +14,10 @@ struct LoginStateMachine {  // NS_LoginService::SLoginStateMachine
 struct CFCXLoginService {
     char unknown[0x1B0];
     unsigned char primary;  // the player's controller, 255 without a login
+    char unknown2[0x33];
+    int front_end;  // EFrontEnd: which menu is up
 };
+const int TITLE_SCREEN = -1;
 
 #define LOGIN_SERVICE(ret, name, decorated, ...) \
     extern "C" __declspec(dllimport) ret name(__VA_ARGS__) __asm__(decorated)
@@ -26,4 +29,4 @@ LOGIN_SERVICE(void, SetLoginStatus, "?SetLoginStatusInternal@CFCXLoginService@@Q
 #undef LOGIN_SERVICE
 
 static_assert(__builtin_offsetof(LoginStateMachine, status) == 0x2C && __builtin_offsetof(LoginStateMachine, after_logout) == 0x68 &&
-              __builtin_offsetof(CFCXLoginService, primary) == 0x1B0);
+              __builtin_offsetof(CFCXLoginService, primary) == 0x1B0 && __builtin_offsetof(CFCXLoginService, front_end) == 0x1E4);

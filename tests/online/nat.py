@@ -14,6 +14,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from players import KEY, build
+
 ROOT = Path(__file__).resolve().parents[2]
 SERVER = "203.0.113.1"
 SECONDS = 12
@@ -84,14 +86,14 @@ class World:
         return all_
 
 
-def play(tools, homes, during=None):
+def play(tools, homes, during=None, seconds=SECONDS):
     """Every player with every other; the lines of nat_peer."""
     with World() as world:
         spaces = [p for i, (kind, players) in enumerate(homes) for p in world.home(10 + i, kind, players)]
-        server = subprocess.Popen(["ip", "netns", "exec", world.net, tools / "server", f"{SERVER}:21000"])
+        server = subprocess.Popen(["ip", "netns", "exec", world.net, tools / "server", f"{SERVER}:21000", KEY])
         time.sleep(0.3)
         numbers = list(range(1, len(spaces) + 1))
-        games = [subprocess.Popen(["ip", "netns", "exec", s, tools / "peer", str(n), SERVER, str(SECONDS)]
+        games = [subprocess.Popen(["ip", "netns", "exec", s, tools / "peer", str(n), SERVER, KEY, str(seconds)]
                                   + [str(o) for o in numbers if o != n], stdout=subprocess.PIPE, text=True)
                  for n, s in zip(numbers, spaces)]
         if during:
@@ -120,6 +122,14 @@ def server_dies(world, server):
     server.kill()
 
 
+def server_starts_again(world, server):
+    """It has forgotten everybody. The games notice at their next hello."""
+    time.sleep(3)
+    server.kill()
+    again = subprocess.Popen(server.args)
+    server.kill, server.wait = again.kill, again.wait
+
+
 def way_closes(world, server):
     """Halfway, one router drops what comes directly; the server still gets through."""
     time.sleep(6)
@@ -129,11 +139,9 @@ def way_closes(world, server):
 
 def main():
     tools = Path(tempfile.mkdtemp())
-    compiler = shutil.which("g++") or shutil.which("clang++")
-    sh(f"{compiler} -std=c++17 -O1 -g -Wall -Werror -fsanitize=address,undefined -I{ROOT / 'enhanced'} "
-       f"{ROOT / 'tests/online/nat_peer.cpp'} {ROOT / 'enhanced/online/paths.cpp'} -o {tools / 'peer'}")
-    sh("cargo build --release --example tunnel_only", cwd=ROOT / "server")
-    shutil.copy(ROOT / "server/target/release/examples/tunnel_only", tools / "server")
+    peer, server = build(tools, "nat_peer.cpp")
+    shutil.copy(peer, tools / "peer")
+    shutil.copy(server, tools / "server")
     failed = 0
     failed += check("two homes", play(tools, [("home", 1), ("home", 1)]), "direct")
     failed += check("a home and an open address", play(tools, [("home", 1), ("open", 1)]), "direct")
@@ -143,6 +151,9 @@ def main():
     failed += check("two players in one home", play(tools, [("home", 2)]), "direct")
     failed += check("five players in three homes", play(tools, [("home", 2), ("home", 2), ("open", 1)]), "direct")
     failed += check("the server stops during the game", play(tools, [("home", 1), ("home", 1)], server_dies), "direct")
+    # up to 10 s until the next hello and 2 s until they are sure
+    failed += check("the server starts again and has to pass everything on",
+                    play(tools, [("strict", 1), ("strict", 1)], server_starts_again, 24), "server", 0.4, 13000)
     # everything sent in the seconds until the game notices is lost
     failed += check("the direct way closes", play(tools, [("home", 1), ("home", 1)], way_closes), "server", 0.55, 5500)
     shutil.rmtree(tools)

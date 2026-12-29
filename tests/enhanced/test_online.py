@@ -340,7 +340,7 @@ def punch_changed(call):
     assert call.observed == [("client", 0x5555)] and call.heap[at:at + 8] == struct.pack("<Q", 0x99)
 
 
-# --- P0095, P0096: the packets themselves are the business of enhanced/online/paths.cpp and tests/online/nat.py. Here: what
+# --- P0095, P0096: the packets themselves are the business of enhanced/online/paths.cpp, tests/online/players.py and nat.py. Here: what
 # goes there, and that everything else is the original's.
 MAIN_INIT = ("?Init@CMainSocket@echo@storm@@QEAA?AVEResult@3@PEAVCoreImpl@3@PEAVEchoImplInitParams@23@"
              "PEAVEchoImplStartupParams@23@PEAVSocketStats@3@@Z")
@@ -496,17 +496,14 @@ def main_socket_changed(call):
 
         server = (SERVER_ADDRESS, int(SERVER["server", "port"]))
         [(to, to_port, packet)] = keep()
-        assert (to, to_port, packet[:5]) == (*server, b"FC4T\1"), "the hello, which makes this game known"
-        assert packet[-6:] == bytes([10, 1, 168, 192]) + struct.pack("<H", port), "with the address in its own network"
-        [(to, to_port, packet)] = send(peer)
-        assert (to, to_port) == server, f"sent to {to}:{to_port}"
-        assert packet[:5] == b"FC4T\3" and packet[9:13] == bytes([3, 2, 1, 240]) and packet[-5:] == b"hello"
+        assert (to, to_port, packet[:5], len(packet)) == (*server, b"FC4S\1", 57), "first the hello of the sealed way to the server"
+        assert send(peer) == [], "without the other's key nothing goes out to a player"
         [(to, to_port, packet)] = send(NEIGHBOUR)
         assert (to, to_port, packet) == (NEIGHBOUR, port, b"hello"), "a real address is the original's"
         passed_on = b"FC4T\6" + bytes([3, 2, 1, 240]) + struct.pack("<H", port) + b"hi"
         assert receive() == 0
-        assert receive((b"hello", (NEIGHBOUR, port)), (passed_on, (NEIGHBOUR, server[1])), (passed_on, server)) == (b"hi", (peer, port)), \
-            "strangers' packets are left out, the server's is unwrapped"
+        assert receive((b"hello", (NEIGHBOUR, port)), (passed_on, (NEIGHBOUR, server[1])), (passed_on, server)) == 0, \
+            "nothing gets to the game that isn't sealed by a player, not even from the server"
 
 
 MAIN_SOCKET = {"name": MAIN_INIT, "ret": "u64", "more": SOCKETS, "check": off([main_socket], main_socket_changed),

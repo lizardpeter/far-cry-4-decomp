@@ -1,5 +1,5 @@
 // The game's packets to other players, when fc4_online.ini names a server: paths.cpp finds the way to them, directly
-// between the routers or through the server. The game sees one address for each player that never changes, its own
+// between the routers or through the server, and seals what goes there. The game sees one address for each player that never changes, its own
 // included, and does nothing about the network itself.
 #include "online/online.h"
 #include "online/paths.h"
@@ -71,19 +71,19 @@ static void SendRaw(void*, Endpoint to, const void* data, int size) {
     sendto(g_socket, data, size, 0, &address, sizeof(address));  // what isn't sent is as good as lost on the way
 }
 
+static bool Random(void* out, int size) { return SystemFunction036(out, size); }
+
 // This process's own address: made once, because the game keeps it.
 static void Start() {
     if (g_started)
         return;
-    struct {
-        u64 secret;
-        u32 address;
-    } random = {};
-    SystemFunction036(&random, sizeof(random));
-    u32 own = kGameAddresses | (random.address & 0x0FFFFFFF);
+    u32 own = 0;
+    Random(&own, sizeof(own));
+    own = kGameAddresses | (own & 0x0FFFFFFF);
     if (!(own & 0xFF) || (own & 0xFF) == 0xFF)  // these look like a network's and a broadcast address
         own ^= 0x55;
-    g_paths.Start(own, random.secret, SendRaw, nullptr);
+    if (!g_paths.Start(own, Random, SendRaw, nullptr))
+        EnhancedLog("online: no random numbers for the keys, so no other players");
     g_started = true;
 }
 
@@ -113,7 +113,7 @@ static unsigned long Resolve(void*) {
     Lock lock(g_lock);
     if (server.address) {
         g_paths.SetLocal({own, g_port});
-        g_paths.SetServer(server);
+        g_paths.SetServer(server, online->server_key);
     }
     g_resolved = Now();
     g_resolving = false;
